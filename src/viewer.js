@@ -77,7 +77,8 @@ export class Viewer {
       if (!p.geometry) continue;
       const g = p.geometry.clone();
       g.computeVertexNormals();
-      const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.55, metalness: 0.02, flatShading: false });
+      const vc = !!g.attributes.color; // cores por vértice (pré-visualização de pintura)
+      const mat = new THREE.MeshStandardMaterial({ color: vc ? 0xffffff : p.color, vertexColors: vc, roughness: 0.6, metalness: 0.02 });
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.part = p.name;
       this.model.add(mesh);

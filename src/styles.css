@@ -314,3 +314,34 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
   .params { overflow: visible; }
   .bottom { left: 8px; right: 8px; bottom: 8px; }
 }
+
+/* ---------- imagem e filamentos (pintura com filamento) ---------- */
+.img-pick { display: grid; gap: 8px; }
+.img-thumb { border: 1px dashed var(--line); border-radius: 10px; min-height: 64px; display: grid; place-items: center; overflow: hidden; background: #f7f8fa; }
+.img-thumb img { display: block; max-width: 100%; max-height: 150px; }
+.img-actions { display: flex; gap: 6px; }
+.img-actions .ghost.small:first-child { flex: 1; justify-content: center; }
+.filaments { display: grid; gap: 8px; }
+.fil-bar { height: 18px; border-radius: 6px; border: 1px solid var(--line); }
+.fil-legend { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -4px; }
+.fil-rows { display: grid; gap: 6px; }
+.fil-row { display: grid; grid-template-columns: 16px 30px 1fr 1.25fr 30px; grid-template-rows: auto auto; align-items: center; gap: 2px 6px;
+  padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.fil-n { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
+.fil-row input[type=color] { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: none; cursor: pointer; }
+.fil-num { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); min-width: 0; }
+.fil-num input { width: 100%; min-width: 0; padding: 4px 5px; font-size: 12.5px; }
+.fil-num em { font-style: normal; }
+.fil-row .icon-btn { padding: 5px !important; }
+.fil-layer { grid-column: 3 / -1; font-size: 11px; color: var(--muted); }
+.fil-layer.warn { color: var(--changed); }
+.fil-actions { display: flex; gap: 6px; }
+.fil-actions .ghost.small { flex: 1; justify-content: center; }
+#notes .steps { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+#notes .steps li { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+#notes .steps .swatch-inline { width: 18px; height: 18px; flex: none; }
+#notes .steps b { display: block; font-size: 12.5px; }
+#notes .steps small { color: var(--muted); font-size: 11.5px; }
+#notes .tips { margin: 0 0 10px; padding-left: 18px; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+#notes .ghost.small { width: 100%; justify-content: center; }
+.img-actions .ghost.small, .fil-actions .ghost.small, #notes .ghost.small { display: inline-flex; align-items: center; gap: 5px; }

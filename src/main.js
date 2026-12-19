@@ -1,6 +1,6 @@
 import './styles.css';
 import { getModel, defaults } from './models/index.js';
-import { TOOLS, getTool } from './tools/index.js';
+import { TOOLS, getTool, toolOfModel } from './tools/index.js';
 import { renderPanel, dropdown, modal, h } from './ui.js';
 import { Viewer } from './viewer.js';
 import { toSTL, to3MF, toOBJ, download, filamentSlots } from './export/exporters.js';
@@ -30,6 +30,9 @@ const state = {
 };
 state.model = state.tool.models[0];
 
+/** Comparação de valores de campo (listas e objetos por conteúdo). */
+const sameVal = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+
 const baselineOf = (m) => (state.baseline[m.id] ??= defaults(m));
 const paramsOf = (m) => (state.params[m.id] ??= { ...baselineOf(m) });
 
@@ -45,7 +48,7 @@ function fingerprint() {
   const p = {};
   for (const [mid, vals] of Object.entries(state.params)) {
     const d = defaults(getModel(mid));
-    const diff = Object.keys(vals).filter((k) => vals[k] !== d[k]).sort().map((k) => [k, vals[k]]);
+    const diff = Object.keys(vals).filter((k) => !sameVal(vals[k], d[k])).sort().map((k) => [k, vals[k]]);
     if (diff.length) p[mid] = diff;
   }
   return JSON.stringify({ n: state.project.name, p });
@@ -177,7 +180,9 @@ async function importProject() {
 /* ======================= URL compartilhável ======================= */
 function encodeState() {
   const m = state.model, p = paramsOf(m), d = defaults(m), diff = {};
-  for (const k in p) if (p[k] !== d[k]) diff[k] = p[k];
+  // imagens não vão no link (ficariam enormes)
+  const skip = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'image').map((f) => f.key));
+  for (const k in p) if (!skip.has(k) && !sameVal(p[k], d[k])) diff[k] = p[k];
   const json = JSON.stringify(diff);
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
   return `#${m.id}${json === '{}' ? '' : '/' + encodeURIComponent(b64)}`;
@@ -223,7 +228,8 @@ function renderToolPanel() {
   const card = (pr) => {
     const m = getModel(pr.model);
     const vals = { ...defaults(m), ...pr.params };
-    const colors = m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'color').map((f) => vals[f.key]);
+    const colors = m.groups.flatMap((g) => g.fields).flatMap((f) =>
+      f.type === 'color' ? [vals[f.key]] : f.type === 'filaments' ? vals[f.key].map((x) => x.color) : []);
     const b = h('button', { type: 'button', class: 'preset', title: `Aplicar preset em "${m.name}"` },
       h('span', { class: 'dots' }, colors.map((c) => h('i', { style: `background:${c}` }))),
       h('span', { class: 'txt' }, h('b', {}, pr.name), h('small', {}, m.name)));
@@ -244,6 +250,7 @@ function applyPreset(pr) {
 /* ======================= PAINEL ESQUERDO (parâmetros) ======================= */
 function selectModel(m, { keepHash = true } = {}) {
   state.model = m;
+  state.tool = toolOfModel(m) || state.tool;
   state.fitNext = true;
   renderToolPanel();
   renderParams();
@@ -283,10 +290,13 @@ async function doBuild() {
   const m = state.model, p = { ...paramsOf(m) };
   const t0 = performance.now();
   try {
-    const parts = await m.build(p);
+    const res = await m.build(p);
     if (id !== state.buildId) return; // resultado obsoleto
-    state.parts = parts.filter((pt) => pt.geometry);
-    const box = viewer.setParts(state.parts, { fit: state.fitNext });
+    // o modelo pode devolver só as peças ou { parts, display, steps, tips, stepsText }
+    const extra = Array.isArray(res) ? {} : res;
+    state.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
+    state.extra = extra;
+    const box = viewer.setParts(extra.display || state.parts, { fit: state.fitNext });
     state.fitNext = false;
     if (box) {
       const s = box.max.clone().sub(box.min);
@@ -295,6 +305,7 @@ async function doBuild() {
     $('#time').textContent = `${Math.round(performance.now() - t0)} ms`;
     $('#error').hidden = true;
     renderLegend();
+    renderNotes();
   } catch (e) {
     console.error(e);
     if (id !== state.buildId) return;
@@ -312,6 +323,21 @@ function renderLegend() {
     el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), pt.name));
 }
 
+/** Ordem de impressão / dicas que o modelo devolve (ex.: trocas de filamento). */
+function renderNotes() {
+  const el = $('#notes');
+  const { steps, tips } = state.extra || {};
+  el.hidden = !steps?.length;
+  if (el.hidden) return;
+  el.replaceChildren(
+    h('h3', { class: 'rb-section' }, 'Ordem das cores'),
+    h('ol', { class: 'steps' }, steps.map((s) => h('li', {},
+      h('i', { class: 'swatch-inline', style: `background:${s.color}` }), h('span', {}, h('b', {}, s.title), h('small', {}, s.sub))))),
+    tips?.length ? h('ul', { class: 'tips' }, tips.map((t) => h('li', {}, t))) : null,
+    state.extra.stepsText ? h('button', { type: 'button', class: 'ghost small', onclick: exportAs.txt }, icon('file-text', { size: 14 }), ' Baixar instruções (TXT)') : null,
+  );
+}
+
 /* ======================= EXPORTAÇÃO 3D ======================= */
 const fname = () => state.model.filename?.(paramsOf(state.model)) || state.model.id;
 const exportAs = {
@@ -320,6 +346,7 @@ const exportAs = {
     showFilamentGuide();
   },
   stl: () => download(toSTL(state.parts), `${fname()}.stl`),
+  txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${fname()}-trocas.txt`),
   obj: () => download(toOBJ(state.parts, fname()), `${fname()}.obj`),
   png: () => {
     const a = document.createElement('a');
@@ -336,6 +363,7 @@ const exportItems = () => [
   'sep',
   { header: 'Imagem' },
   { icon: 'image', label: 'PNG da visualização', action: exportAs.png },
+  ...(state.extra?.stepsText ? ['sep', { header: 'Impressão' }, { icon: 'file-text', label: 'Instruções de troca (TXT)', action: exportAs.txt }] : []),
 ];
 dropdown($('#export'), exportItems, { align: 'right', up: true });
 

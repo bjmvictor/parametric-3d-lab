@@ -39,8 +39,28 @@ const keychain = {
   ],
 };
 
+const paint = {
+  id: 'paint',
+  name: 'Pintura com filamento',
+  icon: 'layers',
+  description: 'Transforme uma imagem em um quadro colorido trocando o filamento camada a camada (estilo HueForge).',
+  models: ['paint'].map(getModel),
+  presets: [
+    { id: 'paint-default', name: 'Pôr do sol', model: 'paint', params: {} },
+    { id: 'paint-bw', name: 'Preto e branco', model: 'paint', params: { filaments: [
+      { color: '#1b1b1f', td: 0.6, z: 0 }, { color: '#7b7f86', td: 1.8, z: 0.8 }, { color: '#f5f5f5', td: 2.6, z: 1.36 }] } },
+    { id: 'paint-ocean', name: 'Oceano', model: 'paint', params: { filaments: [
+      { color: '#0b132b', td: 0.8, z: 0 }, { color: '#118ab2', td: 2.2, z: 0.72 }, { color: '#06d6a0', td: 3.5, z: 1.2 }, { color: '#f5f5f5', td: 2.6, z: 1.6 }] } },
+    { id: 'paint-sepia', name: 'Sépia', model: 'paint', params: { filaments: [
+      { color: '#2b1d14', td: 0.8, z: 0 }, { color: '#7f5539', td: 1.8, z: 0.8 }, { color: '#ddb892', td: 3, z: 1.36 }, { color: '#fff8e7', td: 2.8, z: 1.76 }] } },
+    { id: 'paint-portrait', name: 'Retrato invertido', model: 'paint', params: { invert: true, contrast: 120, filaments: [
+      { color: '#f5f5f5', td: 2.6, z: 0 }, { color: '#7b7f86', td: 1.8, z: 0.8 }, { color: '#1b1b1f', td: 0.6, z: 1.6 }] } },
+  ],
+};
+
 export const TOOLS = [
   keychain,
+  paint,
   { id: 'signs', name: 'Placas e letreiros', icon: 'signpost', soon: true },
   { id: 'boxes', name: 'Caixas e organizadores', icon: 'package', soon: true },
   { id: 'litho', name: 'Litofanias', icon: 'image', soon: true },
@@ -48,3 +68,6 @@ export const TOOLS = [
 ];
 
 export const getTool = (id) => TOOLS.find((t) => t.id === id && !t.soon) || keychain;
+
+/** Ferramenta que contém o modelo. */
+export const toolOfModel = (m) => TOOLS.find((t) => t.models?.includes(m));

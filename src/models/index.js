@@ -5,8 +5,9 @@ import initialName from './initialName.js';
 import petTag from './petTag.js';
 import spinner from './spinner.js';
 import luggageTag from './luggageTag.js';
+import filamentPainting from './filamentPainting.js';
 
-export const MODELS = [nameKeychain, initialName, petTag, spinner, luggageTag];
+export const MODELS = [nameKeychain, initialName, petTag, spinner, luggageTag, filamentPainting];
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
 

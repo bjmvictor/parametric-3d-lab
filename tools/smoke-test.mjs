@@ -36,6 +36,7 @@ const variants = {
   pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
   spinner: [{}, { back: 'Atrás', icon: 'none', holeEdge: 'round' }],
   luggage: [{}, { slotPos: 'top', align: 'left', style: 'engraved' }],
+  paint: [{}, { invert: true, smooth: 0.6, contrast: 150, pixel: 0.3 }, { filaments: [{ color: '#000000', td: 0.6, z: 0 }, { color: '#ffffff', td: 2.6, z: 9 }] }],
 };
 let fail = 0;
 for (const m of MODELS) {
@@ -43,7 +44,8 @@ for (const m of MODELS) {
     const p = { ...defaults(m), ...v };
     const t0 = performance.now();
     try {
-      const parts = await m.build(p);
+      const res = await m.build(p);
+      const parts = Array.isArray(res) ? res : res.parts;
       const ms = (performance.now() - t0).toFixed(0);
       const info = parts.filter((x) => x.geometry).map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`);
       toSTL(parts); to3MF(parts);

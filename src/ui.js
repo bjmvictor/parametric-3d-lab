@@ -3,6 +3,8 @@ import { iconRegion } from './core/icons.js';
 import { FONTS } from './core/fonts.js';
 import { SCALE } from './core/geom2d.js';
 import { icon } from './icons.js';
+import { fileToDataURL } from './core/image.js';
+import { snapZ, layerAt, distribute, stackColor } from './core/layers.js';
 
 const h = (tag, attrs = {}, ...children) => {
   const el = document.createElement(tag);
@@ -119,8 +121,109 @@ function colorControl(f, value, set) {
   return h('div', { class: 'color' }, input, h('div', { class: 'swatches' }, sw));
 }
 
-function control(f, value, set) {
+/* ---------- imagem ---------- */
+function imageControl(f, value, set) {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp', hidden: true });
+  const thumb = h('div', { class: 'img-thumb' });
+  const pick = h('button', { type: 'button', class: 'ghost small' }, icon('image-up', { size: 14 }), ' Escolher imagem');
+  const clear = h('button', { type: 'button', class: 'ghost small', title: 'Voltar para a imagem de exemplo' }, icon('x', { size: 14 }));
+  const show = (v) => {
+    thumb.replaceChildren(v ? h('img', { src: v, alt: 'Imagem escolhida' }) : h('span', { class: 'muted' }, 'Imagem de exemplo (paisagem)'));
+    clear.hidden = !v;
+  };
+  pick.addEventListener('click', () => file.click());
+  clear.addEventListener('click', () => { show(''); set(''); });
+  file.addEventListener('change', async () => {
+    const fl = file.files[0];
+    file.value = '';
+    if (!fl) return;
+    try {
+      const url = await fileToDataURL(fl);
+      show(url);
+      set(url);
+    } catch { alert('Não foi possível abrir esta imagem.'); }
+  });
+  show(value);
+  return h('div', { class: 'img-pick' }, thumb, h('div', { class: 'img-actions' }, pick, clear), file);
+}
+
+/* ---------- lista de filamentos (pintura com filamento) ---------- */
+function filamentsControl(f, value, set, params) {
+  let list = value.map((x) => ({ ...x }));
+  const wrap = h('div', { class: 'filaments' });
+  const bar = h('div', { class: 'fil-bar', title: 'Prévia das cores da base (esquerda) ao topo (direita)' });
+  const rowsEl = h('div', { class: 'fil-rows' });
+  let infos = [];
+  const commit = (rerender = true) => { list = list.map((x) => ({ ...x })); if (rerender) render(); else paintBar(); set(list); };
+
+  const paintBar = () => {
+    const plan = list.map((x, i) => ({ color: x.color, td: +x.td || 1, z0: i === 0 ? 0 : snapZ(+x.z, params) }))
+      .sort((a, b) => a.z0 - b.z0);
+    plan.forEach((x, i) => { x.z1 = plan[i + 1]?.z0 ?? Infinity; });
+    const stops = [];
+    for (let k = 0; k <= 24; k++) {
+      const z = params.baseH + (k / 24) * (params.maxH - params.baseH);
+      const c = stackColor(plan, snapZ(z, params)).map((v) => Math.round(v * 255));
+      stops.push(`rgb(${c}) ${(k / 24) * 100}%`);
+    }
+    bar.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+  };
+
+  const render = () => {
+    rowsEl.replaceChildren();
+    infos = [];
+    list.forEach((x, i) => {
+      const color = h('input', { type: 'color', value: x.color, title: 'Cor do filamento' });
+      color.addEventListener('input', () => { x.color = color.value; commit(false); });
+      const td = h('input', { type: 'number', min: 0.1, max: 20, step: 0.1, value: x.td, title: 'TD: espessura (mm) em que o filamento fica quase opaco. Veja na embalagem ou em bancos de dados de TD.' });
+      td.addEventListener('change', () => { x.td = Math.min(20, Math.max(0.1, +td.value || 1)); commit(); });
+      const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, value: x.z, disabled: i === 0, title: 'Altura em que esta cor começa' });
+      z.addEventListener('change', () => { x.z = snapZ(Math.max(0, +z.value || 0), params); commit(); });
+      const info = h('small', { class: 'fil-layer' });
+      const del = h('button', { type: 'button', class: 'icon-btn', title: 'Remover cor', disabled: list.length <= 2 }, icon('trash-2', { size: 14 }));
+      del.addEventListener('click', () => { list.splice(i, 1); if (i === 0) list[0].z = 0; commit(); });
+      rowsEl.append(h('div', { class: 'fil-row' },
+        h('span', { class: 'fil-n' }, String(i + 1)), color,
+        h('label', { class: 'fil-num' }, h('span', {}, 'TD'), td),
+        h('label', { class: 'fil-num' }, h('span', {}, 'Início'), z, h('em', {}, 'mm')),
+        del, info));
+      infos[i] = info;
+    });
+    refresh();
+  };
+  const refresh = () => {
+    list.forEach((x, i) => {
+      const el = infos[i];
+      if (!el) return;
+      const zz = i === 0 ? 0 : snapZ(+x.z, params);
+      const over = zz >= params.maxH;
+      el.textContent = i === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
+      el.classList.toggle('warn', over);
+    });
+    paintBar();
+  };
+
+  const add = h('button', { type: 'button', class: 'ghost small', disabled: false }, icon('plus', { size: 14 }), ' Adicionar cor');
+  add.addEventListener('click', () => {
+    if (list.length >= 8) return;
+    const last = Math.max(...list.map((x) => +x.z || 0));
+    list.push({ color: '#ffffff', td: 2.5, z: snapZ((last + params.maxH) / 2, params) });
+    commit();
+  });
+  const auto = h('button', { type: 'button', class: 'ghost small', title: 'Ordena da cor mais escura para a mais clara e espaça as trocas por igual' }, icon('wand-sparkles', { size: 14 }), ' Distribuir');
+  auto.addEventListener('click', () => { list = distribute(list, params); commit(); });
+
+  render();
+  wrap.append(bar, h('div', { class: 'fil-legend' }, h('span', {}, 'base'), h('span', {}, 'topo')), rowsEl, h('div', { class: 'fil-actions' }, add, auto),
+    h('p', { class: 'muted' }, 'A primeira cor é a base (geralmente a mais escura). Cada cor começa na altura indicada e cobre tudo acima dela até a próxima. TD menor = mais opaco.'));
+  wrap._refresh = refresh;
+  return wrap;
+}
+
+function control(f, value, set, params) {
   switch (f.type) {
+    case 'image': return imageControl(f, value, set);
+    case 'filaments': return filamentsControl(f, value, set, params);
     case 'text': {
       const i = h('input', { type: 'text', value: value ?? '', maxlength: f.maxLength });
       i.addEventListener('input', () => set(i.value));
@@ -148,7 +251,8 @@ function control(f, value, set) {
   }
 }
 
-const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9);
+const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9)
+  || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
 
 /**
  * Renderiza o painel do modelo.
@@ -180,11 +284,11 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         refresh();
         onChange(f.key, v, f);
       };
-      let ctl = control(f, params[f.key], set);
+      let ctl = control(f, params[f.key], set, params);
       const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, icon('rotate-ccw', { size: 13, stroke: 2.4 }));
       reset.addEventListener('click', () => {
         const v = baseline[f.key];
-        const fresh = control(f, v, set);
+        const fresh = control(f, v, set, params);
         ctl.replaceWith(fresh);
         ctl = fresh;
         set(v);
@@ -193,7 +297,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       const row = f.type === 'toggle'
         ? h('div', { class: 'field field-toggle' }, ctl, label, reset)
         : h('div', { class: `field field-${f.type}` }, h('div', { class: 'field-head' }, label, reset), ctl);
-      rows.push({ f, row });
+      rows.push({ f, row, ctl: () => ctl });
       body.append(row);
     }
     groups.push({ g, badge });
@@ -202,8 +306,9 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
   });
   const refresh = () => {
     const count = {};
-    for (const { f, row } of rows) {
+    for (const { f, row, ctl } of rows) {
       row.hidden = f.show ? !f.show(params) : false;
+      ctl()._refresh?.();
       const changed = !same(params[f.key], baseline[f.key]);
       row.classList.toggle('changed', changed);
       if (changed && !row.hidden) count[f.key] = 1;

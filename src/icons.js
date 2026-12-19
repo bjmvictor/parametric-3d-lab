@@ -3,6 +3,7 @@ import {
   createElement, Key, Type, CaseUpper, PawPrint, Disc3, Luggage, FilePlus, FolderOpen, Save, FilePen, FileUp, FileDown,
   Palette, Triangle, Box, Image, Share2, Download, ChevronDown, ChevronRight, RotateCcw, Maximize, X, Trash2, CircleHelp,
   Keyboard, Printer, Info, Signpost, Package, Cookie, Check, CircleDot, Rotate3d, ArrowUpFromLine, Eye,
+  Layers, Plus, ImageUp, WandSparkles, FileText, ArrowDownUp,
 } from 'lucide';
 
 const ICONS = {
@@ -13,6 +14,7 @@ const ICONS = {
   'trash-2': Trash2, 'circle-help': CircleHelp, keyboard: Keyboard, printer: Printer, info: Info, signpost: Signpost,
   package: Package, cookie: Cookie, check: Check, 'circle-dot': CircleDot, 'rotate-3d': Rotate3d,
   'arrow-up-from-line': ArrowUpFromLine, eye: Eye,
+  layers: Layers, plus: Plus, 'image-up': ImageUp, 'wand-sparkles': WandSparkles, 'file-text': FileText, 'arrow-down-up': ArrowDownUp,
 };
 
 /** Cria o SVG do ícone. */
