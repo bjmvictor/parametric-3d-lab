@@ -1,6 +1,6 @@
 import { union, difference, offset, bbox, translate, fillHoles } from '../core/geom2d.js';
 import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
-import { addLoop, buildBase, holeFields, loopFromParams } from '../core/features.js';
+import { addLoop, buildBase, holeFields, loopFromParams, layeredWithHole } from '../core/features.js';
 import { layered } from '../core/mesh.js';
 import { fileSafe } from './common.js';
 
@@ -79,7 +79,7 @@ export default {
     return [
       {
         name: 'Base', colorKey: 'colorBase', color: p.colorBase,
-        geometry: await layered([{ region: base, z0: 0, z1: z }, { region: ring, z0: z, z1: z + p.nameDepth }]),
+        geometry: await layeredWithHole([{ region: base, z0: 0, z1: z }, { region: ring, z0: z, z1: z + p.nameDepth }], loop.cut, 0, z),
       },
       { name: 'Inicial', colorKey: 'colorInit', color: p.colorInit, geometry: await layered([{ region: initTop, z0: z, z1: z + p.initDepth }]) },
       { name: 'Nome', colorKey: 'colorName', color: p.colorName, geometry: await layered([{ region: nameTop, z0: z, z1: z + p.nameDepth }]) },

@@ -56,7 +56,7 @@ export default {
     const loop = addLoop(base, loopFromParams(p));
     base = loop.base;
     const top = difference(content, loop.hole);
-    const parts = await styledParts(base, top, { style: p.style, baseT: p.baseT, topT: p.textDepth });
+    const parts = await styledParts(base, top, { style: p.style, baseT: p.baseT, topT: p.textDepth, cut: loop.cut });
     return [
       { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: parts.base },
       { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: parts.top },

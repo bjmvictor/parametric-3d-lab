@@ -119,7 +119,7 @@ export default {
     content = translate(content, 0, shape.cy || 0);
 
     const loop = addLoop(shape.region, loopFromParams(p, 'top'));
-    const out = await styledParts(loop.base, difference(content, loop.hole), { style: p.style, baseT: p.baseT, topT: p.textDepth });
+    const out = await styledParts(loop.base, difference(content, loop.hole), { style: p.style, baseT: p.baseT, topT: p.textDepth, cut: loop.cut });
     return [
       { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: out.base },
       { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: out.top },

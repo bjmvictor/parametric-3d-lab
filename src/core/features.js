@@ -3,7 +3,7 @@ import {
   union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
   circle, polygon, heartShape, translate, rotate, edgePoint, isEmpty, samplePath, convexHull,
 } from './geom2d.js';
-import { layered } from './mesh.js';
+import { layered, layeredManifold, getManifold, toGeometry } from './mesh.js';
 import { fontOptions } from './fonts.js';
 import { ICON_OPTIONS } from './icons.js';
 
@@ -149,7 +149,39 @@ export function addLoop(base, o) {
     const baseHoles = difference(fillHoles(base), base);
     out = difference(fillHoles(merged), baseHoles);
   }
-  return { base: difference(out, hole), hole };
+  // furo arredondado: a área livre nas outras peças cresce junto com o arredondamento
+  const fillet = o.edge === 'round' ? Math.max(0, o.fillet ?? 0.8) : 0;
+  const cut = fillet > 0 ? { cx, cy, r, fillet } : null;
+  return { base: difference(out, hole), hole: fillet > 0 ? offset(hole, fillet) : hole, cut };
+}
+
+/**
+ * Sólido de revolução que arredonda a borda interna do furo (perfil de toro) em cima e embaixo.
+ * Deve ser subtraído da peça entre z0 e z1.
+ */
+export function holeFilletSolid(M, cut, z0, z1) {
+  const H = z1 - z0;
+  const f = Math.min(cut.fillet, H / 2 - 0.05);
+  if (f <= 0.05) return null;
+  const { r } = cut, e = 0.05, n = 10;
+  const pts = [[0, -e], [r + f + e, -e], [r + f + e, 0]];
+  for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 - (i / n) * (Math.PI / 2); pts.push([r + f + f * Math.cos(a), f + f * Math.sin(a)]); }
+  for (let i = 0; i <= n; i++) { const a = Math.PI + (i / n) * (Math.PI / 2); pts.push([r + f + f * Math.cos(a), H - f - f * Math.sin(a)]); }
+  pts.push([r + f + e, H], [r + f + e, H + e], [0, H + e]);
+  const cs = new M.CrossSection([pts], 'Positive');
+  const solid = M.Manifold.revolve(cs, 64).translate([cut.cx, cut.cy, z0]);
+  cs.delete();
+  return solid;
+}
+
+/** Camadas → geometria, com o arredondamento do furo aplicado entre z0 e z1. */
+export async function layeredWithHole(layers, cut, z0, z1) {
+  if (!cut) return layered(layers);
+  const M = await getManifold();
+  let m = await layeredManifold(layers);
+  const solid = m && holeFilletSolid(M, cut, z0, z1);
+  if (solid) m = m.subtract(solid);
+  return toGeometry(m);
 }
 
 /* ======================= ESTILO DO TEXTO ======================= */
@@ -163,10 +195,10 @@ export const STYLE_OPTIONS = [
  * Gera as peças base + topo conforme o estilo.
  * @returns {Promise<{base: BufferGeometry, top: BufferGeometry|null}>}
  */
-export async function styledParts(baseRegion, topRegion, { style = 'raised', baseT, topT }) {
+export async function styledParts(baseRegion, topRegion, { style = 'raised', baseT, topT, cut = null }) {
   if (style === 'raised' || isEmpty(topRegion)) {
     return {
-      base: await layered([{ region: baseRegion, z0: 0, z1: baseT }]),
+      base: await layeredWithHole([{ region: baseRegion, z0: 0, z1: baseT }], cut, 0, baseT),
       top: await layered([{ region: topRegion, z0: baseT, z1: baseT + topT }]),
     };
   }
@@ -175,10 +207,10 @@ export async function styledParts(baseRegion, topRegion, { style = 'raised', bas
   // o bolsão fica sempre 0,4 mm dentro da base: parede mínima e malha fechada
   const top = intersection(topRegion, offset(baseRegion, -0.4));
   return {
-    base: await layered([
+    base: await layeredWithHole([
       { region: baseRegion, z0: 0, z1: zc },
       { region: difference(baseRegion, top), z0: zc, z1: baseT },
-    ]),
+    ], cut, 0, baseT),
     top: style === 'flush' ? await layered([{ region: top, z0: zc, z1: baseT }]) : null,
   };
 }
@@ -221,7 +253,16 @@ export const holeFields = (o = {}) => [
   ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
   { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: o.diameter ?? 4.5, show: (p) => p.hole },
   { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: o.wall ?? 2, show: (p) => p.hole },
+  ...holeEdgeFields(),
   ...holeMoveFields(),
+];
+
+export const holeEdgeFields = () => [
+  { key: 'holeEdge', label: 'Borda do furo', type: 'segmented', options: [
+    { value: 'flat', label: 'Lisa' }, { value: 'round', label: 'Arredondada' },
+  ], default: 'round', show: (p) => p.hole },
+  { key: 'holeFillet', label: 'Raio do arredondamento', type: 'range', min: 0.2, max: 2, step: 0.05, unit: 'mm', default: 0.8,
+    show: (p) => p.hole && p.holeEdge === 'round' },
 ];
 
 export const holeMoveFields = () => [
@@ -231,5 +272,5 @@ export const holeMoveFields = () => [
 
 export const loopFromParams = (p, pos) => ({
   enabled: p.hole, mode: p.holeMode, position: pos || p.holePos, diameter: p.holeD, wall: p.holeWall,
-  dx: p.holeX || 0, dy: p.holeZ || 0,
+  dx: p.holeX || 0, dy: p.holeZ || 0, edge: p.holeEdge, fillet: p.holeFillet,
 });
