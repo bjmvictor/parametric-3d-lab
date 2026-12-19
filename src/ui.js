@@ -2,6 +2,7 @@
 import { iconRegion } from './core/icons.js';
 import { FONTS } from './core/fonts.js';
 import { SCALE } from './core/geom2d.js';
+import { icon } from './icons.js';
 
 const h = (tag, attrs = {}, ...children) => {
   const el = document.createElement(tag);
@@ -86,7 +87,9 @@ function fontControl(f, value, set) {
   const label = (id) => f.options.find((o) => o.value === id)?.label ?? id;
   const btn = h('button', { type: 'button', class: 'font-btn' });
   const list = h('div', { class: 'font-list', hidden: true });
-  const show = (id) => { btn.textContent = label(id); btn.style.fontFamily = `"u3d-${id}", sans-serif`; };
+  const show = (id) => {
+    btn.replaceChildren(h('span', { style: `font-family:"u3d-${id}",sans-serif` }, label(id)), icon('chevron-down', { size: 15, cls: 'chev' }));
+  };
   show(value);
   for (const o of f.options) {
     const item = h('button', { type: 'button', class: o.value === value ? 'on' : '', style: `font-family:"u3d-${o.value}",sans-serif` }, o.label);
@@ -169,7 +172,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       } else if (openState.current === g.title) openState.current = null;
     });
     const badge = h('span', { class: 'badge', title: 'Campos alterados neste grupo' });
-    det.append(h('summary', {}, h('span', {}, g.title), badge));
+    det.append(h('summary', {}, h('span', {}, g.title), badge, icon('chevron-down', { size: 16, cls: 'chev' })));
     const body = h('div', { class: 'group-body' });
     for (const f of g.fields) {
       const set = (v) => {
@@ -178,7 +181,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         onChange(f.key, v, f);
       };
       let ctl = control(f, params[f.key], set);
-      const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, '↺');
+      const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, icon('rotate-ccw', { size: 13, stroke: 2.4 }));
       reset.addEventListener('click', () => {
         const v = baseline[f.key];
         const fresh = control(f, v, set);
@@ -239,7 +242,7 @@ export function dropdown(button, items, { align = 'left', up = false } = {}) {
         if (it === 'sep') { menu.append(h('div', { class: 'dd-sep' })); continue; }
         if (it.header) { menu.append(h('div', { class: 'dd-header' }, it.header)); continue; }
         const b = h('button', { type: 'button', role: 'menuitem', class: it.checked ? 'checked' : '', disabled: !!it.disabled },
-          h('span', { class: 'dd-icon' }, it.icon || ''), h('span', { class: 'dd-label' }, it.label),
+          h('span', { class: 'dd-icon' }, it.icon ? icon(it.icon, { size: 16 }) : ''), h('span', { class: 'dd-label' }, it.label),
           it.hint ? h('span', { class: 'dd-hint' }, it.hint) : null);
         b.addEventListener('click', (e) => { e.stopPropagation(); api.close(); it.action?.(); });
         menu.append(b);
@@ -264,7 +267,7 @@ export function modal(title, content, actions = []) {
     b.addEventListener('click', () => { if (a.action?.() !== false) close(); });
     foot.append(b);
   }
-  const x = h('button', { type: 'button', class: 'modal-x', title: 'Fechar' }, '✕');
+  const x = h('button', { type: 'button', class: 'modal-x', title: 'Fechar' }, icon('x', { size: 18 }));
   x.addEventListener('click', close);
   dlg.append(h('div', { class: 'modal-head' }, h('h2', {}, title), x), h('div', { class: 'modal-body' }, content), actions.length ? foot : null);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });

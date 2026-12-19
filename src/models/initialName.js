@@ -7,7 +7,7 @@ import { fileSafe } from './common.js';
 export default {
   id: 'initial',
   name: 'Nome com inicial',
-  emoji: '🅰️',
+  icon: 'case-upper',
   description: 'Letra inicial grande com o nome sobreposto.',
   groups: [
     {

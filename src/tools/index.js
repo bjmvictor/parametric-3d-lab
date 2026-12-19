@@ -5,7 +5,7 @@ import { getModel } from '../models/index.js';
 const keychain = {
   id: 'keychain',
   name: 'Gerador de Chaveiros',
-  emoji: '🔑',
+  icon: 'key',
   description: 'Chaveiros personalizados com nome, ícones, pet tags e spinners.',
   models: ['name', 'initial', 'pet', 'spinner', 'luggage'].map(getModel),
   presets: [
@@ -41,10 +41,10 @@ const keychain = {
 
 export const TOOLS = [
   keychain,
-  { id: 'signs', name: 'Placas e letreiros', emoji: '🪧', soon: true },
-  { id: 'boxes', name: 'Caixas e organizadores', emoji: '📦', soon: true },
-  { id: 'litho', name: 'Litofanias', emoji: '🖼️', soon: true },
-  { id: 'cookie', name: 'Cortadores de biscoito', emoji: '🍪', soon: true },
+  { id: 'signs', name: 'Placas e letreiros', icon: 'signpost', soon: true },
+  { id: 'boxes', name: 'Caixas e organizadores', icon: 'package', soon: true },
+  { id: 'litho', name: 'Litofanias', icon: 'image', soon: true },
+  { id: 'cookie', name: 'Cortadores de biscoito', icon: 'cookie', soon: true },
 ];
 
 export const getTool = (id) => TOOLS.find((t) => t.id === id && !t.soon) || keychain;

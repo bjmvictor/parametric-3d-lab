@@ -14,7 +14,7 @@ function axialPin(M, tipA, coneR, endA, side, z) {
 export default {
   id: 'spinner',
   name: 'Spinner',
-  emoji: '🌀',
+  icon: 'disc-3',
   description: 'Disco giratório impresso já montado dentro da moldura.',
   groups: [
     {

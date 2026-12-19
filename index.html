@@ -9,7 +9,7 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">◆</span> Ultimate<b>3D</b>Maker</div>
+    <div class="brand"><span class="logo">◆</span> <span>Ultimate<b>3D</b>Maker</span></div>
     <nav class="menubar" aria-label="Menu principal">
       <button id="menu-file" class="menu-btn">Arquivo</button>
       <button id="menu-tools" class="menu-btn">Ferramentas</button>
@@ -21,7 +21,7 @@
     </div>
     <div class="top-info">
       <span id="tool-badge" class="tool-badge"></span>
-      <span class="free-badge" title="Sem assinatura, sem cadastro e funciona offline">Grátis · sem cadastro</span>
+      <span class="free-badge" title="Sem assinatura, sem cadastro e funciona offline"><i data-icon="check" data-size="13"></i> Grátis · sem cadastro</span>
     </div>
   </header>
 
@@ -32,7 +32,7 @@
           <h1 id="model-title"></h1>
           <p id="model-desc"></p>
         </div>
-        <button id="reset" class="ghost small" title="Restaurar todos os campos deste modelo">↺ Tudo</button>
+        <button id="reset" class="ghost small" title="Restaurar todos os campos deste modelo"><i data-icon="rotate-ccw" data-size="14"></i> Tudo</button>
       </div>
       <div id="params" class="params"></div>
     </aside>
@@ -47,7 +47,7 @@
         <button id="view-iso" title="Perspectiva">3D</button>
         <button id="view-top" title="Vista de cima">Topo</button>
         <button id="view-front" title="Vista frontal">Frente</button>
-        <button id="view-fit" title="Enquadrar">⤢</button>
+        <button id="view-fit" title="Enquadrar"><i data-icon="maximize" data-size="14"></i></button>
       </div>
 
       <div class="hud bottom">
@@ -57,8 +57,8 @@
           <span id="time" class="muted"></span>
         </div>
         <div class="export">
-          <button id="share" class="ghost" title="Copiar link com estes parâmetros">🔗 Compartilhar</button>
-          <button id="export" class="primary">⬇ Exportar ▾</button>
+          <button id="share" class="ghost" title="Copiar link com estes parâmetros"><i data-icon="share-2"></i> Compartilhar</button>
+          <button id="export" class="primary"><i data-icon="download"></i> Exportar <i data-icon="chevron-down" data-size="14"></i></button>
         </div>
       </div>
       <div id="error" class="error" hidden></div>

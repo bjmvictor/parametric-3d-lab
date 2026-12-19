@@ -52,7 +52,7 @@ function tagShape(type, w) {
 export default {
   id: 'pet',
   name: 'Pet tag',
-  emoji: '🐾',
+  icon: 'paw-print',
   description: 'Plaquinha de identificação para coleira.',
   groups: [
     {

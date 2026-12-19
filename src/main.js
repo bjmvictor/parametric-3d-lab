@@ -6,8 +6,10 @@ import { Viewer } from './viewer.js';
 import { toSTL, to3MF, toOBJ, download } from './export/exporters.js';
 import { getManifold } from './core/mesh.js';
 import * as project from './project.js';
+import { icon, hydrateIcons } from './icons.js';
 
 const $ = (s) => document.querySelector(s);
+hydrateIcons();
 const viewer = new Viewer($('#viewport'));
 getManifold(); // pré-carrega o WASM
 
@@ -53,12 +55,13 @@ function updateHeader() {
   const nameEl = $('#project-name');
   if (document.activeElement !== nameEl) nameEl.value = state.project.name;
   const s = $('#save-state');
-  if (isDirty()) { s.textContent = '● Alterações não salvas'; s.className = 'save-state dirty'; }
+  s.innerHTML = '';
+  if (isDirty()) { s.append(icon('circle-dot', { size: 13 }), ' Alterações não salvas'); s.className = 'save-state dirty'; }
   else if (state.project.savedAt) {
-    s.textContent = `✓ Salvo às ${new Date(state.project.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    s.append(icon('check', { size: 13 }), ` Salvo às ${new Date(state.project.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
     s.className = 'save-state ok';
   } else { s.textContent = 'Não salvo'; s.className = 'save-state'; }
-  $('#tool-badge').textContent = `${state.tool.emoji} ${state.tool.name}`;
+  $('#tool-badge').replaceChildren(icon(state.tool.icon, { size: 14 }), ` ${state.tool.name}`);
   document.title = `${state.project.name} — Ultimate3DMaker`;
 }
 
@@ -130,7 +133,7 @@ function openSaved() {
     for (const p of items) {
       const m = getModel(p.model);
       const open = h('button', { type: 'button', class: 'saved-open' },
-        h('span', { class: 'saved-emoji' }, m.emoji),
+        h('span', { class: 'saved-icon' }, icon(m.icon, { size: 20 })),
         h('span', {}, h('b', {}, p.name), h('small', {}, `${m.name} · ${new Date(p.savedAt).toLocaleString('pt-BR')}`)));
       open.addEventListener('click', () => {
         if (!confirmDiscard()) return;
@@ -138,7 +141,7 @@ function openSaved() {
         loadProject(p, { keepId: true });
         toast(`Projeto "${p.name}" aberto.`);
       });
-      const del = h('button', { type: 'button', class: 'ghost small', title: 'Excluir' }, '🗑');
+      const del = h('button', { type: 'button', class: 'ghost small icon-btn', title: 'Excluir' }, icon('trash-2', { size: 15 }));
       del.addEventListener('click', () => {
         if (confirm(`Excluir o projeto "${p.name}"?`)) { project.deleteLocal(p.id); render(); }
       });
@@ -199,14 +202,14 @@ const syncHash = () => {
 /* ======================= PAINEL DIREITO (ferramenta) ======================= */
 function renderToolPanel() {
   const t = state.tool;
-  $('#tool-title').textContent = `${t.emoji} ${t.name}`;
+  $('#tool-title').replaceChildren(icon(t.icon, { size: 18 }), ` ${t.name}`);
   $('#tool-desc').textContent = t.description;
 
   const nav = $('#models');
   nav.innerHTML = '';
   for (const m of t.models) {
     const b = h('button', { type: 'button', class: m === state.model ? 'model-card on' : 'model-card' },
-      h('span', { class: 'emoji' }, m.emoji),
+      h('span', { class: 'model-icon' }, icon(m.icon, { size: 20 })),
       h('span', { class: 'txt' }, h('b', {}, m.name), h('small', {}, m.description)));
     b.addEventListener('click', () => selectModel(m));
     nav.append(b);
@@ -249,7 +252,7 @@ function selectModel(m, { keepHash = true } = {}) {
 
 function renderParams() {
   const m = state.model;
-  $('#model-title').textContent = `${m.emoji} ${m.name}`;
+  $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${m.name}`);
   $('#model-desc').textContent = m.description;
   renderPanel($('#params'), m, paramsOf(m), {
     baseline: baselineOf(m),
@@ -322,40 +325,40 @@ const exportAs = {
 };
 const exportItems = () => [
   { header: 'Modelo 3D' },
-  { icon: '🎨', label: '3MF (multicor)', hint: 'recomendado', action: exportAs['3mf'] },
-  { icon: '🔺', label: 'STL', hint: 'peça única', action: exportAs.stl },
-  { icon: '🧊', label: 'OBJ', action: exportAs.obj },
+  { icon: 'palette', label: '3MF (multicor)', hint: 'recomendado', action: exportAs['3mf'] },
+  { icon: 'triangle', label: 'STL', hint: 'peça única', action: exportAs.stl },
+  { icon: 'box', label: 'OBJ', action: exportAs.obj },
   'sep',
   { header: 'Imagem' },
-  { icon: '🖼', label: 'PNG da visualização', action: exportAs.png },
+  { icon: 'image', label: 'PNG da visualização', action: exportAs.png },
 ];
 dropdown($('#export'), exportItems, { align: 'right', up: true });
 
 /* ======================= MENUS DO CABEÇALHO ======================= */
 dropdown($('#menu-file'), () => [
-  { icon: '📄', label: 'Novo projeto', action: newProject },
-  { icon: '📂', label: 'Abrir projeto salvo…', hint: 'Ctrl+O', action: openSaved },
+  { icon: 'file-plus', label: 'Novo projeto', action: newProject },
+  { icon: 'folder-open', label: 'Abrir projeto salvo…', hint: 'Ctrl+O', action: openSaved },
   'sep',
-  { icon: '💾', label: 'Salvar', hint: 'Ctrl+S', action: save },
-  { icon: '📝', label: 'Salvar como…', hint: 'Ctrl+Shift+S', action: saveAs },
+  { icon: 'save', label: 'Salvar', hint: 'Ctrl+S', action: save },
+  { icon: 'file-pen', label: 'Salvar como…', hint: 'Ctrl+Shift+S', action: saveAs },
   'sep',
-  { icon: '📥', label: 'Importar projeto…', action: importProject },
-  { icon: '📤', label: 'Exportar projeto (.u3dm.json)', action: exportProject },
+  { icon: 'file-up', label: 'Importar projeto…', action: importProject },
+  { icon: 'file-down', label: 'Exportar projeto (.u3dm.json)', action: exportProject },
   'sep',
   ...exportItems().map((it) => (it.header ? { header: `Exportar ${it.header.toLowerCase()}` } : it)),
 ]);
 
 dropdown($('#menu-tools'), () => TOOLS.map((t) => ({
-  icon: t.emoji, label: t.name, hint: t.soon ? 'em breve' : '', disabled: !!t.soon, checked: t.id === state.tool.id,
+  icon: t.icon, label: t.name, hint: t.soon ? 'em breve' : '', disabled: !!t.soon, checked: t.id === state.tool.id,
   action: () => { state.tool = getTool(t.id); selectModel(state.tool.models[0]); },
 })));
 
 dropdown($('#menu-help'), [
-  { icon: '❓', label: 'Como usar', action: helpUsage },
-  { icon: '⌨', label: 'Atalhos do teclado', action: helpShortcuts },
-  { icon: '🖨', label: 'Dicas de impressão', action: helpPrint },
+  { icon: 'circle-help', label: 'Como usar', action: helpUsage },
+  { icon: 'keyboard', label: 'Atalhos do teclado', action: helpShortcuts },
+  { icon: 'printer', label: 'Dicas de impressão', action: helpPrint },
   'sep',
-  { icon: 'ℹ', label: 'Sobre o Ultimate3DMaker', action: helpAbout },
+  { icon: 'info', label: 'Sobre o Ultimate3DMaker', action: helpAbout },
 ]);
 
 const html = (s) => { const d = h('div', { class: 'prose' }); d.innerHTML = s; return d; };
@@ -364,7 +367,7 @@ function helpUsage() {
     <ol>
       <li>Escolha um <b>modelo</b> ou um <b>preset</b> no painel da direita.</li>
       <li>Ajuste os <b>parâmetros</b> no painel da esquerda. A visualização atualiza na hora.</li>
-      <li>Campos alterados ficam <span class="hl">destacados</span>. Clique na seta <b>↺</b> ao lado para voltar só aquele campo ao padrão.</li>
+      <li>Campos alterados ficam <span class="hl">destacados</span>. Clique na seta de voltar ao lado para voltar só aquele campo ao padrão.</li>
       <li>Clique em <b>Exportar</b> e escolha o formato. O <b>3MF</b> já separa as cores em peças.</li>
       <li>Use <b>Arquivo → Salvar</b> para guardar o projeto neste navegador, ou <b>Exportar projeto</b> para levá-lo a outro computador.</li>
     </ol>

@@ -1,5 +1,5 @@
 // Registro de modelos. Para adicionar um novo item, crie um arquivo em src/models
-// exportando { id, name, emoji, description, groups, filename(p), build(p) } e inclua-o aqui.
+// exportando { id, name, icon, description, groups, filename(p), build(p) } e inclua-o aqui.
 import nameKeychain from './nameKeychain.js';
 import initialName from './initialName.js';
 import petTag from './petTag.js';

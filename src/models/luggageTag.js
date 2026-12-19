@@ -6,7 +6,7 @@ import { fileSafe } from './common.js';
 export default {
   id: 'luggage',
   name: 'Tag de bagagem',
-  emoji: '🧳',
+  icon: 'luggage',
   description: 'Etiqueta de mala com fenda para a alça.',
   groups: [
     {

@@ -9,7 +9,7 @@ import { withIcon, fileSafe } from './common.js';
 export default {
   id: 'name',
   name: 'Chaveiro de nome',
-  emoji: '🔤',
+  icon: 'type',
   description: 'Nome em relevo sobre uma base com argola.',
   groups: [
     {
