@@ -1,0 +1,180 @@
+// Operações 2D sobre "regiões" (listas de polígonos em coordenadas inteiras do Clipper).
+// 1 unidade de entrada = 1 mm; internamente multiplicado por SCALE.
+import ClipperLib from 'clipper-lib';
+
+export const SCALE = 1000;
+const { Clipper, ClipperOffset, ClipType, PolyType, PolyFillType, JoinType, EndType } = ClipperLib;
+const NZ = PolyFillType.pftNonZero;
+
+const pt = (x, y) => ({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) });
+
+/* ---------- primitivas (mm) ---------- */
+export function polygon(points) {
+  return [points.map(([x, y]) => pt(x, y))];
+}
+
+export function circle(cx, cy, r, seg) {
+  const n = seg || Math.max(24, Math.min(160, Math.round(r * 10)));
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  return polygon(p);
+}
+
+export function ellipse(cx, cy, rx, ry, rot = 0, seg = 64) {
+  const p = [];
+  const c = Math.cos(rot), s = Math.sin(rot);
+  for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
+    const x = Math.cos(a) * rx, y = Math.sin(a) * ry;
+    p.push([cx + x * c - y * s, cy + x * s + y * c]);
+  }
+  return polygon(p);
+}
+
+export function rect(x0, y0, x1, y1) {
+  return polygon([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+}
+
+export function roundRect(x0, y0, x1, y1, r) {
+  r = Math.max(0, Math.min(r, (x1 - x0) / 2 - 0.01, (y1 - y0) / 2 - 0.01));
+  if (r <= 0.01) return rect(x0, y0, x1, y1);
+  return offset(rect(x0 + r, y0 + r, x1 - r, y1 - r), r);
+}
+
+/* ---------- booleanas ---------- */
+function exec(type, a, b) {
+  const c = new Clipper();
+  if (a && a.length) c.AddPaths(a, PolyType.ptSubject, true);
+  if (b && b.length) c.AddPaths(b, PolyType.ptClip, true);
+  const out = [];
+  c.Execute(type, out, NZ, NZ);
+  return out;
+}
+
+export function union(...regions) {
+  const all = regions.flat().filter((p) => p && p.length > 2);
+  return exec(ClipType.ctUnion, all, null);
+}
+export const difference = (a, b) => exec(ClipType.ctDifference, a, b);
+export const intersection = (a, b) => exec(ClipType.ctIntersection, a, b);
+
+export function offset(region, d, join = JoinType.jtRound) {
+  if (!region.length) return [];
+  if (Math.abs(d) < 1e-6) return region;
+  const co = new ClipperOffset(2, 0.015 * SCALE);
+  co.AddPaths(union(region), join, EndType.etClosedPolygon);
+  const out = [];
+  co.Execute(out, d * SCALE);
+  return out;
+}
+
+/** Arredonda cantos côncavos (closing) e convexos (opening). */
+export const closing = (r, d) => (d > 0 ? offset(offset(r, d), -d) : r);
+export const opening = (r, d) => (d > 0 ? offset(offset(r, -d), d) : r);
+
+/** Remove furos internos, mantendo apenas os contornos externos. */
+export function fillHoles(region) {
+  return union(union(region).filter((p) => Clipper.Orientation(p)));
+}
+
+/* ---------- transformações ---------- */
+export function transform(region, fn) {
+  return region.map((path) =>
+    path.map((p) => {
+      const [x, y] = fn(p.X / SCALE, p.Y / SCALE);
+      return pt(x, y);
+    })
+  );
+}
+export const translate = (r, dx, dy) => transform(r, (x, y) => [x + dx, y + dy]);
+export const scale = (r, sx, sy = sx) => {
+  const out = transform(r, (x, y) => [x * sx, y * sy]);
+  return sx * sy < 0 ? out.map((p) => p.reverse()) : out;
+};
+export const rotate = (r, ang) => {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return transform(r, (x, y) => [x * c - y * s, x * s + y * c]);
+};
+
+/* ---------- medidas ---------- */
+export function bbox(region) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const path of region)
+    for (const p of path) {
+      if (p.X < x0) x0 = p.X;
+      if (p.X > x1) x1 = p.X;
+      if (p.Y < y0) y0 = p.Y;
+      if (p.Y > y1) y1 = p.Y;
+    }
+  if (x0 === Infinity) return { x0: 0, y0: 0, x1: 0, y1: 0, w: 0, h: 0, cx: 0, cy: 0 };
+  const b = { x0: x0 / SCALE, y0: y0 / SCALE, x1: x1 / SCALE, y1: y1 / SCALE };
+  b.w = b.x1 - b.x0;
+  b.h = b.y1 - b.y0;
+  b.cx = (b.x0 + b.x1) / 2;
+  b.cy = (b.y0 + b.y1) / 2;
+  return b;
+}
+
+export const isEmpty = (r) => !r || r.length === 0;
+
+/** Centraliza a região na origem. */
+export function center(region) {
+  const b = bbox(region);
+  return translate(region, -b.cx, -b.cy);
+}
+
+/** Reduz a região (mantendo proporção) para caber em maxW × maxH. */
+export function fitInto(region, maxW, maxH) {
+  const b = bbox(region);
+  const s = Math.min(1, maxW / (b.w || 1), maxH / (b.h || 1));
+  return s < 1 ? scale(translate(region, -b.cx, -b.cy), s) : translate(region, -b.cx, -b.cy);
+}
+
+/** Ponto da borda da região ao longo de uma linha a partir do centro (para posicionar argolas). */
+export function edgePoint(region, dir, at) {
+  const b = bbox(region);
+  const t = 0.3;
+  if (dir === 'left' || dir === 'right') {
+    const y = at ?? b.cy;
+    const s = bbox(intersection(region, rect(b.x0 - 1, y - t, b.x1 + 1, y + t)));
+    return { x: dir === 'left' ? s.x0 : s.x1, y };
+  }
+  const x = at ?? b.cx;
+  const s = bbox(intersection(region, rect(x - t, b.y0 - 1, x + t, b.y1 + 1)));
+  return { x, y: dir === 'top' ? s.y1 : s.y0 };
+}
+
+/* ---------- formas paramétricas ---------- */
+export function heartShape(width, seg = 120) {
+  const p = [];
+  for (let i = 0; i < seg; i++) {
+    const t = (i / seg) * Math.PI * 2;
+    const x = 16 * Math.sin(t) ** 3;
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    p.push([x, y]);
+  }
+  const s = width / 34;
+  return polygon(p.map(([x, y]) => [x * s, (y + 2.5) * s]));
+}
+
+export function starShape(rOuter, points = 5, inner = 0.45, rotOffset = Math.PI / 2) {
+  const p = [];
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? rOuter * inner : rOuter;
+    const a = rotOffset + (i * Math.PI) / points;
+    p.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return polygon(p);
+}
+
+export function regularPolygon(r, n, rot = 0) {
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2;
+    p.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return polygon(p);
+}

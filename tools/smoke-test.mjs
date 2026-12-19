@@ -1,0 +1,54 @@
+// Teste rápido: gera todos os modelos (com variações) no Node e verifica as malhas.
+// Uso: node tools/smoke-test.mjs
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.fetch = async (u) => {
+  const buf = fs.readFileSync(path.join(root, 'public', u));
+  return { ok: true, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+};
+const { MODELS, defaults } = await import('../src/models/index.js');
+const { indexed } = await import('../src/core/mesh.js');
+const { toSTL, to3MF } = await import('../src/export/exporters.js');
+
+function check(g) {
+  const ig = indexed(g);
+  const idx = ig.index.array, edges = new Map();
+  for (let i = 0; i < idx.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = idx[i + k], b = idx[i + ((k + 1) % 3)];
+      const key = a < b ? a + '_' + b : b + '_' + a;
+      edges.set(key, (edges.get(key) || 0) + 1);
+    }
+  let open = 0;
+  for (const c of edges.values()) if (c !== 2) open++;
+  ig.computeBoundingBox();
+  const b = ig.boundingBox, s = { x: b.max.x - b.min.x, y: b.max.y - b.min.y, z: b.max.z - b.min.z };
+  return { tris: idx.length / 3, open, size: [s.x, s.y, s.z].map((v) => v.toFixed(1)).join('x') };
+}
+
+const variants = {
+  name: [{}, { baseType: 'outline', text: 'Ana Júlia' }, { baseType: 'tag', icon: 'heart', iconPos: 'left', holePos: 'top' },
+    { baseType: 'badge', icon: 'star' }, { baseType: 'heart', text: 'Love', font: 'lobster' }, { baseType: 'wave', icon: 'paw', iconPos: 'top', holePos: 'right' },
+    { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner' }],
+  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }],
+  pet: [{}, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
+  spinner: [{}, { back: 'Atrás', icon: 'none' }],
+  luggage: [{}, { slotPos: 'top', align: 'left', style: 'engraved' }],
+};
+let fail = 0;
+for (const m of MODELS) {
+  for (const v of variants[m.id] || [{}]) {
+    const p = { ...defaults(m), ...v };
+    const t0 = performance.now();
+    try {
+      const parts = await m.build(p);
+      const ms = (performance.now() - t0).toFixed(0);
+      const info = parts.filter((x) => x.geometry).map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`);
+      toSTL(parts); to3MF(parts);
+      console.log(`OK  ${m.id} ${JSON.stringify(v)} ${ms}ms\n    ${info.join('\n    ')}`);
+    } catch (e) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}`, e.stack); }
+  }
+}
+process.exit(fail ? 1 : 0);

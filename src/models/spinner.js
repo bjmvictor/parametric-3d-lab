@@ -1,0 +1,113 @@
+import { circle, difference, bbox, scale, translate, isEmpty } from '../core/geom2d.js';
+import { loadFont, textRegion } from '../core/fonts.js';
+import { addLoop, textFields, iconFields } from '../core/features.js';
+import { layered, getManifold, extrude, toGeometry } from '../core/mesh.js';
+import { withIcon, fileSafe } from './common.js';
+
+/** Pino: cone (ponta) + cilindro ao longo de X, no lado `side` (±1), centrado em z. */
+function axialPin(M, tipA, coneR, endA, side, z) {
+  const cone = M.Manifold.cylinder(coneR, 0, coneR, 40).translate([0, 0, tipA]);
+  const cyl = M.Manifold.cylinder(endA - tipA - coneR, coneR, coneR, 40).translate([0, 0, tipA + coneR]);
+  return cone.add(cyl).rotate([0, side > 0 ? 90 : -90, 0]).translate([0, 0, z]);
+}
+
+export default {
+  id: 'spinner',
+  name: 'Spinner',
+  emoji: '🌀',
+  description: 'Disco giratório impresso já montado dentro da moldura.',
+  groups: [
+    {
+      title: 'Texto',
+      fields: [
+        ...textFields({ text: 'Lucas', font: 'luckiest-guy', size: 7, lineHeight: false, multiline: false }),
+        { key: 'fit', label: 'Ajustar texto ao disco', type: 'toggle', default: true },
+        { key: 'textDepth', label: 'Profundidade do texto', type: 'range', min: 0.2, max: 2, step: 0.1, unit: 'mm', default: 0.8 },
+        { key: 'back', label: 'Texto no verso (gravado)', type: 'text', default: '' },
+      ],
+    },
+    { title: 'Ícone', fields: iconFields({ icon: 'star', iconPos: 'top', iconSize: 7 }) },
+    {
+      title: 'Disco e moldura',
+      fields: [
+        { key: 'diameter', label: 'Diâmetro do disco', type: 'range', min: 20, max: 70, step: 0.5, unit: 'mm', default: 34 },
+        { key: 'thick', label: 'Espessura', type: 'range', min: 4, max: 10, step: 0.1, unit: 'mm', default: 6 },
+        { key: 'frameW', label: 'Largura da moldura', type: 'range', min: 2, max: 8, step: 0.1, unit: 'mm', default: 3.5 },
+        { key: 'gap', label: 'Folga extra', type: 'range', min: 0, max: 3, step: 0.05, unit: 'mm', default: 0.4 },
+        { key: 'pinR', label: 'Raio do pino', type: 'range', min: 1, max: 3, step: 0.1, unit: 'mm', default: 1.8 },
+        { key: 'clear', label: 'Folga do pino', type: 'range', min: 0.15, max: 0.8, step: 0.05, unit: 'mm', default: 0.35 },
+      ],
+    },
+    {
+      title: 'Furo',
+      fields: [
+        { key: 'hole', label: 'Adicionar argola', type: 'toggle', default: true },
+        { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: 5, show: (p) => p.hole },
+        { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: 2.5, show: (p) => p.hole },
+      ],
+    },
+    {
+      title: 'Cores',
+      fields: [
+        { key: 'colorFrame', label: 'Moldura', type: 'color', default: '#3a86ff' },
+        { key: 'colorDisc', label: 'Disco', type: 'color', default: '#ffffff' },
+        { key: 'colorText', label: 'Texto / ícone', type: 'color', default: '#ff006e' },
+      ],
+    },
+  ],
+
+  filename: (p) => fileSafe('spinner_' + p.text),
+
+  async build(p) {
+    const font = await loadFont(p.font);
+    const R = p.diameter / 2, T = p.thick, th = p.textDepth;
+
+    // conteúdo do disco
+    const t = textRegion(font, p.text, { size: p.size, spacing: p.spacing });
+    let { content } = withIcon(t, p);
+    if (!isEmpty(content)) {
+      const b = bbox(content);
+      content = translate(content, -b.cx, -b.cy);
+      const maxR = Math.hypot(b.w / 2, b.h / 2);
+      if (p.fit && maxR > R - 2) content = scale(content, (R - 2) / maxR);
+    }
+    const cb = bbox(content);
+    const textReach = isEmpty(content) ? 0 : Math.max(Math.abs(cb.y0), Math.abs(cb.y1));
+
+    // folga mínima para o disco girar sem tocar a moldura
+    const sweep = Math.max(Math.hypot(R, T / 2), Math.hypot(textReach, T / 2 + th));
+    const gap = sweep - R + p.gap;
+    const Ri = R + gap, Ro = Ri + p.frameW;
+
+    // moldura + argola
+    let frame = difference(circle(0, 0, Ro), circle(0, 0, Ri));
+    if (p.hole) frame = addLoop(frame, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall }).base;
+
+    const M = await getManifold();
+    const rp = Math.min(p.pinR, T / 2 - 0.8);
+    const c = p.clear;
+    const aIn = R - 0.8; // onde o cilindro do pino termina dentro do disco
+
+    // moldura + pinos
+    let frameM = extrude(M, frame, 0, T);
+    for (const s of [1, -1]) frameM = frameM.add(axialPin(M, aIn - rp, rp, Ri + 0.8, s, T / 2));
+
+    // disco − encaixes (− texto gravado no verso, espelhado)
+    let discM = extrude(M, circle(0, 0, R), 0, T);
+    for (const s of [1, -1]) discM = discM.subtract(axialPin(M, aIn - rp - c * 1.5, rp + c, R + 1, s, T / 2));
+    if (p.back) {
+      let bk = textRegion(font, p.back, { size: p.size, spacing: p.spacing }).region;
+      const bb = bbox(bk);
+      const m = Math.hypot(bb.w / 2, bb.h / 2);
+      if (m > R - 2) bk = scale(bk, (R - 2) / m);
+      bk = scale(translate(bk, -bb.cx, -bb.cy), -1, 1);
+      discM = discM.subtract(extrude(M, bk, -1, Math.min(0.8, T / 3)));
+    }
+
+    return [
+      { name: 'Moldura', colorKey: 'colorFrame', color: p.colorFrame, geometry: toGeometry(frameM) },
+      { name: 'Disco', colorKey: 'colorDisc', color: p.colorDisc, geometry: toGeometry(discM) },
+      { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: await layered([{ region: content, z0: T, z1: T + th }]) },
+    ];
+  },
+};

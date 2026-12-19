@@ -1,0 +1,208 @@
+// Recursos reutilizáveis entre modelos: bases, argola/furo e estilos de texto.
+import {
+  union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
+  circle, polygon, heartShape, translate, edgePoint, isEmpty,
+} from './geom2d.js';
+import { layered } from './mesh.js';
+import { fontOptions } from './fonts.js';
+import { ICON_OPTIONS } from './icons.js';
+
+/* ======================= BASES ======================= */
+export const BASE_OPTIONS = [
+  { value: 'bubble', label: 'Bolha' },
+  { value: 'outline', label: 'Contorno' },
+  { value: 'tag', label: 'Tag' },
+  { value: 'badge', label: 'Insígnia' },
+  { value: 'heart', label: 'Coração' },
+  { value: 'wave', label: 'Onda' },
+  { value: 'circle', label: 'Círculo' },
+];
+
+/** Barras finas que garantem que letras/palavras separadas fiquem unidas à base. */
+export function connectors(lines, capH) {
+  const bars = [];
+  const t = Math.max(0.8, capH * 0.3);
+  for (const l of lines) {
+    const ym = (l.y0 + l.y1) / 2;
+    bars.push(rect(l.x0 + capH * 0.1, ym - t / 2, l.x1 - capH * 0.1, ym + t / 2));
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const a = lines[i - 1], b = lines[i];
+    const x = (Math.max(a.x0, b.x0) + Math.min(a.x1, b.x1)) / 2;
+    bars.push(rect(x - t / 2, (b.y0 + b.y1) / 2, x + t / 2, (a.y0 + a.y1) / 2));
+  }
+  return union(...bars);
+}
+
+function waveShape(b, amp, count) {
+  const r = b.h / 2;
+  const xs = b.x0 + r, xe = b.x1 - r;
+  const len = Math.max(0.01, xe - xs);
+  const pts = [];
+  const n = Math.max(40, Math.round(len * 4));
+  const k = (Math.max(1, Math.round(count)) * Math.PI * 2) / len;
+  for (let i = 0; i <= n; i++) {
+    const x = xs + (len * i) / n;
+    pts.push([x, b.y0 - amp * Math.sin(k * (x - xs))]);
+  }
+  for (let i = 1; i < 30; i++) {
+    const a = -Math.PI / 2 + (i / 30) * Math.PI;
+    pts.push([xe + Math.cos(a) * r, b.cy + Math.sin(a) * r]);
+  }
+  for (let i = n; i >= 0; i--) {
+    const x = xs + (len * i) / n;
+    pts.push([x, b.y1 + amp * Math.sin(k * (x - xs))]);
+  }
+  for (let i = 1; i < 30; i++) {
+    const a = Math.PI / 2 + (i / 30) * Math.PI;
+    pts.push([xs + Math.cos(a) * r, b.cy + Math.sin(a) * r]);
+  }
+  return polygon(pts);
+}
+
+/**
+ * Gera a base sob o conteúdo.
+ * @param content região do conteúdo (texto + ícone)
+ * @param o {type, border, smooth, radius, waveAmp, waveCount, bars}
+ */
+export function buildBase(content, o) {
+  const border = Math.max(0.2, o.border ?? 3);
+  const joined = union(content, o.bars || []);
+  const b0 = bbox(joined);
+  const b = { x0: b0.x0 - border, y0: b0.y0 - border, x1: b0.x1 + border, y1: b0.y1 + border };
+  b.w = b.x1 - b.x0; b.h = b.y1 - b.y0; b.cx = (b.x0 + b.x1) / 2; b.cy = (b.y0 + b.y1) / 2;
+
+  switch (o.type) {
+    case 'outline':
+      return fillHoles(offset(joined, border));
+    case 'tag':
+      return roundRect(b.x0, b.y0, b.x1, b.y1, o.radius ?? 3);
+    case 'badge': {
+      const tip = b.h * 0.35;
+      const hex = polygon([
+        [b.x0 - tip, b.cy], [b.x0, b.y1], [b.x1, b.y1], [b.x1 + tip, b.cy], [b.x1, b.y0], [b.x0, b.y0],
+      ]);
+      return opening(hex, Math.min(o.radius ?? 3, b.h / 2 - 0.1));
+    }
+    case 'heart': {
+      const w = Math.max(b.w * 1.3, b.h * 2.1);
+      const s = w / 34;
+      return translate(heartShape(w), b.cx, b.cy - 4.5 * s);
+    }
+    case 'wave':
+      return waveShape(b, o.waveAmp ?? 1.2, o.waveCount ?? 4);
+    case 'circle':
+      return circle(b0.cx, b0.cy, Math.hypot(b0.w / 2, b0.h / 2) + border);
+    case 'bubble':
+    default: {
+      const sm = Math.max(0, o.smooth ?? 2);
+      return fillHoles(offset(offset(joined, border + sm), -sm));
+    }
+  }
+}
+
+/* ======================= ARGOLA / FURO ======================= */
+export const HOLE_POS_OPTIONS = [
+  { value: 'left', label: 'Esquerda' },
+  { value: 'right', label: 'Direita' },
+  { value: 'top', label: 'Topo' },
+];
+
+/**
+ * Adiciona argola (externa) ou furo (interno) à base.
+ * @returns {{base, hole}} – `hole` deve ser subtraído também de outras peças.
+ */
+export function addLoop(base, o) {
+  if (!o.enabled || isEmpty(base)) return { base, hole: [] };
+  const r = Math.max(0.5, o.diameter / 2);
+  const wall = Math.max(0.6, o.wall);
+  const R = r + wall;
+  const dir = o.position || 'left';
+  const e = edgePoint(base, dir, o.along);
+  const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
+  const inner = o.mode === 'inner';
+  // centro do furo: dentro da base (interno) ou fora (argola externa)
+  const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
+  const cx = e.x + v[0] * dist, cy = e.y + v[1] * dist;
+  const hole = circle(cx, cy, r);
+  let out = base;
+  if (!inner) {
+    const ring = circle(cx, cy, R);
+    // ponte entre a argola e a base
+    const bx0 = Math.min(cx, e.x - v[0] * wall * 2), bx1 = Math.max(cx, e.x - v[0] * wall * 2);
+    const by0 = Math.min(cy, e.y - v[1] * wall * 2), by1 = Math.max(cy, e.y - v[1] * wall * 2);
+    const bridge = v[0] ? rect(bx0, cy - R, bx1, cy + R) : rect(cx - R, by0, cx + R, by1);
+    // a ponte só pode existir fora da borda (lado da argola) ou dentro da base
+    const B = 1e4;
+    const outside = dir === 'left' ? rect(-B, -B, e.x, B) : dir === 'right' ? rect(e.x, -B, B, B) : rect(-B, e.y, B, B);
+    const bridgeOk = intersection(bridge, union(base, outside));
+    out = closing(union(base, ring, bridgeOk), Math.min(2, R * 0.5));
+  }
+  return { base: difference(out, hole), hole };
+}
+
+/* ======================= ESTILO DO TEXTO ======================= */
+export const STYLE_OPTIONS = [
+  { value: 'raised', label: 'Relevo' },
+  { value: 'engraved', label: 'Gravado' },
+  { value: 'flush', label: 'Nivelado (multicor)' },
+];
+
+/**
+ * Gera as peças base + topo conforme o estilo.
+ * @returns {Promise<{base: BufferGeometry, top: BufferGeometry|null}>}
+ */
+export async function styledParts(baseRegion, topRegion, { style = 'raised', baseT, topT }) {
+  if (style === 'raised' || isEmpty(topRegion)) {
+    return {
+      base: await layered([{ region: baseRegion, z0: 0, z1: baseT }]),
+      top: await layered([{ region: topRegion, z0: baseT, z1: baseT + topT }]),
+    };
+  }
+  const depth = Math.min(topT, baseT - 0.6);
+  const zc = baseT - depth;
+  // o bolsão fica sempre 0,4 mm dentro da base: parede mínima e malha fechada
+  const top = intersection(topRegion, offset(baseRegion, -0.4));
+  return {
+    base: await layered([
+      { region: baseRegion, z0: 0, z1: zc },
+      { region: difference(baseRegion, top), z0: zc, z1: baseT },
+    ]),
+    top: style === 'flush' ? await layered([{ region: top, z0: zc, z1: baseT }]) : null,
+  };
+}
+
+/* ======================= SCHEMAS COMUNS ======================= */
+
+export const textFields = (o = {}) => [
+  { key: o.textKey || 'text', label: o.textLabel || 'Texto', type: o.multiline === false ? 'text' : 'textarea', default: o.text ?? 'Maria' },
+  { key: o.fontKey || 'font', label: 'Fonte', type: 'font', options: fontOptions, default: o.font || 'pacifico' },
+  { key: o.sizeKey || 'size', label: 'Altura da letra', type: 'range', min: 3, max: 40, step: 0.5, unit: 'mm', default: o.size ?? 12 },
+  { key: o.spacingKey || 'spacing', label: 'Espaçamento da letra', type: 'range', min: -3, max: 6, step: 0.1, unit: 'mm', default: o.spacing ?? 0 },
+  ...(o.lineHeight === false ? [] : [
+    { key: 'lineHeight', label: 'Espaçamento entre linhas', type: 'range', min: 0.6, max: 2, step: 0.05, unit: '×', default: 1 },
+  ]),
+];
+
+export const iconFields = (o = {}) => [
+  { key: 'icon', label: 'Ícone', type: 'icon', options: ICON_OPTIONS, default: o.icon || 'none' },
+  { key: 'iconPos', label: 'Posição', type: 'segmented', options: [
+    { value: 'left', label: 'Esquerda' }, { value: 'right', label: 'Direita' }, { value: 'top', label: 'Acima' },
+  ], default: o.iconPos || 'right', show: (p) => p.icon !== 'none' },
+  { key: 'iconSize', label: 'Tamanho', type: 'range', min: 4, max: 40, step: 0.5, unit: 'mm', default: o.iconSize ?? 12, show: (p) => p.icon !== 'none' },
+  { key: 'iconGap', label: 'Distância do texto', type: 'range', min: -5, max: 10, step: 0.25, unit: 'mm', default: 1.5, show: (p) => p.icon !== 'none' },
+];
+
+export const holeFields = (o = {}) => [
+  { key: 'hole', label: 'Adicionar furo', type: 'toggle', default: o.enabled ?? true },
+  { key: 'holeMode', label: 'Tipo', type: 'segmented', options: [
+    { value: 'ring', label: 'Argola externa' }, { value: 'inner', label: 'Furo interno' },
+  ], default: o.mode || 'ring', show: (p) => p.hole },
+  ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
+  { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: o.diameter ?? 4.5, show: (p) => p.hole },
+  { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: o.wall ?? 2, show: (p) => p.hole },
+];
+
+export const loopFromParams = (p, pos) => ({
+  enabled: p.hole, mode: p.holeMode, position: pos || p.holePos, diameter: p.holeD, wall: p.holeWall,
+});

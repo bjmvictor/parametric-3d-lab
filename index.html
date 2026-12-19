@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultimate3DMaker — Gerador de chaveiros 3D grátis</title>
+  <meta name="description" content="Crie chaveiros personalizados e exporte em STL, 3MF ou OBJ, de graça, direto no navegador." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◆</span> Ultimate<b>3D</b>Maker</div>
+    <nav id="models" class="models" aria-label="Modelos"></nav>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div>
+          <h1 id="model-title"></h1>
+          <p id="model-desc"></p>
+        </div>
+        <button id="reset" class="ghost" title="Restaurar valores padrão">↺ Padrão</button>
+      </div>
+      <div id="params" class="params"></div>
+    </aside>
+
+    <section class="stage">
+      <div id="viewport" class="viewport"></div>
+
+      <div class="hud top-left">
+        <div id="legend" class="legend"></div>
+      </div>
+      <div class="hud top-right views">
+        <button id="view-iso" title="Perspectiva">3D</button>
+        <button id="view-top" title="Vista de cima">Topo</button>
+        <button id="view-front" title="Vista frontal">Frente</button>
+        <button id="view-fit" title="Enquadrar">⤢</button>
+      </div>
+
+      <div class="hud bottom">
+        <div id="status" class="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="dims">—</span>
+          <span id="time" class="muted"></span>
+        </div>
+        <div class="export">
+          <button id="share" class="ghost" title="Copiar link com estes parâmetros">🔗 Compartilhar</button>
+          <button id="export-png" class="ghost" title="Salvar imagem">🖼 PNG</button>
+          <button id="export-obj" class="ghost">OBJ</button>
+          <button id="export-stl" class="ghost">STL</button>
+          <button id="export-3mf" class="primary" title="3MF multicor: cada cor é uma peça separada">⬇ Baixar 3MF</button>
+        </div>
+      </div>
+      <div id="error" class="error" hidden></div>
+      <div id="toast" class="toast" hidden></div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
