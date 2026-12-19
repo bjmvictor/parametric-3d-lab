@@ -9,7 +9,15 @@ const NZ = PolyFillType.pftNonZero;
 const pt = (x, y) => ({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) });
 
 /* ---------- primitivas (mm) ---------- */
+/** Polígono simples, sempre em sentido anti-horário (preenchido), qualquer que seja a ordem dos pontos. */
 export function polygon(points) {
+  const path = points.map(([x, y]) => pt(x, y));
+  if (!ClipperLib.Clipper.Orientation(path)) path.reverse();
+  return [path];
+}
+
+/** Polígono preservando a ordem dos pontos (usado para contornos de fontes, onde o sentido define os furos). */
+export function rawPolygon(points) {
   return [points.map(([x, y]) => pt(x, y))];
 }
 

@@ -1,6 +1,6 @@
 // Carregamento de fontes (TTF locais, licença OFL) e conversão de texto em regiões 2D.
 import opentype from 'opentype.js';
-import { polygon, union, bbox, translate, SCALE } from './geom2d.js';
+import { rawPolygon, union, bbox, translate, SCALE } from './geom2d.js';
 
 export const FONTS = [
   { id: 'roboto', name: 'Roboto Black' },
@@ -116,7 +116,7 @@ export function textRegion(font, text, { size = 10, spacing = 0, lineHeight = 1.
   const lineBoxes = [];
   for (const l of lineData) {
     const dx = align === 'left' ? 0 : align === 'right' ? maxW - l.width : (maxW - l.width) / 2;
-    const r = union(...l.polys.map((p) => polygon(p.map(([px, py]) => [px + dx, py + l.y]))));
+    const r = union(...l.polys.map((p) => rawPolygon(p.map(([px, py]) => [px + dx, py + l.y]))));
     if (r.length) {
       const b = bbox(r);
       lineBoxes.push({ x0: b.x0, x1: b.x1, y0: l.y, y1: l.y + size });
