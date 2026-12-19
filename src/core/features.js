@@ -126,9 +126,9 @@ export function addLoop(base, o) {
   const wall = Math.max(0.6, o.wall);
   const R = r + wall;
   const dir = o.position || 'left';
-  const e = edgePoint(base, dir, o.along);
-  const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
   const inner = o.mode === 'inner';
+  const e = edgePoint(base, dir, o.along, inner ? 0.3 : R * 0.9);
+  const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
   // centro do furo: dentro da base (interno) ou fora (argola externa)
   const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
   const cx = e.x + v[0] * dist, cy = e.y + v[1] * dist;
@@ -144,7 +144,10 @@ export function addLoop(base, o) {
     const B = 1e4;
     const outside = dir === 'left' ? rect(-B, -B, e.x, B) : dir === 'right' ? rect(e.x, -B, B, B) : rect(-B, e.y, B, B);
     const bridgeOk = intersection(bridge, union(base, outside));
-    out = closing(union(base, ring, bridgeOk), Math.min(2, R * 0.5));
+    const merged = closing(union(base, ring, bridgeOk), Math.min(2, R * 0.5));
+    // preenche bolsões fechados criados entre argola e base, mantendo os furos que a base já tinha
+    const baseHoles = difference(fillHoles(base), base);
+    out = difference(fillHoles(merged), baseHoles);
   }
   return { base: difference(out, hole), hole };
 }

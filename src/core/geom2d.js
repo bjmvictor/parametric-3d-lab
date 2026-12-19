@@ -133,12 +133,16 @@ export function fitInto(region, maxW, maxH) {
   return s < 1 ? scale(translate(region, -b.cx, -b.cy), s) : translate(region, -b.cx, -b.cy);
 }
 
-/** Ponto da borda da região ao longo de uma linha a partir do centro (para posicionar argolas). */
-export function edgePoint(region, dir, at) {
+/**
+ * Ponto mais externo da borda numa faixa de meia-largura `t` (para posicionar argolas).
+ * Usar a largura da argola evita encaixá-la em reentrâncias (ex.: o vale do coração).
+ */
+export function edgePoint(region, dir, at, t = 0.3) {
   const b = bbox(region);
-  const t = 0.3;
   if (dir === 'left' || dir === 'right') {
-    const y = at ?? b.cy;
+    // por padrão, na altura do ponto mais largo da forma
+    const xs = dir === 'left' ? b.x0 : b.x1 - 0.5;
+    const y = at ?? bbox(intersection(region, rect(xs, b.y0 - 1, xs + 0.5, b.y1 + 1))).cy;
     const s = bbox(intersection(region, rect(b.x0 - 1, y - t, b.x1 + 1, y + t)));
     return { x: dir === 'left' ? s.x0 : s.x1, y };
   }
