@@ -145,38 +145,124 @@ function control(f, value, set) {
   }
 }
 
+const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9);
+
 /**
  * Renderiza o painel do modelo.
- * @param onChange (key, value, field) chamado a cada alteração
+ * Campos diferentes de `baseline` ficam destacados com uma seta que restaura só aquele campo.
+ * @param opts {baseline, onChange(key, value, field), openState}
  */
-export function renderPanel(root, model, params, onChange, openState = {}) {
+export function renderPanel(root, model, params, { baseline, onChange, openState = {} }) {
   root.innerHTML = '';
   const rows = [];
+  const groups = [];
   model.groups.forEach((g, gi) => {
     const det = h('details', { class: 'group', open: openState[g.title] ?? gi < 2 });
     det.addEventListener('toggle', () => (openState[g.title] = det.open));
-    det.append(h('summary', {}, g.title));
+    const badge = h('span', { class: 'badge', title: 'Campos alterados neste grupo' });
+    det.append(h('summary', {}, h('span', {}, g.title), badge));
     const body = h('div', { class: 'group-body' });
     for (const f of g.fields) {
-      const row = h('div', { class: `field field-${f.type}` },
-        f.type === 'toggle' ? null : h('label', { class: 'lbl' }, f.label),
-        control(f, params[f.key], (v) => {
-          params[f.key] = v;
-          refresh();
-          onChange(f.key, v, f);
-        }),
-        f.type === 'toggle' ? h('span', { class: 'lbl inline' }, f.label) : null
-      );
+      const set = (v) => {
+        params[f.key] = v;
+        refresh();
+        onChange(f.key, v, f);
+      };
+      let ctl = control(f, params[f.key], set);
+      const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, '↺');
+      reset.addEventListener('click', () => {
+        const v = baseline[f.key];
+        const fresh = control(f, v, set);
+        ctl.replaceWith(fresh);
+        ctl = fresh;
+        set(v);
+      });
+      const label = h('span', { class: f.type === 'toggle' ? 'lbl inline' : 'lbl' }, f.label);
+      const row = f.type === 'toggle'
+        ? h('div', { class: 'field field-toggle' }, ctl, label, reset)
+        : h('div', { class: `field field-${f.type}` }, h('div', { class: 'field-head' }, label, reset), ctl);
       rows.push({ f, row });
       body.append(row);
     }
+    groups.push({ g, badge });
     det.append(body);
     root.append(det);
   });
   const refresh = () => {
-    for (const { f, row } of rows) row.hidden = f.show ? !f.show(params) : false;
+    const count = {};
+    for (const { f, row } of rows) {
+      row.hidden = f.show ? !f.show(params) : false;
+      const changed = !same(params[f.key], baseline[f.key]);
+      row.classList.toggle('changed', changed);
+      if (changed && !row.hidden) count[f.key] = 1;
+    }
+    for (const { g, badge } of groups) {
+      const n = g.fields.filter((f) => count[f.key]).length;
+      badge.textContent = n ? String(n) : '';
+      badge.hidden = !n;
+    }
   };
   refresh();
+}
+
+/* ---------- menus suspensos ---------- */
+let openMenu = null;
+document.addEventListener('click', () => { openMenu?.close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openMenu?.close(); });
+
+/**
+ * Cria um botão com menu suspenso.
+ * items: [{label, hint, icon, action, disabled, checked} | 'sep' | {header}]
+ * `items` pode ser uma função (recalculada a cada abertura).
+ */
+export function dropdown(button, items, { align = 'left', up = false } = {}) {
+  const wrap = h('div', { class: 'dd' });
+  button.replaceWith(wrap);
+  wrap.append(button);
+  const menu = h('div', { class: `dd-menu ${align} ${up ? 'up' : ''}`, hidden: true, role: 'menu' });
+  wrap.append(menu);
+  const api = {
+    close() { menu.hidden = true; button.classList.remove('active'); if (openMenu === api) openMenu = null; },
+    open() {
+      openMenu?.close();
+      menu.innerHTML = '';
+      for (const it of typeof items === 'function' ? items() : items) {
+        if (it === 'sep') { menu.append(h('div', { class: 'dd-sep' })); continue; }
+        if (it.header) { menu.append(h('div', { class: 'dd-header' }, it.header)); continue; }
+        const b = h('button', { type: 'button', role: 'menuitem', class: it.checked ? 'checked' : '', disabled: !!it.disabled },
+          h('span', { class: 'dd-icon' }, it.icon || ''), h('span', { class: 'dd-label' }, it.label),
+          it.hint ? h('span', { class: 'dd-hint' }, it.hint) : null);
+        b.addEventListener('click', (e) => { e.stopPropagation(); api.close(); it.action?.(); });
+        menu.append(b);
+      }
+      menu.hidden = false;
+      button.classList.add('active');
+      openMenu = api;
+    },
+  };
+  button.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden ? api.open() : api.close(); });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  return api;
+}
+
+/* ---------- janela modal ---------- */
+export function modal(title, content, actions = []) {
+  const dlg = h('dialog', { class: 'modal' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  const foot = h('div', { class: 'modal-foot' });
+  for (const a of actions) {
+    const b = h('button', { type: 'button', class: a.primary ? 'primary' : 'ghost' }, a.label);
+    b.addEventListener('click', () => { if (a.action?.() !== false) close(); });
+    foot.append(b);
+  }
+  const x = h('button', { type: 'button', class: 'modal-x', title: 'Fechar' }, '✕');
+  x.addEventListener('click', close);
+  dlg.append(h('div', { class: 'modal-head' }, h('h2', {}, title), x), h('div', { class: 'modal-body' }, content), actions.length ? foot : null);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return { close, el: dlg };
 }
 
 export { h };

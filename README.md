@@ -12,6 +12,14 @@ Gerador gratuito de objetos 3D paramétricos que roda direto no navegador. Você
 | Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
 | Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
 
+## Recursos da interface
+
+- **Cabeçalho:** os menus Arquivo, Ferramentas e Ajuda, o nome do projeto (clique para renomear) e o status de salvamento.
+- **Painel esquerdo:** os parâmetros do modelo. Campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão.
+- **Painel direito:** os modelos e presets da ferramenta atual.
+- **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.u3dm.json`. Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
+- **Exportar:** 3MF multicor, STL, OBJ ou PNG.
+
 ## Como rodar
 
 ```bash
@@ -31,6 +39,8 @@ src/
   core/mesh.js       extrusão e booleanas 3D (manifold-3d): malhas sempre fechadas
   core/features.js   peças reutilizáveis: bases, argola/furo, estilos de texto, schemas
   models/*.js        um arquivo por modelo
+  tools/index.js     ferramentas (grupos de modelos + presets) exibidas no menu
+  project.js         salvar, abrir, exportar e importar projetos
   export/            STL, 3MF e OBJ
   ui.js              painel lateral gerado a partir do schema
   viewer.js          visualização 3D (Three.js)
@@ -53,7 +63,7 @@ src/
      },
    };
    ```
-2. Registre-o em `src/models/index.js`.
+2. Registre-o em `src/models/index.js` e adicione-o a uma ferramenta em `src/tools/index.js`. Ali também ficam os presets (`{ id, name, model, params }`). Uma ferramenta nova é só mais uma entrada em `TOOLS`; tire o `soon: true` para ativá-la.
 
 Os tipos de campo disponíveis são `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font` e `color`. Para esconder um campo conforme outro valor, use `show: (p) => ...`.
 

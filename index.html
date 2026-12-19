@@ -3,14 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ultimate3DMaker — Gerador de chaveiros 3D grátis</title>
-  <meta name="description" content="Crie chaveiros personalizados e exporte em STL, 3MF ou OBJ, de graça, direto no navegador." />
+  <title>Ultimate3DMaker — Gerador de objetos 3D grátis</title>
+  <meta name="description" content="Crie chaveiros e outros objetos 3D personalizados e exporte em STL, 3MF ou OBJ, de graça, direto no navegador." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔑</text></svg>" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="logo">◆</span> Ultimate<b>3D</b>Maker</div>
-    <nav id="models" class="models" aria-label="Modelos"></nav>
+    <nav class="menubar" aria-label="Menu principal">
+      <button id="menu-file" class="menu-btn">Arquivo</button>
+      <button id="menu-tools" class="menu-btn">Ferramentas</button>
+      <button id="menu-help" class="menu-btn">Ajuda</button>
+    </nav>
+    <div class="project">
+      <input id="project-name" class="project-name" type="text" spellcheck="false" title="Nome do projeto (clique para renomear)" />
+      <span id="save-state" class="save-state"></span>
+    </div>
+    <div class="top-info">
+      <span id="tool-badge" class="tool-badge"></span>
+      <span class="free-badge" title="Sem assinatura, sem cadastro e funciona offline">Grátis · sem cadastro</span>
+    </div>
   </header>
 
   <main class="layout">
@@ -20,7 +32,7 @@
           <h1 id="model-title"></h1>
           <p id="model-desc"></p>
         </div>
-        <button id="reset" class="ghost" title="Restaurar valores padrão">↺ Padrão</button>
+        <button id="reset" class="ghost small" title="Restaurar todos os campos deste modelo">↺ Tudo</button>
       </div>
       <div id="params" class="params"></div>
     </aside>
@@ -46,15 +58,25 @@
         </div>
         <div class="export">
           <button id="share" class="ghost" title="Copiar link com estes parâmetros">🔗 Compartilhar</button>
-          <button id="export-png" class="ghost" title="Salvar imagem">🖼 PNG</button>
-          <button id="export-obj" class="ghost">OBJ</button>
-          <button id="export-stl" class="ghost">STL</button>
-          <button id="export-3mf" class="primary" title="3MF multicor: cada cor é uma peça separada">⬇ Baixar 3MF</button>
+          <button id="export" class="primary">⬇ Exportar ▾</button>
         </div>
       </div>
       <div id="error" class="error" hidden></div>
       <div id="toast" class="toast" hidden></div>
     </section>
+
+    <aside class="rightbar">
+      <div class="rb-head">
+        <h2 id="tool-title"></h2>
+        <p id="tool-desc"></p>
+      </div>
+      <div class="rb-scroll">
+        <h3 class="rb-section">Modelos</h3>
+        <nav id="models" class="model-list" aria-label="Modelos"></nav>
+        <h3 class="rb-section">Presets</h3>
+        <div id="presets" class="preset-list"></div>
+      </div>
+    </aside>
   </main>
 
   <script type="module" src="/src/main.js"></script>
