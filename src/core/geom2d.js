@@ -147,6 +147,27 @@ export function edgePoint(region, dir, at) {
   return { x, y: dir === 'top' ? s.y1 : s.y0 };
 }
 
+/** Pontos igualmente espaçados (~step mm) ao longo de um contorno fechado. */
+export function samplePath(path, step) {
+  const pts = path.map((p) => [p.X / SCALE, p.Y / SCALE]);
+  const seg = pts.map((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return Math.hypot(q[0] - p[0], q[1] - p[1]);
+  });
+  const total = seg.reduce((a, b) => a + b, 0);
+  const n = Math.max(3, Math.round(total / step));
+  const out = [];
+  let i = 0, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const d = (k * total) / n;
+    while (acc + seg[i] < d && i < seg.length - 1) acc += seg[i++];
+    const t = seg[i] ? (d - acc) / seg[i] : 0;
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  }
+  return out;
+}
+
 /* ---------- formas paramétricas ---------- */
 export function heartShape(width, seg = 120) {
   const p = [];

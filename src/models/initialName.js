@@ -66,7 +66,7 @@ export default {
     const nameOut = p.nameOutline > 0 ? fillHoles(offset(name, p.nameOutline)) : name;
 
     let base = buildBase(union(init, nameOut), {
-      type: p.baseType === 'bubble' ? 'bubble' : p.baseType, border: p.border, smooth: 2.5, radius: p.radius,
+      type: p.baseType === 'bubble' ? 'bubble' : p.baseType, border: p.border, bubble: 2.5, radius: p.radius,
     });
     const loop = addLoop(base, loopFromParams(p));
     base = loop.base;

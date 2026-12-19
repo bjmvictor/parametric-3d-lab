@@ -25,7 +25,7 @@ export default {
       fields: [
         { key: 'baseType', label: 'Formato', type: 'chips', options: BASE_OPTIONS, default: 'bubble' },
         { key: 'border', label: 'Largura da borda', type: 'range', min: 0.5, max: 12, step: 0.1, unit: 'mm', default: 3 },
-        { key: 'smooth', label: 'Suavização', type: 'range', min: 0, max: 8, step: 0.1, unit: 'mm', default: 2, show: (p) => p.baseType === 'bubble' },
+        { key: 'bubble', label: 'Tamanho das bolhas', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'bubble' },
         { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 15, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'tag' || p.baseType === 'badge' },
         { key: 'waveAmp', label: 'Altura da onda', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 1.2, show: (p) => p.baseType === 'wave' },
         { key: 'waveCount', label: 'Número de ondas', type: 'range', min: 1, max: 12, step: 1, default: 4, show: (p) => p.baseType === 'wave' },
@@ -50,7 +50,7 @@ export default {
     const text = textRegion(font, p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight });
     const { content, lines } = withIcon(text, p);
     let base = buildBase(content, {
-      type: p.baseType, border: p.border, smooth: p.smooth, radius: p.radius,
+      type: p.baseType, border: p.border, bubble: p.bubble, radius: p.radius,
       waveAmp: p.waveAmp, waveCount: p.waveCount, bars: connectors(lines, p.size),
     });
     const loop = addLoop(base, loopFromParams(p));

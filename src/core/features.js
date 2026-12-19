@@ -1,7 +1,7 @@
 // Recursos reutilizáveis entre modelos: bases, argola/furo e estilos de texto.
 import {
   union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
-  circle, polygon, heartShape, translate, edgePoint, isEmpty,
+  circle, polygon, heartShape, translate, edgePoint, isEmpty, samplePath,
 } from './geom2d.js';
 import { layered } from './mesh.js';
 import { fontOptions } from './fonts.js';
@@ -63,7 +63,7 @@ function waveShape(b, amp, count) {
 /**
  * Gera a base sob o conteúdo.
  * @param content região do conteúdo (texto + ícone)
- * @param o {type, border, smooth, radius, waveAmp, waveCount, bars}
+ * @param o {type, border, bubble, radius, waveAmp, waveCount, bars}
  */
 export function buildBase(content, o) {
   const border = Math.max(0.2, o.border ?? 3);
@@ -73,8 +73,12 @@ export function buildBase(content, o) {
   b.w = b.x1 - b.x0; b.h = b.y1 - b.y0; b.cx = (b.x0 + b.x1) / 2; b.cy = (b.y0 + b.y1) / 2;
 
   switch (o.type) {
-    case 'outline':
-      return fillHoles(offset(joined, border));
+    case 'outline': {
+      // segue exatamente o contorno do texto; só usa as barras se houver partes soltas
+      let r = fillHoles(offset(content, border));
+      if (r.length > 1 && o.bars?.length) r = fillHoles(union(r, offset(o.bars, Math.min(border, 1.2))));
+      return r;
+    }
     case 'tag':
       return roundRect(b.x0, b.y0, b.x1, b.y1, o.radius ?? 3);
     case 'badge': {
@@ -95,8 +99,12 @@ export function buildBase(content, o) {
       return circle(b0.cx, b0.cy, Math.hypot(b0.w / 2, b0.h / 2) + border);
     case 'bubble':
     default: {
-      const sm = Math.max(0, o.smooth ?? 2);
-      return fillHoles(offset(offset(joined, border + sm), -sm));
+      // núcleo suave + bolhas (círculos) distribuídas pela borda = contorno ondulado
+      const br = Math.max(0.8, o.bubble ?? 2.5);
+      const core = fillHoles(closing(offset(joined, Math.max(0.4, border - br * 0.5)), br * 1.5));
+      const bubbles = [];
+      for (const path of core) for (const [x, y] of samplePath(path, br * 1.5)) bubbles.push(circle(x, y, br, 32));
+      return fillHoles(closing(union(core, ...bubbles), br * 0.3));
     }
   }
 }
