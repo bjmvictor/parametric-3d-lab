@@ -144,10 +144,16 @@ export function addLoop(base, o) {
     // aba de ligação: fecho convexo entre a argola e o trecho da base logo abaixo dela
     const foot = intersection(base, circle(e.x - v[0] * wall, e.y - v[1] * wall, R * 1.5));
     const tab = convexHull(union(ring, foot));
-    const merged = closing(union(base, ring, tab), Math.min(3, R * 0.7));
+    const joined = union(base, ring, tab);
+    // arredonda a junção só ao redor da argola, sem alterar o resto da forma (ex.: o vale do coração)
+    const cr = Math.min(3, R * 0.7);
+    const near = offset(union(ring, tab), cr * 1.5);
+    const merged = union(joined, intersection(closing(joined, cr), near));
     // preenche bolsões fechados criados entre argola e base, mantendo os furos que a base já tinha
     const baseHoles = difference(fillHoles(base), base);
-    out = difference(fillHoles(merged), baseHoles);
+    const filled = difference(fillHoles(merged), baseHoles);
+    // só aceita preenchimentos perto da argola
+    out = union(merged, intersection(filled, near));
   }
   // furo arredondado: a área livre nas outras peças cresce junto com o arredondamento
   const fillet = o.edge === 'round' ? Math.max(0, o.fillet ?? 0.8) : 0;
