@@ -266,7 +266,7 @@ export const holeFields = (o = {}) => [
 export const holeEdgeFields = () => [
   { key: 'holeEdge', label: 'Borda do furo', type: 'segmented', options: [
     { value: 'flat', label: 'Lisa' }, { value: 'round', label: 'Arredondada' },
-  ], default: 'round', show: (p) => p.hole },
+  ], default: 'flat', show: (p) => p.hole },
   { key: 'holeFillet', label: 'Raio do arredondamento', type: 'range', min: 0.2, max: 2, step: 0.05, unit: 'mm', default: 0.8,
     show: (p) => p.hole && p.holeEdge === 'round' },
 ];

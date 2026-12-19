@@ -31,10 +31,10 @@ function check(g) {
 const variants = {
   name: [{}, { baseType: 'outline', text: 'Ana Júlia' }, { baseType: 'tag', icon: 'heart', iconPos: 'left', holePos: 'top' },
     { baseType: 'badge', icon: 'star' }, { baseType: 'heart', text: 'Love', font: 'lobster' }, { baseType: 'wave', icon: 'paw', iconPos: 'top', holePos: 'right' },
-    { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeFillet: 1.5 }, { holeEdge: 'flat' }],
+    { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeEdge: 'round', holeFillet: 1.5 }, { holeEdge: 'round' }],
   initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }],
-  pet: [{}, { holeEdge: 'flat' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
-  spinner: [{}, { back: 'Atrás', icon: 'none', holeEdge: 'flat' }],
+  pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
+  spinner: [{}, { back: 'Atrás', icon: 'none', holeEdge: 'round' }],
   luggage: [{}, { slotPos: 'top', align: 'left', style: 'engraved' }],
 };
 let fail = 0;
