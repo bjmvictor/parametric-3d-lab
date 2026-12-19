@@ -1,11 +1,12 @@
 import { union, bbox, translate, isEmpty } from '../core/geom2d.js';
 import { iconRegion } from '../core/icons.js';
+import { rotateIcon } from '../core/features.js';
 
 /** Posiciona o ícone ao lado do texto. Retorna {content, icon, lines}. */
 export function withIcon(text, p) {
   const tb = bbox(text.region);
   if (!p.icon || p.icon === 'none') return { content: text.region, icon: [], lines: text.lines };
-  let icon = iconRegion(p.icon, p.iconSize);
+  let icon = rotateIcon(iconRegion(p.icon, p.iconSize), p.iconRot);
   const ib = bbox(icon);
   const gap = p.iconGap ?? 1.5;
   let dx = 0, dy = 0;
@@ -13,7 +14,9 @@ export function withIcon(text, p) {
   else if (p.iconPos === 'left') { dx = tb.x0 - gap - ib.w / 2; dy = tb.cy; }
   else if (p.iconPos === 'top') { dx = tb.cx; dy = tb.y1 + gap + ib.h / 2; }
   else { dx = tb.x1 + gap + ib.w / 2; dy = tb.cy; }
-  icon = translate(icon, dx, dy);
+  dx += p.iconX || 0;
+  dy += p.iconZ || 0;
+  icon = translate(icon, dx - ib.cx, dy - ib.cy);
   // conecta o ícone ao texto com uma barra virtual
   const lines = [...text.lines];
   if (!isEmpty(text.region)) {

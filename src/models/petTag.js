@@ -2,7 +2,7 @@ import {
   union, circle, rect, polygon, heartShape, regularPolygon, opening, bbox, translate, fitInto, difference,
 } from '../core/geom2d.js';
 import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
-import { addLoop, styledParts, STYLE_OPTIONS, holeFields, loopFromParams } from '../core/features.js';
+import { addLoop, styledParts, STYLE_OPTIONS, holeFields, loopFromParams, iconTransformFields, rotateIcon } from '../core/features.js';
 import { iconRegion, ICON_OPTIONS } from '../core/icons.js';
 import { fileSafe } from './common.js';
 
@@ -84,6 +84,7 @@ export default {
       fields: [
         { key: 'icon', label: 'Ícone acima do nome', type: 'icon', options: ICON_OPTIONS, default: 'none' },
         { key: 'iconSize', label: 'Tamanho', type: 'range', min: 3, max: 20, step: 0.5, unit: 'mm', default: 6, show: (p) => p.icon !== 'none' },
+        ...iconTransformFields(),
       ],
     },
     { title: 'Furo', fields: holeFields({ fixedPos: true, diameter: 4, wall: 2 }) },
@@ -105,12 +106,12 @@ export default {
     const add = (r) => { if (r.length) parts.push(r); };
     let y = 0;
     const stack = [];
-    if (p.icon !== 'none') stack.push(iconRegion(p.icon, p.iconSize));
-    if (p.text) stack.push(textRegion(f1, p.text, { size: p.size, spacing: p.spacing }).region);
-    if (p.line2) stack.push(textRegion(f2, p.line2, { size: p.size2, spacing: p.spacing * 0.5 }).region);
-    for (const r of stack) {
+    if (p.icon !== 'none') stack.push({ icon: true, r: rotateIcon(iconRegion(p.icon, p.iconSize), p.iconRot) });
+    if (p.text) stack.push({ r: textRegion(f1, p.text, { size: p.size, spacing: p.spacing }).region });
+    if (p.line2) stack.push({ r: textRegion(f2, p.line2, { size: p.size2, spacing: p.spacing * 0.5 }).region });
+    for (const { r, icon } of stack) {
       const b = bbox(r);
-      add(translate(r, -b.cx, y - b.y1));
+      add(translate(r, -b.cx + (icon ? p.iconX || 0 : 0), y - b.y1 + (icon ? p.iconZ || 0 : 0)));
       y -= b.h + p.gap;
     }
     let content = union(...parts);

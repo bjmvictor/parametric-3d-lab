@@ -1,7 +1,7 @@
 // Recursos reutilizáveis entre modelos: bases, argola/furo e estilos de texto.
 import {
   union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
-  circle, polygon, heartShape, translate, edgePoint, isEmpty, samplePath, convexHull,
+  circle, polygon, heartShape, translate, rotate, edgePoint, isEmpty, samplePath, convexHull,
 } from './geom2d.js';
 import { layered } from './mesh.js';
 import { fontOptions } from './fonts.js';
@@ -202,7 +202,17 @@ export const iconFields = (o = {}) => [
   ], default: o.iconPos || 'right', show: (p) => p.icon !== 'none' },
   { key: 'iconSize', label: 'Tamanho', type: 'range', min: 4, max: 40, step: 0.5, unit: 'mm', default: o.iconSize ?? 12, show: (p) => p.icon !== 'none' },
   { key: 'iconGap', label: 'Distância do texto', type: 'range', min: -5, max: 10, step: 0.25, unit: 'mm', default: 1.5, show: (p) => p.icon !== 'none' },
+  ...iconTransformFields(),
 ];
+
+export const iconTransformFields = () => [
+  { key: 'iconRot', label: 'Rotação', type: 'range', min: -180, max: 180, step: 1, unit: '°', default: 0, show: (p) => p.icon !== 'none' },
+  { key: 'iconX', label: 'Posição X (horizontal)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0, show: (p) => p.icon !== 'none' },
+  { key: 'iconZ', label: 'Posição Z (vertical)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0, show: (p) => p.icon !== 'none' },
+];
+
+/** Aplica rotação ao ícone (graus, positivo = sentido horário). */
+export const rotateIcon = (icon, deg) => (deg ? rotate(icon, (-deg * Math.PI) / 180) : icon);
 
 export const holeFields = (o = {}) => [
   { key: 'hole', label: 'Adicionar furo', type: 'toggle', default: o.enabled ?? true },
