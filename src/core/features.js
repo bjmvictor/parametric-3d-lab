@@ -201,7 +201,6 @@ export const iconFields = (o = {}) => [
     { value: 'left', label: 'Esquerda' }, { value: 'right', label: 'Direita' }, { value: 'top', label: 'Acima' },
   ], default: o.iconPos || 'right', show: (p) => p.icon !== 'none' },
   { key: 'iconSize', label: 'Tamanho', type: 'range', min: 4, max: 40, step: 0.5, unit: 'mm', default: o.iconSize ?? 12, show: (p) => p.icon !== 'none' },
-  { key: 'iconGap', label: 'Distância do texto', type: 'range', min: -5, max: 10, step: 0.25, unit: 'mm', default: 1.5, show: (p) => p.icon !== 'none' },
   ...iconTransformFields(),
 ];
 

@@ -8,7 +8,7 @@ export function withIcon(text, p) {
   if (!p.icon || p.icon === 'none') return { content: text.region, icon: [], lines: text.lines };
   let icon = rotateIcon(iconRegion(p.icon, p.iconSize), p.iconRot);
   const ib = bbox(icon);
-  const gap = p.iconGap ?? 1.5;
+  const gap = 1.5; // afastamento inicial; o ajuste fino é feito pela posição X/Z
   let dx = 0, dy = 0;
   if (isEmpty(text.region)) dx = dy = 0;
   else if (p.iconPos === 'left') { dx = tb.x0 - gap - ib.w / 2; dy = tb.cy; }
