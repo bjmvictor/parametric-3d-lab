@@ -11,6 +11,7 @@ Gerador gratuito de objetos 3D paramétricos que roda direto no navegador. Você
 | Pet tag | Osso, círculo, coração, hexágono e escudo, com nome e telefone |
 | Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
 | Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
+| Pintura com filamento | Estilo HueForge: a imagem vira relevo (claro = mais alto) e as cores trocam por camada. Lista de filamentos com TD e altura de início, distribuição automática, prévia com mistura de cores e instruções de troca em TXT |
 
 ## Recursos da interface
 
@@ -18,7 +19,7 @@ Gerador gratuito de objetos 3D paramétricos que roda direto no navegador. Você
 - **Painel esquerdo:** os parâmetros do modelo. Campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão.
 - **Painel direito:** os modelos e presets da ferramenta atual.
 - **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.u3dm.json`. Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
-- **Exportar:** 3MF multicor, STL, OBJ ou PNG.
+- **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído (`Metadata/model_settings.config`, lido pelo Bambu Studio e pelo OrcaSlicer). As cores dos filamentos ainda precisam ser ajustadas no fatiador, e o app mostra qual cor vai em cada filamento.
 
 ## Como rodar
 
