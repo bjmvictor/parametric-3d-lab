@@ -156,9 +156,18 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
   root.innerHTML = '';
   const rows = [];
   const groups = [];
-  model.groups.forEach((g, gi) => {
-    const det = h('details', { class: 'group', open: openState[g.title] ?? gi < 2 });
-    det.addEventListener('toggle', () => (openState[g.title] = det.open));
+  // acordeão: só um grupo aberto por vez (lembrado por modelo)
+  if (!model.groups.some((g) => g.title === openState.current)) openState.current = model.groups[0]?.title;
+  const all = [];
+  model.groups.forEach((g) => {
+    const det = h('details', { class: 'group', open: g.title === openState.current });
+    all.push(det);
+    det.addEventListener('toggle', () => {
+      if (det.open) {
+        openState.current = g.title;
+        for (const d of all) if (d !== det) d.open = false;
+      } else if (openState.current === g.title) openState.current = null;
+    });
     const badge = h('span', { class: 'badge', title: 'Campos alterados neste grupo' });
     det.append(h('summary', {}, h('span', {}, g.title), badge));
     const body = h('div', { class: 'group-body' });
