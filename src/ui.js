@@ -148,74 +148,147 @@ function imageControl(f, value, set) {
 }
 
 /* ---------- lista de filamentos (pintura com filamento) ---------- */
+// A lista interna é a fonte da verdade; para fora sempre vai uma cópia (o painel guarda o valor).
 function filamentsControl(f, value, set, params) {
-  let list = value.map((x) => ({ ...x }));
+  const list = value.map((x) => ({ ...x }));
+  const emit = () => set(list.map((x) => ({ color: x.color, td: x.td, z: x.z })));
   const wrap = h('div', { class: 'filaments' });
-  const bar = h('div', { class: 'fil-bar', title: 'Prévia das cores da base (esquerda) ao topo (direita)' });
   const rowsEl = h('div', { class: 'fil-rows' });
-  let infos = [];
-  const commit = (rerender = true) => { list = list.map((x) => ({ ...x })); if (rerender) render(); else paintBar(); set(list); };
+  let rowRefs = [];
 
-  const paintBar = () => {
-    const plan = list.map((x, i) => ({ color: x.color, td: +x.td || 1, z0: i === 0 ? 0 : snapZ(+x.z, params) }))
-      .sort((a, b) => a.z0 - b.z0);
+  /* régua: 0 → altura máxima; faixas com a cor pura embaixo e a mistura resultante em cima */
+  const mix = h('div', { class: 'fil-mix' });
+  const bands = h('div', { class: 'fil-bands' });
+  const baseMark = h('div', { class: 'fil-basemark', title: 'Espessura da base: abaixo daqui não há imagem' });
+  const handles = h('div', { class: 'fil-handles' });
+  const ruler = h('div', { class: 'fil-ruler' }, mix, bands, baseMark, handles);
+  const scale = h('div', { class: 'fil-scale' });
+
+  const zOf = (x, i) => (i === 0 ? 0 : snapZ(+x.z || 0, params));
+  const planOf = () => {
+    const plan = list.map((x, i) => ({ color: x.color, td: +x.td || 1, z0: zOf(x, i) })).sort((a, b) => a.z0 - b.z0);
     plan.forEach((x, i) => { x.z1 = plan[i + 1]?.z0 ?? Infinity; });
-    const stops = [];
-    for (let k = 0; k <= 24; k++) {
-      const z = params.baseH + (k / 24) * (params.maxH - params.baseH);
+    return plan;
+  };
+  const pct = (z) => `${Math.min(100, Math.max(0, (z / params.maxH) * 100))}%`;
+
+  const paintRuler = () => {
+    const plan = planOf(), stops = [];
+    for (let k = 0; k <= 40; k++) {
+      const z = (k / 40) * params.maxH;
       const c = stackColor(plan, snapZ(z, params)).map((v) => Math.round(v * 255));
-      stops.push(`rgb(${c}) ${(k / 24) * 100}%`);
+      stops.push(`rgb(${c}) ${(k / 40) * 100}%`);
     }
-    bar.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+    mix.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+    bands.replaceChildren(...plan.filter((x) => x.z0 < params.maxH).map((x) => h('i', {
+      style: `left:${pct(x.z0)};width:calc(${pct(Math.min(x.z1, params.maxH))} - ${pct(x.z0)});background:${x.color}`,
+    })));
+    baseMark.style.left = pct(params.baseH);
+    list.forEach((x, i) => { const hd = rowRefs[i]?.handle; if (hd) { hd.style.left = pct(zOf(x, i)); hd.style.setProperty('--c', x.color); } });
+    scale.replaceChildren(h('span', {}, '0 mm'), h('span', {}, `${String(params.maxH).replace('.', ',')} mm`));
+  };
+
+  const updateRow = (i) => {
+    const r = rowRefs[i], x = list[i];
+    if (!r) return;
+    const zz = zOf(x, i), over = zz >= params.maxH;
+    if (document.activeElement !== r.z) r.z.value = i === 0 ? 0 : zz;
+    r.info.textContent = i === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
+    r.info.classList.toggle('warn', over);
+  };
+  const refresh = () => { list.forEach((_, i) => updateRow(i)); paintRuler(); };
+
+  /* arrastar as alças da régua */
+  const dragHandle = (i) => {
+    const hd = h('button', { type: 'button', class: 'fil-handle', title: 'Arraste para mudar onde esta cor começa (setas: uma camada)' }, String(i + 1));
+    const limits = () => { // não passa das alças vizinhas (mantém a ordem)
+      const z = zOf(list[i], i);
+      const others = list.map(zOf).filter((_, k) => k !== i && k !== 0);
+      const below = others.filter((v) => v < z), above = others.filter((v) => v > z);
+      const lo = below.length ? Math.max(...below) + params.layerH : params.firstLayer;
+      const hi = above.length ? Math.min(...above) - params.layerH : params.maxH - params.layerH;
+      return [lo, Math.max(lo, hi)];
+    };
+    let range = null;
+    const moveTo = (z) => {
+      z = snapZ(Math.min(range[1], Math.max(range[0], z)), params);
+      if (z === list[i].z) return;
+      list[i].z = z;
+      updateRow(i);
+      paintRuler();
+    };
+    hd.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      hd.setPointerCapture(e.pointerId);
+      range = limits();
+      hd.classList.add('drag');
+      const rect = ruler.getBoundingClientRect();
+      const move = (ev) => moveTo(((ev.clientX - rect.left) / rect.width) * params.maxH);
+      const up = () => {
+        hd.removeEventListener('pointermove', move);
+        hd.removeEventListener('pointerup', up);
+        hd.removeEventListener('pointercancel', up);
+        hd.classList.remove('drag');
+        emit();
+      };
+      hd.addEventListener('pointermove', move);
+      hd.addEventListener('pointerup', up);
+      hd.addEventListener('pointercancel', up);
+    });
+    hd.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      range = limits();
+      moveTo(zOf(list[i], i) + d * params.layerH);
+      emit();
+    });
+    return hd;
   };
 
   const render = () => {
     rowsEl.replaceChildren();
-    infos = [];
-    list.forEach((x, i) => {
+    handles.replaceChildren();
+    rowRefs = list.map((x, i) => {
       const color = h('input', { type: 'color', value: x.color, title: 'Cor do filamento' });
-      color.addEventListener('input', () => { x.color = color.value; commit(false); });
+      color.addEventListener('input', () => { x.color = color.value; paintRuler(); emit(); });
       const td = h('input', { type: 'number', min: 0.1, max: 20, step: 0.1, value: x.td, title: 'TD: espessura (mm) em que o filamento fica quase opaco. Veja na embalagem ou em bancos de dados de TD.' });
-      td.addEventListener('change', () => { x.td = Math.min(20, Math.max(0.1, +td.value || 1)); commit(); });
+      td.addEventListener('change', () => { x.td = Math.min(20, Math.max(0.1, +td.value || 1)); td.value = x.td; paintRuler(); emit(); });
       const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, value: x.z, disabled: i === 0, title: 'Altura em que esta cor começa' });
-      z.addEventListener('change', () => { x.z = snapZ(Math.max(0, +z.value || 0), params); commit(); });
+      z.addEventListener('change', () => { x.z = snapZ(Math.max(0, +z.value || 0), params); refresh(); emit(); });
       const info = h('small', { class: 'fil-layer' });
       const del = h('button', { type: 'button', class: 'icon-btn', title: 'Remover cor', disabled: list.length <= 2 }, icon('trash-2', { size: 14 }));
-      del.addEventListener('click', () => { list.splice(i, 1); if (i === 0) list[0].z = 0; commit(); });
+      del.addEventListener('click', () => { list.splice(i, 1); list[0].z = 0; render(); emit(); });
       rowsEl.append(h('div', { class: 'fil-row' },
         h('span', { class: 'fil-n' }, String(i + 1)), color,
         h('label', { class: 'fil-num' }, h('span', {}, 'TD'), td),
         h('label', { class: 'fil-num' }, h('span', {}, 'Início'), z, h('em', {}, 'mm')),
         del, info));
-      infos[i] = info;
+      const handle = i === 0 ? null : dragHandle(i);
+      if (handle) handles.append(handle);
+      return { z, info, handle };
     });
+    add.disabled = list.length >= 8;
     refresh();
   };
-  const refresh = () => {
-    list.forEach((x, i) => {
-      const el = infos[i];
-      if (!el) return;
-      const zz = i === 0 ? 0 : snapZ(+x.z, params);
-      const over = zz >= params.maxH;
-      el.textContent = i === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
-      el.classList.toggle('warn', over);
-    });
-    paintBar();
-  };
 
-  const add = h('button', { type: 'button', class: 'ghost small', disabled: false }, icon('plus', { size: 14 }), ' Adicionar cor');
+  const add = h('button', { type: 'button', class: 'ghost small' }, icon('plus', { size: 14 }), ' Adicionar cor');
   add.addEventListener('click', () => {
     if (list.length >= 8) return;
-    const last = Math.max(...list.map((x) => +x.z || 0));
-    list.push({ color: '#ffffff', td: 2.5, z: snapZ((last + params.maxH) / 2, params) });
-    commit();
+    const zs = list.map(zOf);
+    const last = Math.max(...zs);
+    let z = snapZ((last + params.maxH) / 2, params);
+    if (zs.includes(z) || z >= params.maxH) z = snapZ(params.maxH - params.layerH, params);
+    list.push({ color: '#ffffff', td: 2.5, z });
+    render();
+    emit();
   });
   const auto = h('button', { type: 'button', class: 'ghost small', title: 'Ordena da cor mais escura para a mais clara e espaça as trocas por igual' }, icon('wand-sparkles', { size: 14 }), ' Distribuir');
-  auto.addEventListener('click', () => { list = distribute(list, params); commit(); });
+  auto.addEventListener('click', () => { list.splice(0, list.length, ...distribute(list, params)); render(); emit(); });
 
   render();
-  wrap.append(bar, h('div', { class: 'fil-legend' }, h('span', {}, 'base'), h('span', {}, 'topo')), rowsEl, h('div', { class: 'fil-actions' }, add, auto),
-    h('p', { class: 'muted' }, 'A primeira cor é a base (geralmente a mais escura). Cada cor começa na altura indicada e cobre tudo acima dela até a próxima. TD menor = mais opaco.'));
+  wrap.append(ruler, scale, rowsEl, h('div', { class: 'fil-actions' }, add, auto),
+    h('p', { class: 'muted' }, 'Arraste os números na régua para mudar onde cada cor começa. Faixa de baixo: filamento; de cima: cor resultante. A primeira cor é a base; TD menor = mais opaco.'));
   wrap._refresh = refresh;
   return wrap;
 }
