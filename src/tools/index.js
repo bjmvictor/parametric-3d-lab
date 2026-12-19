@@ -32,6 +32,8 @@ const keychain = {
     { id: 'spinner-moon', name: 'Spinner lua', model: 'spinner', params: {
       text: 'Sonhe', font: 'pacifico', icon: 'moon', colorFrame: '#1b1b1f', colorDisc: '#ffd166', colorText: '#8338ec' } },
     { id: 'luggage', name: 'Bagagem viagem', model: 'luggage', params: {} },
+    { id: 'luggage-school', name: 'Etiqueta escolar', model: 'luggage', params: {
+      text: 'ALICE\n3º ano B', font: 'fredoka', size: 7, slotPos: 'top', colorBase: '#06d6a0', colorText: '#ffffff' } },
   ],
 };
 

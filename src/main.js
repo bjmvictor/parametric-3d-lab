@@ -215,7 +215,6 @@ function renderToolPanel() {
   const box = $('#presets');
   box.innerHTML = '';
   const mine = t.presets.filter((p) => p.model === state.model.id);
-  const others = t.presets.filter((p) => p.model !== state.model.id);
   const card = (pr) => {
     const m = getModel(pr.model);
     const vals = { ...defaults(m), ...pr.params };
@@ -227,10 +226,7 @@ function renderToolPanel() {
     return b;
   };
   if (mine.length) box.append(h('div', { class: 'preset-grid' }, mine.map(card)));
-  if (others.length) {
-    box.append(h('h4', { class: 'rb-sub' }, 'Outros modelos'));
-    box.append(h('div', { class: 'preset-grid' }, others.map(card)));
-  }
+  else box.append(h('p', { class: 'muted' }, 'Nenhum preset para este modelo ainda.'));
 }
 
 function applyPreset(pr) {
