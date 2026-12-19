@@ -23,7 +23,7 @@ export default {
     {
       title: 'Base',
       fields: [
-        { key: 'baseType', label: 'Formato', type: 'chips', options: BASE_OPTIONS, default: 'bubble' },
+        { key: 'baseType', label: 'Formato', type: 'chips', options: BASE_OPTIONS, default: 'outline' },
         { key: 'border', label: 'Largura da borda', type: 'range', min: 0.5, max: 12, step: 0.1, unit: 'mm', default: 3 },
         { key: 'bubble', label: 'Tamanho das bolhas', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'bubble' },
         { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 15, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'tag' || p.baseType === 'badge' },

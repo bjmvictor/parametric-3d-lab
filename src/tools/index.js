@@ -10,6 +10,8 @@ const keychain = {
   models: ['name', 'initial', 'pet', 'spinner', 'luggage'].map(getModel),
   presets: [
     { id: 'classic', name: 'Nome clássico', model: 'name', params: {} },
+    { id: 'bubble', name: 'Bolha divertida', model: 'name', params: {
+      text: 'Davi', font: 'luckiest-guy', size: 13, baseType: 'bubble', bubble: 3.5, colorBase: '#118ab2', colorText: '#ffffff' } },
     { id: 'love', name: 'Coração romântico', model: 'name', params: {
       text: 'Amor', font: 'lobster', baseType: 'heart', border: 4, colorBase: '#ef476f', colorText: '#ffffff', holePos: 'top' } },
     { id: 'gamer', name: 'Gamer', model: 'name', params: {
