@@ -1,6 +1,6 @@
 import { circle, difference, bbox, scale, translate, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
-import { addLoop, textFields, iconFields } from '../core/features.js';
+import { addLoop, textFields, iconFields, holeMoveFields } from '../core/features.js';
 import { layered, getManifold, extrude, toGeometry } from '../core/mesh.js';
 import { withIcon, fileSafe } from './common.js';
 
@@ -44,6 +44,7 @@ export default {
         { key: 'hole', label: 'Adicionar argola', type: 'toggle', default: true },
         { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: 5, show: (p) => p.hole },
         { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: 2.5, show: (p) => p.hole },
+        ...holeMoveFields(),
       ],
     },
     {
@@ -81,7 +82,7 @@ export default {
 
     // moldura + argola
     let frame = difference(circle(0, 0, Ro), circle(0, 0, Ri));
-    if (p.hole) frame = addLoop(frame, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall }).base;
+    if (p.hole) frame = addLoop(frame, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall, dx: p.holeX, dy: p.holeZ }).base;
 
     const M = await getManifold();
     const rp = Math.min(p.pinR, T / 2 - 0.8);

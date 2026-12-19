@@ -151,6 +151,24 @@ export function edgePoint(region, dir, at, t = 0.3) {
   return { x, y: dir === 'top' ? s.y1 : s.y0 };
 }
 
+/** Fecho convexo (monotone chain) de todos os vértices da região. */
+export function convexHull(region) {
+  const pts = region.flat().map((p) => [p.X, p.Y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return [];
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  const hull = half(pts).concat(half([...pts].reverse()));
+  return [hull.map(([X, Y]) => ({ X, Y }))];
+}
+
 /** Pontos igualmente espaçados (~step mm) ao longo de um contorno fechado. */
 export function samplePath(path, step) {
   const pts = path.map((p) => [p.X / SCALE, p.Y / SCALE]);

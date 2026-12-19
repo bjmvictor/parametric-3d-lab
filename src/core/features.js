@@ -1,7 +1,7 @@
 // Recursos reutilizáveis entre modelos: bases, argola/furo e estilos de texto.
 import {
   union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
-  circle, polygon, heartShape, translate, edgePoint, isEmpty, samplePath,
+  circle, polygon, heartShape, translate, edgePoint, isEmpty, samplePath, convexHull,
 } from './geom2d.js';
 import { layered } from './mesh.js';
 import { fontOptions } from './fonts.js';
@@ -127,24 +127,24 @@ export function addLoop(base, o) {
   const R = r + wall;
   const dir = o.position || 'left';
   const inner = o.mode === 'inner';
-  const e = edgePoint(base, dir, o.along, inner ? 0.3 : R * 0.9);
+  const t = inner ? 0.3 : R * 0.9;
+  const dx = o.dx || 0, dy = o.dy || 0;
   const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
-  // centro do furo: dentro da base (interno) ou fora (argola externa)
+  // deslocamento ao longo da borda: a argola acompanha o contorno da base
+  let e = edgePoint(base, dir, undefined, t);
+  if (v[0] && dy) e = edgePoint(base, dir, e.y + dy, t);
+  if (v[1] && dx) e = edgePoint(base, dir, e.x + dx, t);
+  // centro do furo: dentro da base (interno) ou fora (argola externa) + deslocamento perpendicular
   const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
-  const cx = e.x + v[0] * dist, cy = e.y + v[1] * dist;
+  const cx = e.x + v[0] * dist + (v[0] ? dx : 0), cy = e.y + v[1] * dist + (v[1] ? dy : 0);
   const hole = circle(cx, cy, r);
   let out = base;
   if (!inner) {
     const ring = circle(cx, cy, R);
-    // ponte entre a argola e a base
-    const bx0 = Math.min(cx, e.x - v[0] * wall * 2), bx1 = Math.max(cx, e.x - v[0] * wall * 2);
-    const by0 = Math.min(cy, e.y - v[1] * wall * 2), by1 = Math.max(cy, e.y - v[1] * wall * 2);
-    const bridge = v[0] ? rect(bx0, cy - R, bx1, cy + R) : rect(cx - R, by0, cx + R, by1);
-    // a ponte só pode existir fora da borda (lado da argola) ou dentro da base
-    const B = 1e4;
-    const outside = dir === 'left' ? rect(-B, -B, e.x, B) : dir === 'right' ? rect(e.x, -B, B, B) : rect(-B, e.y, B, B);
-    const bridgeOk = intersection(bridge, union(base, outside));
-    const merged = closing(union(base, ring, bridgeOk), Math.min(2, R * 0.5));
+    // aba de ligação: fecho convexo entre a argola e o trecho da base logo abaixo dela
+    const foot = intersection(base, circle(e.x - v[0] * wall, e.y - v[1] * wall, R * 1.5));
+    const tab = convexHull(union(ring, foot));
+    const merged = closing(union(base, ring, tab), Math.min(3, R * 0.7));
     // preenche bolsões fechados criados entre argola e base, mantendo os furos que a base já tinha
     const baseHoles = difference(fillHoles(base), base);
     out = difference(fillHoles(merged), baseHoles);
@@ -212,8 +212,15 @@ export const holeFields = (o = {}) => [
   ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
   { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: o.diameter ?? 4.5, show: (p) => p.hole },
   { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: o.wall ?? 2, show: (p) => p.hole },
+  ...holeMoveFields(),
+];
+
+export const holeMoveFields = () => [
+  { key: 'holeX', label: 'Posição X (horizontal)', type: 'range', min: -20, max: 20, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
+  { key: 'holeZ', label: 'Posição Z (vertical)', type: 'range', min: -20, max: 20, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
 ];
 
 export const loopFromParams = (p, pos) => ({
   enabled: p.hole, mode: p.holeMode, position: pos || p.holePos, diameter: p.holeD, wall: p.holeWall,
+  dx: p.holeX || 0, dy: p.holeZ || 0,
 });
