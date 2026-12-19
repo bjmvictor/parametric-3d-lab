@@ -242,7 +242,11 @@ function renderToolPanel() {
 
 function applyPreset(pr) {
   const m = getModel(pr.model);
-  state.params[m.id] = { ...defaults(m), ...pr.params };
+  // imagens escolhidas pelo usuário continuam (o preset muda só o resto)
+  const cur = state.params[m.id] || {};
+  const keep = Object.fromEntries(m.groups.flatMap((g) => g.fields)
+    .filter((f) => f.type === 'image' && cur[f.key]).map((f) => [f.key, cur[f.key]]));
+  state.params[m.id] = { ...defaults(m), ...keep, ...pr.params };
   selectModel(m);
   toast(`Preset "${pr.name}" aplicado.`);
 }
