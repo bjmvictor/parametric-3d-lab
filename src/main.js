@@ -7,9 +7,11 @@ import { toSTL, to3MF, toOBJ, download } from './export/exporters.js';
 import { getManifold } from './core/mesh.js';
 import * as project from './project.js';
 import { icon, hydrateIcons } from './icons.js';
+import logoUrl from './assets/logo-128.png';
 
 const $ = (s) => document.querySelector(s);
 hydrateIcons();
+$('#brand-logo').src = logoUrl;
 const viewer = new Viewer($('#viewport'));
 getManifold(); // pré-carrega o WASM
 
