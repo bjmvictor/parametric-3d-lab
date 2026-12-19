@@ -267,7 +267,7 @@ function renderParams() {
   const m = state.model;
   $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${m.name}`);
   $('#model-desc').textContent = m.description;
-  renderPanel($('#params'), m, paramsOf(m), {
+  state.panel = renderPanel($('#params'), m, paramsOf(m), {
     baseline: baselineOf(m),
     openState: (state.open[m.id] ??= {}),
     onChange: (key, value, field) => {
@@ -310,6 +310,8 @@ async function doBuild() {
     $('#error').hidden = true;
     renderLegend();
     renderNotes();
+    state.panel?.notify(extra);
+    setCompare(extra.compare);
   } catch (e) {
     console.error(e);
     if (id !== state.buildId) return;
@@ -323,7 +325,7 @@ async function doBuild() {
 function renderLegend() {
   const el = $('#legend');
   el.innerHTML = '';
-  for (const pt of state.parts)
+  for (const pt of state.extra?.legend || state.parts)
     el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), pt.name));
 }
 
@@ -335,7 +337,7 @@ function renderNotes() {
   if (el.hidden) return;
   el.replaceChildren(
     h('h3', { class: 'rb-section' }, 'Ordem das cores'),
-    h('ol', { class: 'steps' }, steps.map((s) => h('li', {},
+    h('ol', { class: 'steps' }, steps.map((s) => s.header ? h('li', { class: 'steps-head' }, s.header) : h('li', {},
       h('i', { class: 'swatch-inline', style: `background:${s.color}` }), h('span', {}, h('b', {}, s.title), h('small', {}, s.sub))))),
     tips?.length ? h('ul', { class: 'tips' }, tips.map((t) => h('li', {}, t))) : null,
     state.extra.stepsText ? h('button', { type: 'button', class: 'ghost small', onclick: exportAs.txt }, icon('file-text', { size: 14 }), ' Baixar instruções (TXT)') : null,
@@ -471,8 +473,76 @@ $('#share').addEventListener('click', async () => {
     toast('Copie o endereço da barra do navegador para compartilhar.');
   }
 });
-for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => viewer.view(v));
-$('#view-fit').addEventListener('click', () => viewer.fit());
+for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => { showCompare(false); viewer.view(v); });
+$('#view-fit').addEventListener('click', () => { showCompare(false); viewer.fit(); });
+$('#view-2d').addEventListener('click', () => showCompare(true));
+
+/* ======================= COMPARAÇÃO 2D (original × resultado) ======================= */
+const cmp = { data: null, split: 0.5, imgs: null, box: null };
+state.view2d = {}; // por modelo: mostra a comparação 2D?
+
+function setCompare(data) {
+  cmp.data = data || null;
+  cmp.imgs = null;
+  $('#view-2d').hidden = !data;
+  showCompare(!!data && state.view2d[state.model.id] !== false, { remember: false });
+}
+
+function showCompare(on, { remember = true } = {}) {
+  if (on && !cmp.data) on = false;
+  if (remember && cmp.data) state.view2d[state.model.id] = on;
+  $('#compare').hidden = !on;
+  $('#view-2d').classList.toggle('on', on);
+  if (on) drawCompare();
+}
+
+function drawCompare() {
+  const wrap = $('#compare'), cv = wrap.querySelector('canvas');
+  if (wrap.hidden || !cmp.data) return;
+  const { w, h, original, result } = cmp.data;
+  if (!cmp.imgs) {
+    cmp.imgs = [original, result].map((px) => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      c.getContext('2d').putImageData(new ImageData(px, w, h), 0, 0);
+      return c;
+    });
+  }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const k = Math.min((W - 80) / w, (H - 150) / h);
+  const bw = w * k, bh = h * k, x0 = (W - bw) / 2, y0 = (H - bh) / 2 + 10;
+  cmp.box = { x0, bw };
+  const sx = x0 + bw * cmp.split;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+  ctx.drawImage(cmp.imgs[1], x0, y0, bw, bh); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 - 2, sx - x0, bh + 4); ctx.clip();
+  ctx.clearRect(x0, y0, bw, bh); ctx.drawImage(cmp.imgs[0], x0, y0, bw, bh); ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, y0 - 8, 2, bh + 16);
+  ctx.beginPath(); ctx.arc(sx, y0 + bh / 2, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.stroke();
+  ctx.fillStyle = '#334'; ctx.font = '600 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('↔', sx, y0 + bh / 2 + 1);
+  const tags = wrap.querySelectorAll('.cmp-tag');
+  tags[0].style.cssText = `left:${x0}px;top:${y0 - 30}px`;
+  tags[1].style.cssText = `left:${x0 + bw}px;top:${y0 - 30}px;transform:translateX(-100%)`;
+}
+
+{
+  const wrap = $('#compare');
+  const setSplit = (e) => {
+    if (!cmp.box) return;
+    const r = wrap.getBoundingClientRect();
+    cmp.split = Math.min(1, Math.max(0, (e.clientX - r.left - cmp.box.x0) / cmp.box.bw));
+    drawCompare();
+  };
+  wrap.addEventListener('pointerdown', (e) => { wrap.setPointerCapture(e.pointerId); setSplit(e); wrap.onpointermove = setSplit; });
+  wrap.addEventListener('pointerup', () => { wrap.onpointermove = null; });
+  new ResizeObserver(drawCompare).observe(wrap);
+}
 
 document.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;

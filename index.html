@@ -40,11 +40,17 @@
 
     <section class="stage">
       <div id="viewport" class="viewport"></div>
+      <div id="compare" class="compare" hidden>
+        <canvas></canvas>
+        <span class="cmp-tag left">Original</span>
+        <span class="cmp-tag right">Resultado previsto</span>
+      </div>
 
       <div class="hud top-left">
         <div id="legend" class="legend"></div>
       </div>
       <div class="hud top-right views">
+        <button id="view-2d" title="Comparar a imagem original com o resultado previsto" hidden>Comparar 2D</button>
         <button id="view-iso" title="Perspectiva">3D</button>
         <button id="view-top" title="Vista de cima">Topo</button>
         <button id="view-front" title="Vista frontal">Frente</button>

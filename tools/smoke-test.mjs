@@ -36,7 +36,8 @@ const variants = {
   pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
   spinner: [{}, { back: 'Atrás', icon: 'none', holeEdge: 'round' }],
   luggage: [{}, { slotPos: 'top', align: 'left', style: 'engraved' }],
-  paint: [{}, { invert: true, smooth: 0.6, contrast: 150, pixel: 0.3 }, { filaments: [{ color: '#000000', td: 0.6, z: 0 }, { color: '#ffffff', td: 2.6, z: 9 }] }],
+  paint: [{}, { regions: 1 }, { regions: 2, radius: 8, hole: true, aspect: 'square', zoom: 1.5, panX: 0.5 }, { regions: 1, mapping: 'luma', invert: true, pixel: 0.3 },
+    { regions: 1, autoHeights: false, filaments: [{ color: '#000000', td: 0.6, z: 0 }, { color: '#ffffff', td: 2.6, z: 1.2 }] }],
 };
 let fail = 0;
 for (const m of MODELS) {

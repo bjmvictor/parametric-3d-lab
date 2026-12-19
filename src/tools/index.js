@@ -1,6 +1,10 @@
 // Registro de ferramentas. Cada ferramenta agrupa modelos e presets;
 // as marcadas com `soon` aparecem no menu como "em breve".
 import { getModel } from '../models/index.js';
+import { FILAMENT_LIBRARY } from '../core/filamentLibrary.js';
+
+/** Paleta da biblioteca de filamentos pelos nomes. */
+const pal = (...names) => names.map((n) => ({ ...FILAMENT_LIBRARY.find((f) => f.name === n), z: 0 }));
 
 const keychain = {
   id: 'keychain',
@@ -47,14 +51,12 @@ const paint = {
   models: ['paint'].map(getModel),
   presets: [
     { id: 'paint-default', name: 'Pôr do sol', model: 'paint', params: {} },
-    { id: 'paint-bw', name: 'Preto e branco', model: 'paint', params: { filaments: [
-      { color: '#1b1b1f', td: 0.6, z: 0 }, { color: '#7b7f86', td: 1.8, z: 0.8 }, { color: '#f5f5f5', td: 2.6, z: 1.36 }] } },
-    { id: 'paint-ocean', name: 'Oceano', model: 'paint', params: { filaments: [
-      { color: '#0b132b', td: 0.8, z: 0 }, { color: '#118ab2', td: 2.2, z: 0.72 }, { color: '#06d6a0', td: 3.5, z: 1.2 }, { color: '#f5f5f5', td: 2.6, z: 1.6 }] } },
-    { id: 'paint-sepia', name: 'Sépia', model: 'paint', params: { filaments: [
-      { color: '#2b1d14', td: 0.8, z: 0 }, { color: '#7f5539', td: 1.8, z: 0.8 }, { color: '#ddb892', td: 3, z: 1.36 }, { color: '#fff8e7', td: 2.8, z: 1.76 }] } },
-    { id: 'paint-portrait', name: 'Retrato invertido', model: 'paint', params: { invert: true, contrast: 120, filaments: [
-      { color: '#f5f5f5', td: 2.6, z: 0 }, { color: '#7b7f86', td: 1.8, z: 0.8 }, { color: '#1b1b1f', td: 0.6, z: 1.6 }] } },
+    { id: 'paint-bw', name: 'Preto e branco', model: 'paint', params: { filaments: pal('Preto', 'Cinza escuro', 'Cinza', 'Cinza claro', 'Branco') } },
+    { id: 'paint-ocean', name: 'Oceano', model: 'paint', params: { filaments: pal('Azul-marinho', 'Azul', 'Ciano', 'Turquesa', 'Branco') } },
+    { id: 'paint-sepia', name: 'Sépia', model: 'paint', params: { filaments: pal('Chocolate', 'Marrom', 'Dourado', 'Bege', 'Branco') } },
+    { id: 'paint-portrait', name: 'Retrato', model: 'paint', params: { filaments: pal('Preto', 'Marrom', 'Pele', 'Rosa', 'Branco') } },
+    { id: 'paint-nature', name: 'Natureza', model: 'paint', params: { filaments: pal('Preto', 'Verde escuro', 'Verde', 'Amarelo', 'Branco') } },
+    { id: 'paint-classic', name: 'Clássico (brilho)', model: 'paint', params: { mapping: 'luma', filaments: pal('Preto', 'Cinza', 'Branco') } },
   ],
 };
 

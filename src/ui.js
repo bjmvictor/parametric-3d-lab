@@ -4,7 +4,7 @@ import { FONTS } from './core/fonts.js';
 import { SCALE } from './core/geom2d.js';
 import { icon } from './icons.js';
 import { fileToDataURL } from './core/image.js';
-import { snapZ, layerAt, distribute, stackColor } from './core/layers.js';
+import { snapZ, layerAt, stackColor } from './core/layers.js';
 
 const h = (tag, attrs = {}, ...children) => {
   const el = document.createElement(tag);
@@ -148,10 +148,32 @@ function imageControl(f, value, set) {
 }
 
 /* ---------- lista de filamentos (pintura com filamento) ---------- */
+let openPop = null;
+document.addEventListener('pointerdown', (e) => { if (openPop && !openPop.contains(e.target)) { openPop.remove(); openPop = null; } });
+
+/** Popover com a biblioteca de filamentos + cor personalizada. */
+function filamentPicker(anchor, library, current, onPick) {
+  openPop?.remove();
+  const custom = h('input', { type: 'color', value: current?.color || '#ffffff' });
+  const pop = h('div', { class: 'fil-pop' },
+    h('div', { class: 'fil-pop-grid' }, library.map((f) => {
+      const b = h('button', { type: 'button', class: current?.color === f.color ? 'on' : '', title: `${f.name} · TD ${f.td}` },
+        h('i', { style: `background:${f.color}` }), h('span', {}, f.name));
+      b.addEventListener('click', () => { pop.remove(); openPop = null; onPick({ name: f.name, color: f.color, td: f.td }); });
+      return b;
+    })),
+    h('label', { class: 'fil-pop-custom' }, custom, h('span', {}, 'Cor personalizada')));
+  custom.addEventListener('change', () => { pop.remove(); openPop = null; onPick({ name: '', color: custom.value, td: current?.td ?? 2 }); });
+  anchor.after(pop);
+  openPop = pop;
+}
+
 // A lista interna é a fonte da verdade; para fora sempre vai uma cópia (o painel guarda o valor).
-function filamentsControl(f, value, set, params) {
+function filamentsControl(f, value, set, params, api) {
   const list = value.map((x) => ({ ...x }));
-  const emit = () => set(list.map((x) => ({ color: x.color, td: x.td, z: x.z })));
+  const emit = () => set(list.map((x) => ({ name: x.name || '', color: x.color, td: x.td, z: x.z })));
+  const library = f.library || [];
+  let autoStarts = null; // alturas calculadas pelo modo automático (por linha)
   const wrap = h('div', { class: 'filaments' });
   const rowsEl = h('div', { class: 'fil-rows' });
   let rowRefs = [];
@@ -159,51 +181,93 @@ function filamentsControl(f, value, set, params) {
   /* régua: 0 → altura máxima; faixas com a cor pura embaixo e a mistura resultante em cima */
   const mix = h('div', { class: 'fil-mix' });
   const bands = h('div', { class: 'fil-bands' });
-  const baseMark = h('div', { class: 'fil-basemark', title: 'Espessura da base: abaixo daqui não há imagem' });
+  const baseMark = h('div', { class: 'fil-basemark', title: 'Espessura mínima: abaixo daqui não há imagem' });
   const handles = h('div', { class: 'fil-handles' });
   const ruler = h('div', { class: 'fil-ruler' }, mix, bands, baseMark, handles);
   const scale = h('div', { class: 'fil-scale' });
+  const status = h('p', { class: 'fil-status' });
 
-  const zOf = (x, i) => (i === 0 ? 0 : snapZ(+x.z || 0, params));
+  const zOf = (i) => {
+    if (params.autoHeights) return autoStarts?.[i] ?? null;
+    return snapZ(+list[i].z || 0, params);
+  };
   const planOf = () => {
-    const plan = list.map((x, i) => ({ color: x.color, td: +x.td || 1, z0: zOf(x, i) })).sort((a, b) => a.z0 - b.z0);
+    const plan = list.map((x, i) => ({ color: x.color, td: +x.td || 1, z0: zOf(i) })).filter((x) => x.z0 != null).sort((a, b) => a.z0 - b.z0);
+    if (!plan.length) return null;
+    plan[0].z0 = 0;
     plan.forEach((x, i) => { x.z1 = plan[i + 1]?.z0 ?? Infinity; });
     return plan;
   };
   const pct = (z) => `${Math.min(100, Math.max(0, (z / params.maxH) * 100))}%`;
 
   const paintRuler = () => {
-    const plan = planOf(), stops = [];
-    for (let k = 0; k <= 40; k++) {
-      const z = (k / 40) * params.maxH;
-      const c = stackColor(plan, snapZ(z, params)).map((v) => Math.round(v * 255));
-      stops.push(`rgb(${c}) ${(k / 40) * 100}%`);
+    const plan = planOf();
+    if (plan) {
+      const stops = [];
+      for (let k = 0; k <= 40; k++) {
+        const z = (k / 40) * params.maxH;
+        const c = stackColor(plan, snapZ(z, params)).map((v) => Math.round(v * 255));
+        stops.push(`rgb(${c}) ${(k / 40) * 100}%`);
+      }
+      mix.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+      bands.replaceChildren(...plan.filter((x) => x.z0 < params.maxH).map((x) => h('i', {
+        style: `left:${pct(x.z0)};width:calc(${pct(Math.min(x.z1, params.maxH))} - ${pct(x.z0)});background:${x.color}`,
+      })));
     }
-    mix.style.background = `linear-gradient(90deg, ${stops.join(',')})`;
-    bands.replaceChildren(...plan.filter((x) => x.z0 < params.maxH).map((x) => h('i', {
-      style: `left:${pct(x.z0)};width:calc(${pct(Math.min(x.z1, params.maxH))} - ${pct(x.z0)});background:${x.color}`,
-    })));
+    const multi = params.regions > 1;
+    ruler.hidden = scale.hidden = multi;
+    wrap.classList.toggle('multi', multi);
     baseMark.style.left = pct(params.baseH);
-    list.forEach((x, i) => { const hd = rowRefs[i]?.handle; if (hd) { hd.style.left = pct(zOf(x, i)); hd.style.setProperty('--c', x.color); } });
+    list.forEach((x, i) => {
+      const hd = rowRefs[i]?.handle;
+      if (!hd) return;
+      const z = zOf(i);
+      hd.hidden = z == null || z === 0; // a base (altura 0) não se move
+      if (z != null) hd.style.left = pct(z);
+      hd.style.setProperty('--c', x.color);
+    });
     scale.replaceChildren(h('span', {}, '0 mm'), h('span', {}, `${String(params.maxH).replace('.', ',')} mm`));
+    status.textContent = multi
+      ? 'Com várias regiões, cada uma recebe automaticamente a melhor ordem e camadas destas cores. Veja a ordem de cada região no painel à direita.'
+      : params.autoHeights
+      ? 'Ordem e camadas de troca calculadas automaticamente para ficar o mais parecido com a imagem. Arraste um número na régua para ajustar à mão.'
+      : 'Ajuste manual: arraste os números na régua ou digite onde cada cor começa.';
   };
 
   const updateRow = (i) => {
     const r = rowRefs[i], x = list[i];
     if (!r) return;
-    const zz = zOf(x, i), over = zz >= params.maxH;
-    if (document.activeElement !== r.z) r.z.value = i === 0 ? 0 : zz;
-    r.info.textContent = i === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
+    const zz = zOf(i);
+    r.z.disabled = params.autoHeights;
+    if (document.activeElement !== r.z) r.z.value = zz == null ? '' : zz;
+    const over = zz != null && zz >= params.maxH;
+    r.info.textContent = zz == null ? (params.autoHeights ? 'calculando…' : '')
+      : zz === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
     r.info.classList.toggle('warn', over);
+    r.name.textContent = x.name || x.color.toUpperCase();
+    r.swatch.style.background = x.color;
   };
-  const refresh = () => { list.forEach((_, i) => updateRow(i)); paintRuler(); };
+  let wasAuto = params.autoHeights;
+  const refresh = () => {
+    if (wasAuto && !params.autoHeights) {
+      // saiu do automático: as alturas calculadas viram o ponto de partida do ajuste manual
+      wasAuto = false;
+      if (autoStarts) { list.forEach((x, i) => { x.z = autoStarts[i] ?? params.maxH; }); emit(); }
+    }
+    wasAuto = params.autoHeights;
+    list.forEach((_, i) => updateRow(i));
+    paintRuler();
+  };
+
+  /** Sai do modo automático (as alturas atuais são mantidas, veja refresh). */
+  const toManual = () => { if (params.autoHeights) api?.setField('autoHeights', false); };
 
   /* arrastar as alças da régua */
   const dragHandle = (i) => {
     const hd = h('button', { type: 'button', class: 'fil-handle', title: 'Arraste para mudar onde esta cor começa (setas: uma camada)' }, String(i + 1));
     const limits = () => { // não passa das alças vizinhas (mantém a ordem)
-      const z = zOf(list[i], i);
-      const others = list.map(zOf).filter((_, k) => k !== i && k !== 0);
+      const z = zOf(i);
+      const others = list.map((_, k) => zOf(k)).filter((v, k) => k !== i && v != null && v > 0);
       const below = others.filter((v) => v < z), above = others.filter((v) => v > z);
       const lo = below.length ? Math.max(...below) + params.layerH : params.firstLayer;
       const hi = above.length ? Math.min(...above) - params.layerH : params.maxH - params.layerH;
@@ -219,6 +283,7 @@ function filamentsControl(f, value, set, params) {
     };
     hd.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      toManual();
       hd.setPointerCapture(e.pointerId);
       range = limits();
       hd.classList.add('drag');
@@ -239,8 +304,9 @@ function filamentsControl(f, value, set, params) {
       const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
       if (!d) return;
       e.preventDefault();
+      toManual();
       range = limits();
-      moveTo(zOf(list[i], i) + d * params.layerH);
+      moveTo(zOf(i) + d * params.layerH);
       emit();
     });
     return hd;
@@ -250,23 +316,30 @@ function filamentsControl(f, value, set, params) {
     rowsEl.replaceChildren();
     handles.replaceChildren();
     rowRefs = list.map((x, i) => {
-      const color = h('input', { type: 'color', value: x.color, title: 'Cor do filamento' });
-      color.addEventListener('input', () => { x.color = color.value; paintRuler(); emit(); });
+      const swatch = h('button', { type: 'button', class: 'fil-swatch', title: 'Escolher filamento' });
+      swatch.addEventListener('click', () => filamentPicker(swatch, library, x, (nf) => {
+        Object.assign(x, nf);
+        td.value = x.td;
+        autoStarts = null;
+        refresh();
+        emit();
+      }));
+      const name = h('span', { class: 'fil-name' });
       const td = h('input', { type: 'number', min: 0.1, max: 20, step: 0.1, value: x.td, title: 'TD: espessura (mm) em que o filamento fica quase opaco. Veja na embalagem ou em bancos de dados de TD.' });
       td.addEventListener('change', () => { x.td = Math.min(20, Math.max(0.1, +td.value || 1)); td.value = x.td; paintRuler(); emit(); });
-      const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, value: x.z, disabled: i === 0, title: 'Altura em que esta cor começa' });
+      const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, title: 'Altura em que esta cor começa' });
       z.addEventListener('change', () => { x.z = snapZ(Math.max(0, +z.value || 0), params); refresh(); emit(); });
       const info = h('small', { class: 'fil-layer' });
       const del = h('button', { type: 'button', class: 'icon-btn', title: 'Remover cor', disabled: list.length <= 2 }, icon('trash-2', { size: 14 }));
-      del.addEventListener('click', () => { list.splice(i, 1); list[0].z = 0; render(); emit(); });
+      del.addEventListener('click', () => { list.splice(i, 1); if (!list.some((x) => !(+x.z > 0))) list.reduce((a, b) => (+a.z <= +b.z ? a : b)).z = 0; autoStarts = null; render(); emit(); });
       rowsEl.append(h('div', { class: 'fil-row' },
-        h('span', { class: 'fil-n' }, String(i + 1)), color,
-        h('label', { class: 'fil-num' }, h('span', {}, 'TD'), td),
-        h('label', { class: 'fil-num' }, h('span', {}, 'Início'), z, h('em', {}, 'mm')),
+        h('span', { class: 'fil-n' }, String(i + 1)), swatch,
+        h('div', { class: 'fil-mid' }, name, h('label', { class: 'fil-num' }, h('span', {}, 'TD'), td)),
+        h('label', { class: 'fil-num fil-start' }, h('span', {}, 'Início'), z, h('em', {}, 'mm')),
         del, info));
-      const handle = i === 0 ? null : dragHandle(i);
-      if (handle) handles.append(handle);
-      return { z, info, handle };
+      const handle = dragHandle(i);
+      handles.append(handle);
+      return { z, info, handle, name, swatch };
     });
     add.disabled = list.length >= 8;
     refresh();
@@ -275,28 +348,55 @@ function filamentsControl(f, value, set, params) {
   const add = h('button', { type: 'button', class: 'ghost small' }, icon('plus', { size: 14 }), ' Adicionar cor');
   add.addEventListener('click', () => {
     if (list.length >= 8) return;
-    const zs = list.map(zOf);
-    const last = Math.max(...zs);
-    let z = snapZ((last + params.maxH) / 2, params);
-    if (zs.includes(z) || z >= params.maxH) z = snapZ(params.maxH - params.layerH, params);
-    list.push({ color: '#ffffff', td: 2.5, z });
-    render();
-    emit();
+    filamentPicker(add, library, null, (nf) => {
+      const zs = list.map((_, i) => zOf(i) ?? 0);
+      let z = snapZ((Math.max(...zs) + params.maxH) / 2, params);
+      if (zs.includes(z) || z >= params.maxH) z = snapZ(params.maxH - params.layerH, params);
+      list.push({ ...nf, z });
+      autoStarts = null;
+      render();
+      emit();
+    });
   });
-  const auto = h('button', { type: 'button', class: 'ghost small', title: 'Ordena da cor mais escura para a mais clara e espaça as trocas por igual' }, icon('wand-sparkles', { size: 14 }), ' Distribuir');
-  auto.addEventListener('click', () => { list.splice(0, list.length, ...distribute(list, params)); render(); emit(); });
+  const suggest = h('button', { type: 'button', class: 'ghost small', title: 'Escolhe da biblioteca as cores que melhor reproduzem a imagem (mesma quantidade de cores)' },
+    icon('wand-sparkles', { size: 14 }), ' Sugerir cores');
+  suggest.addEventListener('click', async () => {
+    if (!f.suggest) return;
+    suggest.disabled = true;
+    suggest.lastChild.textContent = ' Calculando…';
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const out = await f.suggest({ ...params }, list.length);
+      const fmt = (v) => v.toFixed(1).replace('.', ',');
+      if (!out.filaments) {
+        note.textContent = `As cores atuais já são as melhores que encontrei para esta imagem (ΔE ${fmt(out.before)}).`;
+        return;
+      }
+      note.textContent = `Cores sugeridas: diferença de cor caiu de ΔE ${fmt(out.before)} para ${fmt(out.after)}.`;
+      list.splice(0, list.length, ...out.filaments.map((x) => ({ ...x })));
+      autoStarts = null;
+      if (!params.autoHeights) api?.setField('autoHeights', true);
+      render();
+      emit();
+    } finally {
+      suggest.disabled = false;
+      suggest.lastChild.textContent = ' Sugerir cores';
+    }
+  });
 
+  const note = h('p', { class: 'fil-status' });
   render();
-  wrap.append(ruler, scale, rowsEl, h('div', { class: 'fil-actions' }, add, auto),
-    h('p', { class: 'muted' }, 'Arraste os números na régua para mudar onde cada cor começa. Faixa de baixo: filamento; de cima: cor resultante. A primeira cor é a base; TD menor = mais opaco.'));
+  wrap.append(ruler, scale, status, rowsEl, h('div', { class: 'fil-actions' }, add, suggest), note,
+    h('p', { class: 'muted' }, 'Faixa de baixo da régua: filamento; de cima: cor resultante. TD menor = mais opaco. Os TDs da biblioteca são aproximados: use o do seu filamento para mais fidelidade.'));
   wrap._refresh = refresh;
+  wrap._extra = (extra) => { autoStarts = extra?.rowStarts || null; refresh(); };
   return wrap;
 }
 
-function control(f, value, set, params) {
+function control(f, value, set, params, api) {
   switch (f.type) {
     case 'image': return imageControl(f, value, set);
-    case 'filaments': return filamentsControl(f, value, set, params);
+    case 'filaments': return filamentsControl(f, value, set, params, api);
     case 'text': {
       const i = h('input', { type: 'text', value: value ?? '', maxlength: f.maxLength });
       i.addEventListener('input', () => set(i.value));
@@ -335,6 +435,18 @@ const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number
 export function renderPanel(root, model, params, { baseline, onChange, openState = {} }) {
   root.innerHTML = '';
   const rows = [];
+  // api para controles e para quem chamou: mudar outro campo e repassar resultados da geração
+  const api = {
+    setField(key, v) {
+      const r = rows.find((x) => x.f.key === key);
+      if (!r) return;
+      params[key] = v;
+      r.replace(v);
+      refresh();
+      onChange(key, v, r.f);
+    },
+    notify(extra) { for (const r of rows) r.ctl()._extra?.(extra); },
+  };
   const groups = [];
   // acordeão: só um grupo aberto por vez (lembrado por modelo)
   if (!model.groups.some((g) => g.title === openState.current)) openState.current = model.groups[0]?.title;
@@ -357,11 +469,11 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         refresh();
         onChange(f.key, v, f);
       };
-      let ctl = control(f, params[f.key], set, params);
+      let ctl = control(f, params[f.key], set, params, api);
       const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, icon('rotate-ccw', { size: 13, stroke: 2.4 }));
       reset.addEventListener('click', () => {
         const v = baseline[f.key];
-        const fresh = control(f, v, set, params);
+        const fresh = control(f, v, set, params, api);
         ctl.replaceWith(fresh);
         ctl = fresh;
         set(v);
@@ -370,7 +482,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       const row = f.type === 'toggle'
         ? h('div', { class: 'field field-toggle' }, ctl, label, reset)
         : h('div', { class: `field field-${f.type}` }, h('div', { class: 'field-head' }, label, reset), ctl);
-      rows.push({ f, row, ctl: () => ctl });
+      rows.push({ f, row, ctl: () => ctl, replace: (v) => { const fresh = control(f, v, set, params, api); ctl.replaceWith(fresh); ctl = fresh; } });
       body.append(row);
     }
     groups.push({ g, badge });
@@ -393,6 +505,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
     }
   };
   refresh();
+  return api;
 }
 
 /* ---------- menus suspensos ---------- */
