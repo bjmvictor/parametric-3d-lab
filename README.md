@@ -11,7 +11,7 @@ Gerador gratuito de objetos 3D paramétricos que roda direto no navegador. Você
 | Pet tag | Osso, círculo, coração, hexágono e escudo, com nome e telefone |
 | Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
 | Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
-| Pintura com filamento | Estilo HueForge: a imagem vira relevo (claro = mais alto) e as cores trocam por camada. Lista de filamentos com TD e altura de início, distribuição automática, prévia com mistura de cores e instruções de troca em TXT |
+| Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
 
 ## Recursos da interface
 
