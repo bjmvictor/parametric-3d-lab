@@ -273,6 +273,8 @@ input[type=text]:focus, textarea:focus, input[type=number]:focus { outline: 2px 
 .kbd-table td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
 kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; font-size: 12px; font-family: inherit; }
 .saved-list { display: grid; gap: 6px; }
+.swatch-inline { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.2); vertical-align: -2px; }
+.check-line { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 10px; }
 .saved-item { display: flex; gap: 6px; align-items: center; }
 .saved-open { flex: 1; display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 11px; }
 .saved-open:hover { border-color: var(--accent); }

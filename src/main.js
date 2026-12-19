@@ -3,7 +3,7 @@ import { getModel, defaults } from './models/index.js';
 import { TOOLS, getTool } from './tools/index.js';
 import { renderPanel, dropdown, modal, h } from './ui.js';
 import { Viewer } from './viewer.js';
-import { toSTL, to3MF, toOBJ, download } from './export/exporters.js';
+import { toSTL, to3MF, toOBJ, download, filamentSlots } from './export/exporters.js';
 import { getManifold } from './core/mesh.js';
 import * as project from './project.js';
 import { icon, hydrateIcons } from './icons.js';
@@ -315,7 +315,10 @@ function renderLegend() {
 /* ======================= EXPORTAÇÃO 3D ======================= */
 const fname = () => state.model.filename?.(paramsOf(state.model)) || state.model.id;
 const exportAs = {
-  '3mf': () => download(to3MF(state.parts, fname()), `${fname()}.3mf`),
+  '3mf': () => {
+    download(to3MF(state.parts, fname()), `${fname()}.3mf`);
+    showFilamentGuide();
+  },
   stl: () => download(toSTL(state.parts), `${fname()}.stl`),
   obj: () => download(toOBJ(state.parts, fname()), `${fname()}.obj`),
   png: () => {
@@ -335,6 +338,24 @@ const exportItems = () => [
   { icon: 'image', label: 'PNG da visualização', action: exportAs.png },
 ];
 dropdown($('#export'), exportItems, { align: 'right', up: true });
+
+/** Depois de exportar o 3MF: mostra qual cor vai em cada filamento do fatiador. */
+function showFilamentGuide() {
+  if (localStorage.getItem('u3dm.hideFilamentGuide')) { toast('3MF exportado.'); return; }
+  const { slots, colors } = filamentSlots(state.parts);
+  const rows = colors.map((c, i) => {
+    const names = state.parts.filter((_, k) => slots[k] === i + 1).map((p) => p.name).join(', ');
+    return h('tr', {}, h('td', {}, h('b', {}, `Filamento ${i + 1}`)),
+      h('td', {}, h('span', { class: 'swatch-inline', style: `background:${c}` }), ` ${c.toUpperCase()}`), h('td', { class: 'muted' }, names));
+  });
+  const dont = h('input', { type: 'checkbox' });
+  modal('3MF exportado', h('div', { class: 'prose' },
+    h('p', {}, 'Cada cor já vai separada como peça e atribuída a um filamento. No Bambu Studio ou no OrcaSlicer, ajuste as cores dos filamentos para estas:'),
+    h('table', { class: 'kbd-table' }, rows),
+    h('p', { class: 'muted' }, 'O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.'),
+    h('label', { class: 'check-line' }, dont, ' Não mostrar novamente')),
+  [{ label: 'Entendi', primary: true, action: () => { if (dont.checked) localStorage.setItem('u3dm.hideFilamentGuide', '1'); } }]);
+}
 
 /* ======================= MENUS DO CABEÇALHO ======================= */
 dropdown($('#menu-file'), () => [

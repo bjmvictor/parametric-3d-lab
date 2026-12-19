@@ -32,8 +32,41 @@ export function toSTL(parts) {
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const f = (n) => +n.toFixed(4);
 
+/**
+ * Posições de filamento por cor: a 1ª cor distinta é o filamento 1, a próxima o 2...
+ * Peças da mesma cor compartilham o filamento.
+ */
+export function filamentSlots(parts) {
+  const order = [];
+  const slots = valid(parts).map((p) => {
+    const c = p.color.toLowerCase();
+    if (!order.includes(c)) order.push(c);
+    return order.indexOf(c) + 1;
+  });
+  return { slots, colors: order };
+}
+
+/**
+ * Metadata/model_settings.config (formato do Bambu Studio / OrcaSlicer): diz em qual filamento
+ * cada peça é impressa. É lido mesmo quando o fatiador importa só a geometria.
+ */
+function modelSettings(asmId, title, list, slots) {
+  const parts = list.map((p, i) =>
+    `    <part id="${i + 2}" subtype="normal_part">\n      <metadata key="name" value="${esc(p.name)}"/>\n      <metadata key="extruder" value="${slots[i]}"/>\n    </part>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="${asmId}">
+    <metadata key="name" value="${esc(title)}"/>
+    <metadata key="extruder" value="1"/>
+${parts}
+  </object>
+</config>
+`;
+}
+
 export function to3MF(parts, title = 'Modelo') {
   const list = valid(parts);
+  const { slots } = filamentSlots(list);
   let objects = '';
   let comps = '';
   const mats = list.map((p) => `<base name="${esc(p.name)}" displaycolor="${p.color.toUpperCase()}FF"/>`).join('');
@@ -66,6 +99,7 @@ export function to3MF(parts, title = 'Modelo') {
     '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`),
     '3D/3dmodel.model': strToU8(model),
+    'Metadata/model_settings.config': strToU8(modelSettings(asmId, title, list, slots)),
   };
   return new Blob([zipSync(files, { level: 6 })], { type: 'model/3mf' });
 }
