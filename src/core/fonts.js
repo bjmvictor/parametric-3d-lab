@@ -1,4 +1,5 @@
 // Carregamento de fontes (TTF locais, licença OFL) e conversão de texto em regiões 2D.
+import { t } from '../i18n.js';
 import opentype from 'opentype.js';
 import { rawPolygon, union, bbox, translate, SCALE } from './geom2d.js';
 
@@ -25,19 +26,112 @@ export const FONTS = [
 
 export const fontOptions = FONTS.map((f) => ({ value: f.id, label: f.name }));
 
+/* ---------- fontes personalizadas ----------
+ * gf:<id>:<peso>  Google Fonts (servidas pela CDN do Fontsource em TTF, que o opentype.js lê)
+ * up:<id>         arquivo enviado pelo usuário (TTF, OTF ou WOFF), guardado neste navegador
+ */
+const CUSTOM_KEY = 'p3dlab.customFonts';
+const GF_CDN = 'https://cdn.jsdelivr.net/fontsource/fonts';
+const store = (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
+let custom = (() => { try { return JSON.parse(store?.getItem(CUSTOM_KEY)) || []; } catch { return []; } })();
+const uploads = new Map(); // id → ArrayBuffer (inclusive os que não couberam no localStorage)
+
+function saveCustom() {
+  try { store?.setItem(CUSTOM_KEY, JSON.stringify(custom)); return true; } catch { return false; }
+}
+const b64 = {
+  enc(buf) { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); },
+  dec(str) { return Uint8Array.from(atob(str), (c) => c.charCodeAt(0)).buffer; },
+};
+
+/** Fontes adicionadas pelo usuário: [{id, name, kind: 'google'|'upload'}]. */
+export const customFonts = () => custom.map(({ id, name, kind }) => ({ id, name, kind }));
+
+/** Nome legível de qualquer id de fonte. */
+export function fontName(id) {
+  return FONTS.find((f) => f.id === id)?.name ?? custom.find((f) => f.id === id)?.name
+    ?? (String(id).startsWith('gf:') ? String(id).split(':')[1].replace(/-/g, ' ') : id);
+}
+
+/** URL para pré-visualizar a fonte no navegador (@font-face). */
+export function fontURL(id) {
+  if (id.startsWith('gf:')) { const [, fid, w] = id.split(':'); return `${GF_CDN}/${fid}@latest/latin-${w || 400}-normal.ttf`; }
+  if (id.startsWith('up:')) {
+    const buf = uploads.get(id) ?? (() => { const f = custom.find((x) => x.id === id); return f?.data ? b64.dec(f.data) : null; })();
+    return buf ? URL.createObjectURL(new Blob([buf])) : null;
+  }
+  return `${import.meta.env?.BASE_URL ?? '/'}fonts/${id}.ttf`;
+}
+
+/** Lista de famílias do Google Fonts (carregada sob demanda). */
+let gfList;
+export function googleFontList() {
+  gfList ??= fetch('https://api.fontsource.org/v1/fonts?type=google')
+    .then((r) => r.json())
+    .then((all) => all.filter((f) => f.subsets?.includes('latin') && f.styles?.includes('normal'))
+      .map((f) => ({ id: f.id, family: f.family, weights: f.weights, category: f.category })));
+  return gfList;
+}
+
+/** Adiciona uma fonte do Google Fonts (valida baixando-a). Retorna o id. */
+export async function addGoogleFont(fid, family, weight = 400) {
+  const id = `gf:${fid}:${weight}`;
+  await loadFont(id);
+  if (!custom.some((f) => f.id === id)) {
+    custom.push({ id, name: `${family}${weight !== 400 ? ` ${weight}` : ''}`, kind: 'google' });
+    saveCustom();
+  }
+  return id;
+}
+
+/** Adiciona um arquivo de fonte enviado. Retorna {id, persisted}. */
+export async function addUploadedFont(file) {
+  const buf = await file.arrayBuffer();
+  const font = opentype.parse(buf.slice(0)); // lança erro se não for uma fonte válida
+  const name = font.names.fullName?.en || font.names.fontFamily?.en || file.name.replace(/\.\w+$/, '');
+  let h = 0;
+  for (const c of new Uint8Array(buf)) h = (h * 31 + c) >>> 0;
+  const id = `up:${h.toString(36)}`;
+  uploads.set(id, buf);
+  cache.set(id, Promise.resolve(font));
+  let persisted = true;
+  if (!custom.some((f) => f.id === id)) {
+    custom.push({ id, name, kind: 'upload', data: b64.enc(buf) });
+    if (!saveCustom()) {
+      // não coube no armazenamento do navegador: fica só nesta sessão
+      custom[custom.length - 1] = { id, name, kind: 'upload' };
+      saveCustom();
+      persisted = false;
+    }
+  }
+  return { id, persisted };
+}
+
+export function removeCustomFont(id) {
+  custom = custom.filter((f) => f.id !== id);
+  uploads.delete(id);
+  cache.delete(id);
+  saveCustom();
+}
+
 const cache = new Map();
 export function loadFont(id) {
   if (!cache.has(id)) {
-    const url = `${import.meta.env?.BASE_URL ?? "/"}fonts/${id}.ttf`;
-    cache.set(
-      id,
-      fetch(url)
-        .then((r) => {
-          if (!r.ok) throw new Error(`Fonte não encontrada: ${id}`);
-          return r.arrayBuffer();
-        })
-        .then((buf) => opentype.parse(buf))
-    );
+    let buf;
+    if (id.startsWith('up:')) {
+      const f = custom.find((x) => x.id === id);
+      const data = uploads.get(id) ?? (f?.data ? b64.dec(f.data) : null);
+      buf = data ? Promise.resolve(data) : Promise.reject(new Error(t('A fonte enviada "{name}" não está salva neste navegador. Envie o arquivo de novo ou escolha outra fonte.', { name: f?.name ?? id })));
+    } else {
+      const url = fontURL(id);
+      buf = fetch(url).then((r) => {
+        if (!r.ok) throw new Error(t('Fonte não encontrada: {name}', { name: fontName(id) }));
+        return r.arrayBuffer();
+      });
+    }
+    const p = buf.then((b) => opentype.parse(b));
+    p.catch(() => cache.delete(id)); // permite tentar de novo
+    cache.set(id, p);
   }
   return cache.get(id);
 }

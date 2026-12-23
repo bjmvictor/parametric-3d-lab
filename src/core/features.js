@@ -135,11 +135,26 @@ export function addLoop(base, o) {
   if (v[0] && dy) e = edgePoint(base, dir, e.y + dy, t);
   if (v[1] && dx) e = edgePoint(base, dir, e.x + dx, t);
   // centro do furo: dentro da base (interno) ou fora (argola externa) + deslocamento perpendicular
+  const simple = o.mode === 'simple';
+  if (simple) e = edgePoint(base, dir, undefined, t); // argola simples: deslocamento livre, sem seguir a borda
   const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
-  const cx = e.x + v[0] * dist + (v[0] ? dx : 0), cy = e.y + v[1] * dist + (v[1] ? dy : 0);
+  let cx = e.x + v[0] * dist + (simple || v[0] ? dx : 0), cy = e.y + v[1] * dist + (simple || v[1] ? dy : 0);
+  if (simple) {
+    // se o anel ficou solto, aproxima-o da borda até ele encostar firme na peça (sobreposição ≥ parede/2)
+    const grip = offset(base, -wall / 2);
+    const ax = e.x - v[0] * wall, ay = e.y - v[1] * wall;
+    const len = Math.hypot(cx - ax, cy - ay);
+    for (let s = 0; s < len && isEmpty(intersection(circle(cx, cy, R, 32), grip)); s += 0.25) {
+      cx += ((ax - cx) / Math.max(1e-6, len - s)) * 0.25;
+      cy += ((ay - cy) / Math.max(1e-6, len - s)) * 0.25;
+    }
+  }
   const hole = circle(cx, cy, r);
   let out = base;
-  if (!inner) {
+  if (simple) {
+    // só o anel: não cria aba nem arredonda a junção, a forma da peça fica intacta
+    out = union(base, circle(cx, cy, R));
+  } else if (!inner) {
     const ring = circle(cx, cy, R);
     // aba de ligação: fecho convexo entre a argola e o trecho da base logo abaixo dela
     const foot = intersection(base, circle(e.x - v[0] * wall, e.y - v[1] * wall, R * 1.5));
@@ -254,8 +269,10 @@ export const rotateIcon = (icon, deg) => (deg ? rotate(icon, (-deg * Math.PI) / 
 export const holeFields = (o = {}) => [
   { key: 'hole', label: 'Adicionar furo', type: 'toggle', default: o.enabled ?? true },
   { key: 'holeMode', label: 'Tipo', type: 'segmented', options: [
-    { value: 'ring', label: 'Argola externa' }, { value: 'inner', label: 'Furo interno' },
+    { value: 'ring', label: 'Argola externa' }, { value: 'simple', label: 'Argola simples' }, { value: 'inner', label: 'Furo interno' },
   ], default: o.mode || 'ring', show: (p) => p.hole },
+  { key: 'holeHint', type: 'note', text: 'Argola simples: só um anel, sem alterar a forma da peça. Use Posição X/Z para levá-la a qualquer lugar.',
+    show: (p) => p.hole && p.holeMode === 'simple' },
   ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
   { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: o.diameter ?? 4.5, show: (p) => p.hole },
   { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: o.wall ?? 2, show: (p) => p.hole },
@@ -272,8 +289,8 @@ export const holeEdgeFields = () => [
 ];
 
 export const holeMoveFields = () => [
-  { key: 'holeX', label: 'Posição X (horizontal)', type: 'range', min: -20, max: 20, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
-  { key: 'holeZ', label: 'Posição Z (vertical)', type: 'range', min: -20, max: 20, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
+  { key: 'holeX', label: 'Posição X (horizontal)', type: 'range', min: -40, max: 40, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
+  { key: 'holeZ', label: 'Posição Z (vertical)', type: 'range', min: -40, max: 40, step: 0.1, unit: 'mm', default: 0, show: (p) => p.hole },
 ];
 
 export const loopFromParams = (p, pos) => ({

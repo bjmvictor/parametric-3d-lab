@@ -9,7 +9,7 @@ export function toSTL(parts) {
   const tris = list.reduce((n, p) => n + p.geometry.attributes.position.count / 3, 0);
   const buf = new ArrayBuffer(84 + tris * 50);
   const dv = new DataView(buf);
-  const header = 'Ultimate3DMaker STL';
+  const header = 'Parametric 3D Lab STL';
   for (let i = 0; i < header.length; i++) dv.setUint8(i, header.charCodeAt(i));
   dv.setUint32(80, tris, true);
   let o = 84;
@@ -64,34 +64,61 @@ ${parts}
 `;
 }
 
-export function to3MF(parts, title = 'Modelo') {
+/** model_settings.config com um objeto por peça (peças soltas na mesa). */
+function separateSettings(list, slots) {
+  const objs = list.map((p, i) => `  <object id="${i + 2}">
+    <metadata key="name" value="${esc(p.name)}"/>
+    <metadata key="extruder" value="${slots[i]}"/>
+    <part id="${i + 2}" subtype="normal_part">
+      <metadata key="name" value="${esc(p.name)}"/>
+      <metadata key="extruder" value="${slots[i]}"/>
+    </part>
+  </object>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${objs}\n</config>\n`;
+}
+
+function meshXML(p) {
+  const g = indexed(p.geometry);
+  const pos = g.attributes.position.array;
+  const idx = g.index.array;
+  const v = [];
+  for (let k = 0; k < pos.length; k += 3) v.push(`<vertex x="${f(pos[k])}" y="${f(pos[k + 1])}" z="${f(pos[k + 2])}"/>`);
+  const t = [];
+  for (let k = 0; k < idx.length; k += 3) {
+    if (idx[k] === idx[k + 1] || idx[k + 1] === idx[k + 2] || idx[k] === idx[k + 2]) continue;
+    t.push(`<triangle v1="${idx[k]}" v2="${idx[k + 1]}" v3="${idx[k + 2]}"/>`);
+  }
+  return `<mesh><vertices>${v.join('')}</vertices><triangles>${t.join('')}</triangles></mesh>`;
+}
+
+/**
+ * 3MF com uma peça por cor.
+ * Padrão: as peças montadas como um único objeto (impressão multicor).
+ * separate: cada peça é um objeto solto na mesa (impressão em peças para encaixar depois).
+ */
+export function to3MF(parts, title = 'Modelo', { separate = false } = {}) {
   const list = valid(parts);
   const { slots } = filamentSlots(list);
   let objects = '';
   let comps = '';
+  let items = '';
   const mats = list.map((p) => `<base name="${esc(p.name)}" displaycolor="${p.color.toUpperCase()}FF"/>`).join('');
   list.forEach((p, i) => {
-    const g = indexed(p.geometry);
-    const pos = g.attributes.position.array;
-    const idx = g.index.array;
-    const v = [];
-    for (let k = 0; k < pos.length; k += 3) v.push(`<vertex x="${f(pos[k])}" y="${f(pos[k + 1])}" z="${f(pos[k + 2])}"/>`);
-    const t = [];
-    for (let k = 0; k < idx.length; k += 3) {
-      if (idx[k] === idx[k + 1] || idx[k + 1] === idx[k + 2] || idx[k] === idx[k + 2]) continue;
-      t.push(`<triangle v1="${idx[k]}" v2="${idx[k + 1]}" v3="${idx[k + 2]}"/>`);
-    }
     const id = i + 2;
-    objects += `<object id="${id}" name="${esc(p.name)}" type="model" pid="1" pindex="${i}"><mesh><vertices>${v.join('')}</vertices><triangles>${t.join('')}</triangles></mesh></object>`;
+    objects += `<object id="${id}" name="${esc(p.name)}" type="model" pid="1" pindex="${i}">${meshXML(p)}</object>`;
     comps += `<component objectid="${id}"/>`;
+    items += `<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 128 128 0"/>`;
   });
   const asmId = list.length + 2;
+  const resources = separate
+    ? `<resources><basematerials id="1">${mats}</basematerials>${objects}</resources>\n<build>${items}</build>`
+    : `<resources><basematerials id="1">${mats}</basematerials>${objects}<object id="${asmId}" name="${esc(title)}" type="model"><components>${comps}</components></object></resources>
+<build><item objectid="${asmId}" transform="1 0 0 0 1 0 0 0 1 128 128 0"/></build>`;
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
 <metadata name="Title">${esc(title)}</metadata>
-<metadata name="Application">Ultimate3DMaker</metadata>
-<resources><basematerials id="1">${mats}</basematerials>${objects}<object id="${asmId}" name="${esc(title)}" type="model"><components>${comps}</components></object></resources>
-<build><item objectid="${asmId}" transform="1 0 0 0 1 0 0 0 1 128 128 0"/></build>
+<metadata name="Application">Parametric 3D Lab</metadata>
+${resources}
 </model>`;
   const files = {
     '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
@@ -99,13 +126,26 @@ export function to3MF(parts, title = 'Modelo') {
     '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`),
     '3D/3dmodel.model': strToU8(model),
-    'Metadata/model_settings.config': strToU8(modelSettings(asmId, title, list, slots)),
+    'Metadata/model_settings.config': strToU8(separate ? separateSettings(list, slots) : modelSettings(asmId, title, list, slots)),
   };
   return new Blob([zipSync(files, { level: 6 })], { type: 'model/3mf' });
 }
 
+/** ZIP com um STL por peça. */
+export async function toSTLZip(parts, title = 'modelo') {
+  const files = {};
+  const used = new Set();
+  for (const p of valid(parts)) {
+    let n = `${title}_${p.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');
+    while (used.has(n)) n += '_';
+    used.add(n);
+    files[`${n}.stl`] = new Uint8Array(await toSTL([p]).arrayBuffer());
+  }
+  return new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' });
+}
+
 export function toOBJ(parts, title = 'Modelo') {
-  const out = [`# Ultimate3DMaker - ${title}`];
+  const out = [`# Parametric 3D Lab - ${title}`];
   let offset = 1;
   for (const p of valid(parts)) {
     const g = indexed(p.geometry);

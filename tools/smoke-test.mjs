@@ -10,7 +10,8 @@ globalThis.fetch = async (u) => {
 };
 const { MODELS, defaults } = await import('../src/models/index.js');
 const { indexed } = await import('../src/core/mesh.js');
-const { toSTL, to3MF } = await import('../src/export/exporters.js');
+const { toSTL, to3MF, toSTLZip } = await import('../src/export/exporters.js');
+const { separateParts } = await import('../src/export/separate.js');
 
 function check(g) {
   const ig = indexed(g);
@@ -31,8 +32,10 @@ function check(g) {
 const variants = {
   name: [{}, { baseType: 'outline', text: 'Ana Júlia' }, { baseType: 'tag', icon: 'heart', iconPos: 'left', holePos: 'top' },
     { baseType: 'badge', icon: 'star' }, { baseType: 'heart', text: 'Love', font: 'lobster' }, { baseType: 'wave', icon: 'paw', iconPos: 'top', holePos: 'right' },
-    { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeEdge: 'round', holeFillet: 1.5 }, { holeEdge: 'round' }],
-  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }],
+    { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeEdge: 'round', holeFillet: 1.5 }, { holeEdge: 'round' }, { holeMode: 'simple', holeX: -3, holeZ: 6 }, { baseType: 'heart', holeMode: 'simple', holePos: 'top' }],
+  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }, { useBorder: false }, { border: 0, holeMode: 'ring' }, { useBorder: false, holeMode: 'simple', holeEdge: 'round', holeX: 5, holeZ: -8 }],
+  flower: [{}, { petals: 12, petalShape: 'pointed', centerT: 0 }, { text: 'Gabriela', fit: false, holeMode: 'ring' }],
+  cheese: [{}, { shape: 'block', through: true, bites: 6 }, { shape: 'outline', text: 'Ana\nBia', holeMode: 'simple' }, { holes: 0, bites: 0 }],
   pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
   spinner: [{}, { back: 'Atrás', icon: 'none', holeEdge: 'round' }],
   luggage: [{}, { slotPos: 'top', align: 'left', style: 'engraved' }],
@@ -51,6 +54,11 @@ for (const m of MODELS) {
       const info = parts.filter((x) => x.geometry).map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`);
       toSTL(parts); to3MF(parts);
       console.log(`OK  ${m.id} ${JSON.stringify(v)} ${ms}ms\n    ${info.join('\n    ')}`);
+      if (m.separable !== false && parts.filter((x) => x.geometry).length > 1) {
+        const sep = await separateParts(parts, { clearance: 0.15, depth: 1 });
+        to3MF(sep, 'x', { separate: true }); await toSTLZip(sep, 'x');
+        console.log(`    separadas: ${sep.map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`).join(' ')}`);
+      }
     } catch (e) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}`, e.stack); }
   }
 }

@@ -3,20 +3,25 @@ import { getModel, defaults } from './models/index.js';
 import { TOOLS, getTool, toolOfModel } from './tools/index.js';
 import { renderPanel, dropdown, modal, h } from './ui.js';
 import { Viewer } from './viewer.js';
-import { toSTL, to3MF, toOBJ, download, filamentSlots } from './export/exporters.js';
+import { toSTL, to3MF, toOBJ, toSTLZip, download, filamentSlots } from './export/exporters.js';
 import { getManifold } from './core/mesh.js';
 import * as project from './project.js';
 import { icon, hydrateIcons } from './icons.js';
 import logoUrl from './assets/logo-128.png';
+import { drawDims } from './dims2d.js';
+import { helpHTML } from './help.js';
+import { t, num, LANGS, getLang, setLang, onLangChange, applyStatic, locale } from './i18n.js';
+import { separateParts } from './export/separate.js';
 
 const $ = (s) => document.querySelector(s);
 hydrateIcons();
+applyStatic();
 $('#brand-logo').src = logoUrl;
 const viewer = new Viewer($('#viewport'));
 getManifold(); // pré-carrega o WASM
 
 /* ======================= ESTADO ======================= */
-const UNTITLED = 'Projeto sem título';
+const UNTITLED = 'Projeto sem título'; // traduzido na exibição enquanto o usuário não renomear
 const state = {
   tool: getTool('keychain'),
   model: null,
@@ -56,25 +61,28 @@ function fingerprint() {
 const isDirty = () => fingerprint() !== state.project.snapshot;
 const markClean = () => { state.project.snapshot = fingerprint(); updateHeader(); };
 
+/** Nome exibido do projeto (o nome padrão acompanha o idioma). */
+const projectName = () => (state.project.name === UNTITLED ? t(UNTITLED) : state.project.name);
+
 function updateHeader() {
   const nameEl = $('#project-name');
-  if (document.activeElement !== nameEl) nameEl.value = state.project.name;
+  if (document.activeElement !== nameEl) nameEl.value = projectName();
   const s = $('#save-state');
   s.innerHTML = '';
-  if (isDirty()) { s.append(icon('circle-dot', { size: 13 }), ' Alterações não salvas'); s.className = 'save-state dirty'; }
+  if (isDirty()) { s.append(icon('circle-dot', { size: 13 }), ' ' + t('Alterações não salvas')); s.className = 'save-state dirty'; }
   else if (state.project.savedAt) {
-    s.append(icon('check', { size: 13 }), ` Salvo às ${new Date(state.project.savedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
+    const time = new Date(state.project.savedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    s.append(icon('check', { size: 13 }), ' ' + t('Salvo às {time}', { time }));
     s.className = 'save-state ok';
-  } else { s.textContent = 'Não salvo'; s.className = 'save-state'; }
-  $('#tool-badge').replaceChildren(icon(state.tool.icon, { size: 14 }), ` ${state.tool.name}`);
-  document.title = `${state.project.name} — Ultimate3DMaker`;
+  } else { s.textContent = t('Não salvo'); s.className = 'save-state'; }
+  document.title = `${projectName()} — Parametric 3D Lab`;
 }
 
-$('#project-name').addEventListener('input', (e) => { state.project.name = e.target.value.trim() || UNTITLED; updateHeader(); });
+$('#project-name').addEventListener('input', (e) => { const v = e.target.value.trim(); state.project.name = !v || v === t(UNTITLED) ? UNTITLED : v; updateHeader(); });
 $('#project-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
 $('#project-name').addEventListener('blur', updateHeader);
 
-const confirmDiscard = () => !isDirty() || confirm('Há alterações não salvas neste projeto. Deseja descartá-las?');
+const confirmDiscard = () => !isDirty() || confirm(t('Há alterações não salvas neste projeto. Deseja descartá-las?'));
 
 function newProject() {
   if (!confirmDiscard()) return;
@@ -83,7 +91,7 @@ function newProject() {
   state.project = { id: project.newId(), name: UNTITLED, snapshot: null, savedAt: null };
   selectModel(state.tool.models[0], { keepHash: false });
   markClean();
-  toast('Novo projeto criado.');
+  toast(t('Novo projeto criado.'));
 }
 
 /** Carrega um projeto: os valores dele passam a ser o "padrão" dos campos. */
@@ -111,14 +119,14 @@ function save() {
   project.saveLocal(data);
   state.project.savedAt = data.savedAt;
   markClean();
-  toast('Projeto salvo neste navegador.');
+  toast(t('Projeto salvo neste navegador.'));
 }
 
 function saveAs() {
-  const input = h('input', { type: 'text', value: state.project.name === UNTITLED ? '' : `${state.project.name} (cópia)`, placeholder: 'Nome do projeto' });
-  const m = modal('Salvar como', h('label', { class: 'modal-field' }, 'Nome do projeto', input), [
-    { label: 'Cancelar' },
-    { label: 'Salvar', primary: true, action: () => {
+  const input = h('input', { type: 'text', value: state.project.name === UNTITLED ? '' : t('{name} (cópia)', { name: state.project.name }), placeholder: t('Nome do projeto') });
+  const m = modal(t('Salvar como'), h('label', { class: 'modal-field' }, t('Nome do projeto'), input), [
+    { label: t('Cancelar') },
+    { label: t('Salvar'), primary: true, action: () => {
       state.project.id = project.newId();
       state.project.name = input.value.trim() || UNTITLED;
       save();
@@ -134,34 +142,34 @@ function openSaved() {
   const render = () => {
     body.innerHTML = '';
     const items = project.listSaved();
-    if (!items.length) body.append(h('p', { class: 'muted' }, 'Nenhum projeto salvo neste navegador ainda. Use Arquivo → Salvar (Ctrl+S).'));
+    if (!items.length) body.append(h('p', { class: 'muted' }, t('Nenhum projeto salvo neste navegador ainda. Use Arquivo → Salvar (Ctrl+S).')));
     for (const p of items) {
       const m = getModel(p.model);
       const open = h('button', { type: 'button', class: 'saved-open' },
         h('span', { class: 'saved-icon' }, icon(m.icon, { size: 20 })),
-        h('span', {}, h('b', {}, p.name), h('small', {}, `${m.name} · ${new Date(p.savedAt).toLocaleString('pt-BR')}`)));
+        h('span', {}, h('b', {}, p.name === UNTITLED ? t(UNTITLED) : p.name), h('small', {}, `${t(m.name)} · ${new Date(p.savedAt).toLocaleString(locale())}`)));
       open.addEventListener('click', () => {
         if (!confirmDiscard()) return;
         dlg.close();
         loadProject(p, { keepId: true });
-        toast(`Projeto "${p.name}" aberto.`);
+        toast(t('Projeto "{name}" aberto.', { name: p.name === UNTITLED ? t(UNTITLED) : p.name }));
       });
-      const del = h('button', { type: 'button', class: 'ghost small icon-btn', title: 'Excluir' }, icon('trash-2', { size: 15 }));
+      const del = h('button', { type: 'button', class: 'ghost small icon-btn', title: t('Excluir') }, icon('trash-2', { size: 15 }));
       del.addEventListener('click', () => {
-        if (confirm(`Excluir o projeto "${p.name}"?`)) { project.deleteLocal(p.id); render(); }
+        if (confirm(t('Excluir o projeto "{name}"?', { name: p.name }))) { project.deleteLocal(p.id); render(); }
       });
       body.append(h('div', { class: 'saved-item' }, open, del));
     }
   };
   render();
-  const dlg = modal(`Projetos salvos (${list.length})`, body);
+  const dlg = modal(t('Projetos salvos ({n})', { n: list.length }), body);
 }
 
 function exportProject() {
   const data = projectData();
-  const name = state.project.name.replace(/[\\/:*?"<>|]+/g, '_');
-  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${name}.u3dm.json`);
-  toast('Projeto exportado. Use "Importar projeto" para abri-lo em qualquer navegador.');
+  const name = projectName().replace(/[\\/:*?"<>|]+/g, '_');
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${name}.p3dlab.json`);
+  toast(t('Projeto exportado. Use "Importar projeto" para abri-lo em qualquer navegador.'));
 }
 
 async function importProject() {
@@ -171,7 +179,7 @@ async function importProject() {
     const data = project.parse(await file.text());
     if (!confirmDiscard()) return;
     loadProject(data, { keepId: false });
-    toast(`Projeto "${state.project.name}" importado. Os valores dele agora são o padrão dos campos.`);
+    toast(t('Projeto "{name}" importado. Os valores dele agora são o padrão dos campos.', { name: projectName() }));
   } catch (e) {
     alert(e.message);
   }
@@ -208,36 +216,36 @@ const syncHash = () => {
 
 /* ======================= PAINEL DIREITO (ferramenta) ======================= */
 function renderToolPanel() {
-  const t = state.tool;
-  $('#tool-title').replaceChildren(icon(t.icon, { size: 18 }), ` ${t.name}`);
-  $('#tool-desc').textContent = t.description;
+  const tl = state.tool;
+  $('#tool-title').replaceChildren(icon(tl.icon, { size: 18 }), ` ${t(tl.name)}`);
+  $('#tool-desc').textContent = t(tl.description);
 
   const nav = $('#models');
   nav.innerHTML = '';
-  for (const m of t.models) {
+  for (const m of tl.models) {
     const b = h('button', { type: 'button', class: m === state.model ? 'model-card on' : 'model-card' },
       h('span', { class: 'model-icon' }, icon(m.icon, { size: 20 })),
-      h('span', { class: 'txt' }, h('b', {}, m.name), h('small', {}, m.description)));
+      h('span', { class: 'txt' }, h('b', {}, t(m.name)), h('small', {}, t(m.description))));
     b.addEventListener('click', () => selectModel(m));
     nav.append(b);
   }
 
   const box = $('#presets');
   box.innerHTML = '';
-  const mine = t.presets.filter((p) => p.model === state.model.id);
+  const mine = tl.presets.filter((p) => p.model === state.model.id);
   const card = (pr) => {
     const m = getModel(pr.model);
     const vals = { ...defaults(m), ...pr.params };
     const colors = m.groups.flatMap((g) => g.fields).flatMap((f) =>
       f.type === 'color' ? [vals[f.key]] : f.type === 'filaments' ? vals[f.key].map((x) => x.color) : []);
-    const b = h('button', { type: 'button', class: 'preset', title: `Aplicar preset em "${m.name}"` },
+    const b = h('button', { type: 'button', class: 'preset', title: t('Aplicar preset em "{name}"', { name: t(m.name) }) },
       h('span', { class: 'dots' }, colors.map((c) => h('i', { style: `background:${c}` }))),
-      h('span', { class: 'txt' }, h('b', {}, pr.name), h('small', {}, m.name)));
+      h('span', { class: 'txt' }, h('b', {}, t(pr.name)), h('small', {}, t(m.name))));
     b.addEventListener('click', () => applyPreset(pr));
     return b;
   };
   if (mine.length) box.append(h('div', { class: 'preset-grid' }, mine.map(card)));
-  else box.append(h('p', { class: 'muted' }, 'Nenhum preset para este modelo ainda.'));
+  else box.append(h('p', { class: 'muted' }, t('Nenhum preset para este modelo ainda.')));
 }
 
 function applyPreset(pr) {
@@ -248,7 +256,7 @@ function applyPreset(pr) {
     .filter((f) => f.type === 'image' && cur[f.key]).map((f) => [f.key, cur[f.key]]));
   state.params[m.id] = { ...defaults(m), ...keep, ...pr.params };
   selectModel(m);
-  toast(`Preset "${pr.name}" aplicado.`);
+  toast(t('Preset "{name}" aplicado.', { name: t(pr.name) }));
 }
 
 /* ======================= PAINEL ESQUERDO (parâmetros) ======================= */
@@ -265,8 +273,8 @@ function selectModel(m, { keepHash = true } = {}) {
 
 function renderParams() {
   const m = state.model;
-  $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${m.name}`);
-  $('#model-desc').textContent = m.description;
+  $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${t(m.name)}`);
+  $('#model-desc').textContent = t(m.description);
   state.panel = renderPanel($('#params'), m, paramsOf(m), {
     baseline: baselineOf(m),
     openState: (state.open[m.id] ??= {}),
@@ -304,7 +312,7 @@ async function doBuild() {
     state.fitNext = false;
     if (box) {
       const s = box.max.clone().sub(box.min);
-      $('#dims').textContent = `${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm`;
+      $('#dims').textContent = `${num(s.x)} × ${num(s.y)} × ${num(s.z)} mm`;
     }
     $('#time').textContent = `${Math.round(performance.now() - t0)} ms`;
     $('#error').hidden = true;
@@ -316,7 +324,7 @@ async function doBuild() {
     console.error(e);
     if (id !== state.buildId) return;
     $('#error').hidden = false;
-    $('#error').textContent = 'Não foi possível gerar o modelo com esses parâmetros: ' + (e.message || e);
+    $('#error').textContent = t('Não foi possível gerar o modelo com esses parâmetros:') + ' ' + (e.message || e);
   } finally {
     if (id === state.buildId) $('#status').classList.remove('busy');
   }
@@ -326,7 +334,7 @@ function renderLegend() {
   const el = $('#legend');
   el.innerHTML = '';
   for (const pt of state.extra?.legend || state.parts)
-    el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), pt.name));
+    el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), t(pt.name)));
 }
 
 /** Ordem de impressão / dicas que o modelo devolve (ex.: trocas de filamento). */
@@ -336,24 +344,26 @@ function renderNotes() {
   el.hidden = !steps?.length;
   if (el.hidden) return;
   el.replaceChildren(
-    h('h3', { class: 'rb-section' }, 'Ordem das cores'),
+    h('h3', { class: 'rb-section' }, t('Ordem das cores')),
     h('ol', { class: 'steps' }, steps.map((s) => s.header ? h('li', { class: 'steps-head' }, s.header) : h('li', {},
       h('i', { class: 'swatch-inline', style: `background:${s.color}` }), h('span', {}, h('b', {}, s.title), h('small', {}, s.sub))))),
     tips?.length ? h('ul', { class: 'tips' }, tips.map((t) => h('li', {}, t))) : null,
-    state.extra.stepsText ? h('button', { type: 'button', class: 'ghost small', onclick: exportAs.txt }, icon('file-text', { size: 14 }), ' Baixar instruções (TXT)') : null,
+    state.extra.stepsText ? h('button', { type: 'button', class: 'ghost small', onclick: exportAs.txt }, icon('file-text', { size: 14 }), ' ' + t('Baixar instruções (TXT)')) : null,
   );
 }
 
 /* ======================= EXPORTAÇÃO 3D ======================= */
 const fname = () => state.model.filename?.(paramsOf(state.model)) || state.model.id;
+/** Peças com o nome no idioma atual (vai para o 3MF/OBJ e para o fatiador). */
+const named = (parts) => parts.map((p) => ({ ...p, name: t(p.name) }));
 const exportAs = {
   '3mf': () => {
-    download(to3MF(state.parts, fname()), `${fname()}.3mf`);
+    download(to3MF(named(state.parts), fname()), `${fname()}.3mf`);
     showFilamentGuide();
   },
   stl: () => download(toSTL(state.parts), `${fname()}.stl`),
   txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${fname()}-trocas.txt`),
-  obj: () => download(toOBJ(state.parts, fname()), `${fname()}.obj`),
+  obj: () => download(toOBJ(named(state.parts), fname()), `${fname()}.obj`),
   png: () => {
     const a = document.createElement('a');
     a.href = viewer.screenshot();
@@ -361,100 +371,137 @@ const exportAs = {
     a.click();
   },
 };
+const canSeparate = () => state.model.separable !== false && state.parts.filter((p) => p.geometry).length > 1;
 const exportItems = () => [
-  { header: 'Modelo 3D' },
-  { icon: 'palette', label: '3MF (multicor)', hint: 'recomendado', action: exportAs['3mf'] },
-  { icon: 'triangle', label: 'STL', hint: 'peça única', action: exportAs.stl },
+  { header: t('Modelo 3D') },
+  { icon: 'palette', label: t('3MF (multicor)'), hint: t('recomendado'), action: exportAs['3mf'] },
+  { icon: 'triangle', label: 'STL', hint: t('peça única'), action: exportAs.stl },
   { icon: 'box', label: 'OBJ', action: exportAs.obj },
+  ...(canSeparate() ? [{ icon: 'puzzle', label: t('Peças separadas (encaixe)…'), hint: '3MF / STL', action: separateDialog }] : []),
   'sep',
-  { header: 'Imagem' },
-  { icon: 'image', label: 'PNG da visualização', action: exportAs.png },
-  ...(state.extra?.stepsText ? ['sep', { header: 'Impressão' }, { icon: 'file-text', label: 'Instruções de troca (TXT)', action: exportAs.txt }] : []),
+  { header: t('Imagem') },
+  { icon: 'image', label: t('PNG da visualização'), action: exportAs.png },
+  ...(state.extra?.stepsText ? ['sep', { header: t('Impressão') }, { icon: 'file-text', label: t('Instruções de troca (TXT)'), action: exportAs.txt }] : []),
 ];
 dropdown($('#export'), exportItems, { align: 'right', up: true });
 
+/* ======================= PEÇAS SEPARADAS PARA ENCAIXE ======================= */
+const SEP_KEY = 'p3dlab.separate';
+function separateDialog() {
+  const saved = { clearance: 0.15, depth: 1, flip: true, ...JSON.parse(localStorage.getItem(SEP_KEY) || '{}') };
+  const num = (v, min, max, step) => h('input', { type: 'number', value: v, min, max, step });
+  const clearance = num(saved.clearance, 0, 1, 0.05);
+  const depth = num(saved.depth, 0, 5, 0.1);
+  const flip = h('input', { type: 'checkbox' });
+  flip.checked = saved.flip;
+  const read = () => {
+    const o = { clearance: Math.max(0, +clearance.value || 0), depth: Math.max(0, +depth.value || 0), flip: flip.checked };
+    localStorage.setItem(SEP_KEY, JSON.stringify(o));
+    return o;
+  };
+  const run = async (kind) => {
+    try {
+      toast(t('Separando as peças…'));
+      const parts = named(await separateParts(state.parts, read()));
+      if (kind === 'preview') {
+        viewer.setParts(parts, { fit: true });
+        toast(t('Pré-visualização das peças separadas. Altere qualquer campo para voltar ao modelo montado.'));
+      } else if (kind === '3mf') {
+        download(to3MF(parts, fname(), { separate: true }), `${fname()}-pecas.3mf`);
+        toast(t('3MF exportado: uma peça por cor, cada uma no seu filamento.'));
+      } else {
+        download(await toSTLZip(parts, fname()), `${fname()}-pecas.zip`);
+        toast(t('ZIP exportado: um STL por peça.'));
+      }
+    } catch (e) {
+      console.error(e);
+      alert(t('Não foi possível separar as peças:') + ' ' + (e.message || e));
+    }
+  };
+  modal(t('Peças separadas para encaixe'), h('div', { class: 'sep-form prose' },
+    h('p', {}, t('Cada cor vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima ganha um pino com o mesmo contorno, que encaixa nele. Imprima cada peça na sua cor e encaixe depois.')),
+    h('div', { class: 'row' },
+      h('label', { class: 'modal-field' }, t('Folga do encaixe (mm)'), clearance),
+      h('label', { class: 'modal-field' }, t('Profundidade do pino (mm)'), depth)),
+    h('label', { class: 'check-line' }, flip, ' ' + t('Virar as peças coloridas (face de cima apoiada na mesa)')),
+    h('p', { class: 'muted' }, t('Folga de 0,1 a 0,2 mm dá um encaixe justo na maioria das impressoras. Se ficar apertado, aumente a folga.'))),
+  [
+    { label: t('Pré-visualizar'), action: () => { run('preview'); } },
+    { label: 'STL (ZIP)', action: () => { run('stl'); } },
+    { label: t('Baixar 3MF'), primary: true, action: () => { run('3mf'); } },
+  ]);
+}
+
 /** Depois de exportar o 3MF: mostra qual cor vai em cada filamento do fatiador. */
 function showFilamentGuide() {
-  if (localStorage.getItem('u3dm.hideFilamentGuide')) { toast('3MF exportado.'); return; }
+  if (localStorage.getItem('p3dlab.hideFilamentGuide')) { toast(t('3MF exportado.')); return; }
   const { slots, colors } = filamentSlots(state.parts);
   const rows = colors.map((c, i) => {
-    const names = state.parts.filter((_, k) => slots[k] === i + 1).map((p) => p.name).join(', ');
-    return h('tr', {}, h('td', {}, h('b', {}, `Filamento ${i + 1}`)),
+    const names = state.parts.filter((_, k) => slots[k] === i + 1).map((p) => t(p.name)).join(', ');
+    return h('tr', {}, h('td', {}, h('b', {}, t('Filamento {n}', { n: i + 1 }))),
       h('td', {}, h('span', { class: 'swatch-inline', style: `background:${c}` }), ` ${c.toUpperCase()}`), h('td', { class: 'muted' }, names));
   });
   const dont = h('input', { type: 'checkbox' });
-  modal('3MF exportado', h('div', { class: 'prose' },
-    h('p', {}, 'Cada cor já vai separada como peça e atribuída a um filamento. No Bambu Studio ou no OrcaSlicer, ajuste as cores dos filamentos para estas:'),
+  modal(t('3MF exportado'), h('div', { class: 'prose' },
+    h('p', {}, t('Cada cor já vai separada como peça e atribuída a um filamento. No Bambu Studio ou no OrcaSlicer, ajuste as cores dos filamentos para estas:')),
     h('table', { class: 'kbd-table' }, rows),
-    h('p', { class: 'muted' }, 'O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.'),
-    h('label', { class: 'check-line' }, dont, ' Não mostrar novamente')),
-  [{ label: 'Entendi', primary: true, action: () => { if (dont.checked) localStorage.setItem('u3dm.hideFilamentGuide', '1'); } }]);
+    h('p', { class: 'muted' }, t('O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.')),
+    h('label', { class: 'check-line' }, dont, ' ' + t('Não mostrar novamente'))),
+  [{ label: t('Entendi'), primary: true, action: () => { if (dont.checked) localStorage.setItem('p3dlab.hideFilamentGuide', '1'); } }]);
 }
 
 /* ======================= MENUS DO CABEÇALHO ======================= */
 dropdown($('#menu-file'), () => [
-  { icon: 'file-plus', label: 'Novo projeto', action: newProject },
-  { icon: 'folder-open', label: 'Abrir projeto salvo…', hint: 'Ctrl+O', action: openSaved },
+  { icon: 'file-plus', label: t('Novo projeto'), action: newProject },
+  { icon: 'folder-open', label: t('Abrir projeto salvo…'), hint: 'Ctrl+O', action: openSaved },
   'sep',
-  { icon: 'save', label: 'Salvar', hint: 'Ctrl+S', action: save },
-  { icon: 'file-pen', label: 'Salvar como…', hint: 'Ctrl+Shift+S', action: saveAs },
+  { icon: 'save', label: t('Salvar'), hint: 'Ctrl+S', action: save },
+  { icon: 'file-pen', label: t('Salvar como…'), hint: 'Ctrl+Shift+S', action: saveAs },
   'sep',
-  { icon: 'file-up', label: 'Importar projeto…', action: importProject },
-  { icon: 'file-down', label: 'Exportar projeto (.u3dm.json)', action: exportProject },
+  { icon: 'file-up', label: t('Importar projeto…'), action: importProject },
+  { icon: 'file-down', label: t('Exportar projeto (.p3dlab.json)'), action: exportProject },
   'sep',
-  ...exportItems().map((it) => (it.header ? { header: `Exportar ${it.header.toLowerCase()}` } : it)),
+  ...exportItems().map((it) => (it.header ? { header: t('Exportar: {what}', { what: it.header.toLowerCase() }) } : it)),
 ]);
 
-dropdown($('#menu-tools'), () => TOOLS.map((t) => ({
-  icon: t.icon, label: t.name, hint: t.soon ? 'em breve' : '', disabled: !!t.soon, checked: t.id === state.tool.id,
-  action: () => { state.tool = getTool(t.id); selectModel(state.tool.models[0]); },
+dropdown($('#menu-tools'), () => TOOLS.map((tl) => ({
+  icon: tl.icon, label: t(tl.name), hint: tl.soon ? t('em breve') : '', disabled: !!tl.soon, checked: tl.id === state.tool.id,
+  action: () => { state.tool = getTool(tl.id); selectModel(state.tool.models[0]); },
 })));
 
-dropdown($('#menu-help'), [
-  { icon: 'circle-help', label: 'Como usar', action: helpUsage },
-  { icon: 'keyboard', label: 'Atalhos do teclado', action: helpShortcuts },
-  { icon: 'printer', label: 'Dicas de impressão', action: helpPrint },
+dropdown($('#menu-help'), () => [
+  { icon: 'circle-help', label: t('Como usar'), action: helpUsage },
+  { icon: 'keyboard', label: t('Atalhos do teclado'), action: helpShortcuts },
+  { icon: 'printer', label: t('Dicas de impressão'), action: helpPrint },
   'sep',
-  { icon: 'info', label: 'Sobre o Ultimate3DMaker', action: helpAbout },
+  { icon: 'info', label: t('Sobre o Parametric 3D Lab'), action: helpAbout },
 ]);
 
+/* ======================= IDIOMA ======================= */
+function renderLangButton() {
+  const cur = LANGS.find((l) => l.id === getLang());
+  langBtn.replaceChildren(icon('languages', { size: 15 }), h('span', { class: 'lang-name' }, cur.label), h('b', {}, cur.short),
+    icon('chevron-down', { size: 13 }));
+}
+const langBtn = $('#lang');
+dropdown(langBtn, () => LANGS.map((l) => ({ label: l.label, hint: l.short, checked: l.id === getLang(), action: () => setLang(l.id) })), { align: 'right' });
+renderLangButton();
+onLangChange(() => {
+  applyStatic();
+  renderLangButton();
+  renderToolPanel();
+  renderParams();
+  renderLegend();
+  updateHeader();
+  rebuild(0); // textos gerados pelo modelo (ordem das cores, dicas)
+  if (viewer.mode2d) { dimsKey = ''; redrawDims(); }
+});
+
 const html = (s) => { const d = h('div', { class: 'prose' }); d.innerHTML = s; return d; };
-function helpUsage() {
-  modal('Como usar', html(`
-    <ol>
-      <li>Escolha um <b>modelo</b> ou um <b>preset</b> no painel da direita.</li>
-      <li>Ajuste os <b>parâmetros</b> no painel da esquerda. A visualização atualiza na hora.</li>
-      <li>Campos alterados ficam <span class="hl">destacados</span>. Clique na seta de voltar ao lado para voltar só aquele campo ao padrão.</li>
-      <li>Clique em <b>Exportar</b> e escolha o formato. O <b>3MF</b> já separa as cores em peças.</li>
-      <li>Use <b>Arquivo → Salvar</b> para guardar o projeto neste navegador, ou <b>Exportar projeto</b> para levá-lo a outro computador.</li>
-    </ol>
-    <p>Ao <b>importar</b> ou <b>abrir</b> um projeto, os valores dele passam a ser o padrão dos campos.</p>`));
-}
-function helpShortcuts() {
-  modal('Atalhos do teclado', html(`
-    <table class="kbd-table">
-      <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Salvar projeto</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Salvar como…</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Abrir projeto salvo</td></tr>
-      <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Exportar 3MF</td></tr>
-      <tr><td>Arrastar / roda do mouse</td><td>Girar / zoom na visualização</td></tr>
-      <tr><td>Botão direito + arrastar</td><td>Mover a visualização</td></tr>
-    </table>`));
-}
-function helpPrint() {
-  modal('Dicas de impressão', html(`
-    <ul>
-      <li><b>3MF multicor:</b> no Bambu Studio ou no OrcaSlicer, cada cor vira uma peça do mesmo objeto. É só escolher o filamento de cada uma.</li>
-      <li><b>Uma cor só com troca de filamento:</b> use o estilo <i>Relevo</i> e pause na camada onde o texto começa (na altura da espessura da base).</li>
-      <li><b>Spinner:</b> imprima sem suportes. Se travar, aumente a "Folga do pino". Depois de imprimir, gire com firmeza para soltar o disco.</li>
-      <li><b>Argola:</b> uma parede de 2 mm ou mais deixa a argola resistente.</li>
-    </ul>`));
-}
-function helpAbout() {
-  modal('Sobre o Ultimate3DMaker', html(`
-    <p>Ferramentas gratuitas para criar objetos 3D personalizados, direto no navegador. Não precisa de assinatura nem de cadastro, e nada é enviado para servidores.</p>
-    <p>Feito com Three.js, opentype.js, Clipper e manifold-3d. As fontes são do Google Fonts (licença SIL OFL).</p>`));
-}
+const helpUsage = () => modal(t('Como usar'), html(helpHTML('usage')));
+const helpShortcuts = () => modal(t('Atalhos do teclado'), html(helpHTML('shortcuts')));
+const helpPrint = () => modal(t('Dicas de impressão'), html(helpHTML('print')));
+const helpAbout = () => modal(t('Sobre o Parametric 3D Lab'), html(helpHTML('about')));
 
 /* ======================= AÇÕES GERAIS ======================= */
 $('#reset').addEventListener('click', () => {
@@ -468,14 +515,35 @@ $('#share').addEventListener('click', async () => {
   history.replaceState(null, '', encodeState());
   try {
     await navigator.clipboard.writeText(location.href);
-    toast('Link copiado! Quem abrir verá este mesmo modelo.');
+    toast(t('Link copiado! Quem abrir verá este mesmo modelo.'));
   } catch {
-    toast('Copie o endereço da barra do navegador para compartilhar.');
+    toast(t('Copie o endereço da barra do navegador para compartilhar.'));
   }
 });
-for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => { showCompare(false); viewer.view(v); });
-$('#view-fit').addEventListener('click', () => { showCompare(false); viewer.fit(); });
-$('#view-2d').addEventListener('click', () => showCompare(true));
+for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => { showCompare(false); set2D(false); viewer.view(v); });
+$('#view-fit').addEventListener('click', () => { showCompare(false); viewer.mode2d ? viewer.fit2d() : viewer.fit(); });
+$('#view-2d').addEventListener('click', () => { set2D(false); showCompare(true); });
+$('#view-flat').addEventListener('click', () => { showCompare(false); set2D(true); });
+
+/* ======================= VISTA 2D COM COTAS ======================= */
+function set2D(on) {
+  viewer.set2D(on);
+  $('#dims2d').hidden = !on;
+  $('#view-flat').classList.toggle('on', on);
+  if (on) redrawDims();
+}
+let dimsKey = '';
+function redrawDims() {
+  const box = viewer.boundingBox();
+  const c = viewer.ortho;
+  // só redesenha quando a câmera, o tamanho ou a peça mudam
+  const key = [c.position.x, c.position.y, c.zoom, c.top, c.right, box.min.x, box.max.x, box.min.y, box.max.y, box.max.z,
+    $('#dims2d').clientWidth, $('#dims2d').clientHeight].map((v) => v.toFixed(3)).join();
+  if (key === dimsKey) return;
+  dimsKey = key;
+  drawDims($('#dims2d'), box, (x, y, z) => viewer.toScreen(x, y, z));
+}
+viewer.onFrame = redrawDims;
 
 /* ======================= COMPARAÇÃO 2D (original × resultado) ======================= */
 const cmp = { data: null, split: 0.5, imgs: null, box: null };
@@ -490,6 +558,7 @@ function setCompare(data) {
 
 function showCompare(on, { remember = true } = {}) {
   if (on && !cmp.data) on = false;
+  if (on) set2D(false);
   if (remember && cmp.data) state.view2d[state.model.id] = on;
   $('#compare').hidden = !on;
   $('#view-2d').classList.toggle('on', on);

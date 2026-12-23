@@ -2,6 +2,7 @@
 // Cada ponto da imagem recebe o número de camadas cuja cor prevista (empilhando filamentos
 // translúcidos) é a mais próxima da cor original. As trocas de filamento podem ser otimizadas
 // automaticamente. Cada faixa de altura é exportada como uma peça de uma cor.
+import { t, num } from '../i18n.js';
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getManifold, toGeometry, extrude } from '../core/mesh.js';
@@ -72,6 +73,7 @@ export default {
   id: 'paint',
   name: 'Pintura com filamento',
   icon: 'layers',
+  separable: false, // peças não se encaixam por cima (print-in-place / camadas)
   description: 'Imagem colorida impressa trocando o filamento camada a camada.',
   groups: [
     {
@@ -198,7 +200,7 @@ export default {
     const shape = shapeRegion(W, H, p);
     const shapeKey = JSON.stringify([p.radius, p.hole, p.holeD, p.holeM]);
     const parts = [], display = [];
-    const nameOf = (f) => f.name || libraryByColor(f.color)?.name || f.color.toUpperCase();
+    const nameOf = (f) => t(f.name || libraryByColor(f.color)?.name) || f.color.toUpperCase();
     for (const st of stacks) {
       if (!st) continue;
       const key = `${segKey}|${st.r}|${hashArr(st.n)}|${shapeKey}|${tab.fl}/${tab.lh}`;
@@ -234,40 +236,44 @@ export default {
     const compare = compareImages(grid, reg, stacks, p);
     const live = stacks.filter(Boolean);
     const dE = live.reduce((a, s) => a + s.dE * s.frac, 0) / Math.max(1e-9, live.reduce((a, s) => a + s.frac, 0));
-    const fmt = (z) => z.toFixed(2).replace('.', ',');
+    const fmt = (z) => num(z, 2);
     const steps = [];
     for (const st of live) {
-      if (R > 1) steps.push({ header: `Região ${st.r + 1} · ${Math.round(st.frac * 100)}% da imagem` });
+      if (R > 1) steps.push({ header: t('Região {r} · {p}% da imagem', { r: st.r + 1, p: Math.round(st.frac * 100) }) });
       st.plan.forEach((f, i) => steps.push({
         color: f.color,
-        title: i === 0 ? `Início: ${nameOf(f)}` : `Camada ${f.layer}: ${R > 1 ? '' : 'trocar para '}${nameOf(f)}`,
-        sub: i === 0 ? 'da camada 1 (0 mm)' : `a partir de ${fmt(f.z0)} mm · ${f.color.toUpperCase()}`,
+        title: i === 0 ? t('Início: {name}', { name: nameOf(f) })
+          : t(R > 1 ? 'Camada {n}: {name}' : 'Camada {n}: trocar para {name}', { n: f.layer, name: nameOf(f) }),
+        sub: i === 0 ? t('da camada 1 (0 mm)') : t('a partir de {z} mm · {color}', { z: fmt(f.z0), color: f.color.toUpperCase() }),
       }));
     }
     const used = [];
     for (const st of live) for (const f of st.plan) if (!used.some((u) => u.color === f.color)) used.push({ name: nameOf(f), color: f.color });
     const tips = [
-      `Fidelidade de cor: diferença média ΔE ${dE.toFixed(1).replace('.', ',')} (${dE < 6 ? 'ótima' : dE < 10 ? 'boa' : dE < 16 ? 'razoável' : 'baixa: tente outras cores ou mais regiões'}).`,
-      `Altura de camada ${fmt(p.layerH)} mm e primeira camada ${fmt(p.firstLayer)} mm (as trocas dependem disso).`,
-      'Preenchimento 100%, sem suportes, imagem para cima.',
+      t('Fidelidade de cor: diferença média ΔE {de} ({q}).', {
+        de: num(dE, 1), q: t(dE < 6 ? 'ótima' : dE < 10 ? 'boa' : dE < 16 ? 'razoável' : 'baixa: tente outras cores ou mais regiões'),
+      }),
+      t('Altura de camada {lh} mm e primeira camada {fl} mm (as trocas dependem disso).', { lh: fmt(p.layerH), fl: fmt(p.firstLayer) }),
+      t('Preenchimento 100%, sem suportes, imagem para cima.'),
       R > 1
-        ? `Cada região tem sua própria sequência de cores, então a mesma camada usa ${used.length > 4 ? 'até ' : ''}várias cores: imprima com AMS/multicolor (${used.length} filamentos). O 3MF já separa as peças por região e altura.`
-        : 'Com AMS/multi-filamento, o 3MF já separa as cores por altura. Sem AMS, pause e troque o filamento nas camadas indicadas.',
-      `Altura total: ${fmt(tab.top(tab.N))} mm (${tab.N} camadas).`,
+        ? t('Cada região tem sua própria sequência de cores, então a mesma camada usa várias cores: imprima com AMS/multicolor ({n} filamentos). O 3MF já separa as peças por região e altura.', { n: used.length })
+        : t('Com AMS/multi-filamento, o 3MF já separa as cores por altura. Sem AMS, pause e troque o filamento nas camadas indicadas.'),
+      t('Altura total: {h} mm ({n} camadas).', { h: fmt(tab.top(tab.N)), n: tab.N }),
     ];
     const stepsText = [
-      'Pintura com filamento — ordem das cores',
-      `Camada: ${p.layerH} mm | Primeira camada: ${p.firstLayer} mm | Altura total: ${tab.top(tab.N)} mm (${tab.N} camadas)`,
-      R > 1 ? `${R} regiões de cor: requer impressão multicolor por camada (AMS). Filamentos: ${used.map((u) => u.name).join(', ')}.` : '',
+      t('Pintura com filamento — ordem das cores'),
+      t('Camada: {lh} mm | Primeira camada: {fl} mm | Altura total: {h} mm ({n} camadas)', { lh: p.layerH, fl: p.firstLayer, h: tab.top(tab.N), n: tab.N }),
+      R > 1 ? t('{r} regiões de cor: requer impressão multicolor por camada (AMS). Filamentos: {list}.', { r: R, list: used.map((u) => u.name).join(', ') }) : '',
       ...live.flatMap((st) => [
         '',
-        ...(R > 1 ? [`Região ${st.r + 1} (${Math.round(st.frac * 100)}% da imagem):`] : []),
+        ...(R > 1 ? [t('Região {r} ({p}% da imagem):', { r: st.r + 1, p: Math.round(st.frac * 100) })] : []),
         ...st.plan.map((f, i) => (i === 0
-          ? `Camada 1 (0.00 mm): começar com ${nameOf(f)} ${f.color.toUpperCase()} (TD ${f.td})`
-          : `Camada ${f.layer} (${f.z0.toFixed(2)} mm): ${R > 1 ? '' : 'trocar para '}${nameOf(f)} ${f.color.toUpperCase()} (TD ${f.td})`)),
+          ? t('Camada 1 (0.00 mm): começar com {name} {color} (TD {td})', { name: nameOf(f), color: f.color.toUpperCase(), td: f.td })
+          : t(R > 1 ? 'Camada {n} ({z} mm): {name} {color} (TD {td})' : 'Camada {n} ({z} mm): trocar para {name} {color} (TD {td})',
+            { n: f.layer, z: f.z0.toFixed(2), name: nameOf(f), color: f.color.toUpperCase(), td: f.td }))),
       ]),
       '',
-      'Preenchimento 100%, sem suportes, imagem para cima.',
+      t('Preenchimento 100%, sem suportes, imagem para cima.'),
     ].join('\n');
 
     // altura em que cada linha da lista começa (para a régua; só com uma região)

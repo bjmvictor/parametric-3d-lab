@@ -8,10 +8,10 @@ const pal = (...names) => names.map((n) => ({ ...FILAMENT_LIBRARY.find((f) => f.
 
 const keychain = {
   id: 'keychain',
-  name: 'Gerador de Chaveiros',
+  name: 'Objetos personalizados',
   icon: 'key',
-  description: 'Chaveiros personalizados com nome, ícones, pet tags e spinners.',
-  models: ['name', 'initial', 'pet', 'spinner', 'luggage'].map(getModel),
+  description: 'Chaveiros, tags, etiquetas, spinners e outros objetos com nome, ícones e formas.',
+  models: ['name', 'initial', 'flower', 'cheese', 'pet', 'spinner', 'luggage'].map(getModel),
   presets: [
     { id: 'classic', name: 'Nome clássico', model: 'name', params: {} },
     { id: 'bubble', name: 'Bolha divertida', model: 'name', params: {
@@ -31,6 +31,14 @@ const keychain = {
     { id: 'initial', name: 'Inicial clássica', model: 'initial', params: {} },
     { id: 'initial-bubble', name: 'Inicial bolha', model: 'initial', params: {
       text: 'Helena', baseType: 'bubble', initFont: 'luckiest-guy', font: 'dancing-script', colorInit: '#06d6a0', colorName: '#1b1b1f' } },
+    { id: 'initial-bare', name: 'Inicial sem contorno', model: 'initial', params: {
+      text: 'Laura', useBorder: false, initFont: 'bebas-neue', initSize: 40, colorInit: '#ffafcc', colorName: '#3a0ca3', holeMode: 'simple' } },
+    { id: 'flower', name: 'Flor', model: 'flower', params: {} },
+    { id: 'flower-daisy', name: 'Margarida', model: 'flower', params: {
+      text: 'Ana', petals: 12, petalShape: 'pointed', petalW: 1.2, center: 0.42, colorPetals: '#ffffff', colorCenter: '#ffd166', colorText: '#5a3e00' } },
+    { id: 'cheese', name: 'Queijo suíço', model: 'cheese', params: {} },
+    { id: 'cheese-block', name: 'Queijo em bloco', model: 'cheese', params: {
+      text: 'Pedro', shape: 'block', holes: 20, bites: 4, through: true, seed: 21 } },
     { id: 'pet-bone', name: 'Osso para cachorro', model: 'pet', params: {} },
     { id: 'pet-heart', name: 'Coração para gato', model: 'pet', params: {
       shape: 'heart', text: 'Mia', icon: 'paw', font: 'fredoka', colorBase: '#ef476f' } },

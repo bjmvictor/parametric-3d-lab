@@ -15,6 +15,7 @@ export default {
   id: 'spinner',
   name: 'Spinner',
   icon: 'disc-3',
+  separable: false, // peças não se encaixam por cima (print-in-place / camadas)
   description: 'Disco giratório impresso já montado dentro da moldura.',
   groups: [
     {

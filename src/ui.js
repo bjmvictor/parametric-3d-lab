@@ -1,6 +1,7 @@
 // Gera o painel de parâmetros a partir do schema do modelo.
 import { iconRegion } from './core/icons.js';
-import { FONTS } from './core/fonts.js';
+import { FONTS, fontName, fontURL, customFonts, addGoogleFont, addUploadedFont, removeCustomFont, googleFontList } from './core/fonts.js';
+import { t, num } from './i18n.js';
 import { SCALE } from './core/geom2d.js';
 import { icon } from './icons.js';
 import { fileToDataURL } from './core/image.js';
@@ -18,14 +19,16 @@ const h = (tag, attrs = {}, ...children) => {
 };
 
 /* ---------- fontes: registra @font-face para pré-visualização ---------- */
-let fontsRegistered = false;
-function registerFonts() {
-  if (fontsRegistered) return;
-  fontsRegistered = true;
-  const css = FONTS.map(
-    (f) => `@font-face{font-family:"u3d-${f.id}";src:url("${import.meta.env.BASE_URL}fonts/${f.id}.ttf");font-display:swap}`
-  ).join('');
-  document.head.append(h('style', {}, css));
+const faces = new Set();
+const faceStyle = () => (faces.sheet ??= document.head.appendChild(h('style', {})));
+/** Família CSS para pré-visualizar a fonte `id` (registrada na primeira vez). */
+function fontFamily(id) {
+  if (!faces.has(id)) {
+    faces.add(id);
+    const url = fontURL(id);
+    if (url) faceStyle().append(`@font-face{font-family:"p3d-${CSS.escape(id)}";src:url("${url}");font-display:swap}`);
+  }
+  return `"p3d-${CSS.escape(id)}",sans-serif`;
 }
 
 /* ---------- ícone → SVG ---------- */
@@ -58,7 +61,7 @@ function rangeControl(f, value, set) {
 function optionsControl(f, value, set, cls) {
   const wrap = h('div', { class: cls });
   for (const o of f.options) {
-    const b = h('button', { type: 'button', class: o.value === value ? 'on' : '', title: o.label }, o.label);
+    const b = h('button', { type: 'button', class: o.value === value ? 'on' : '', title: t(o.label) }, t(o.label));
     b.addEventListener('click', () => {
       wrap.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
       b.classList.add('on');
@@ -72,8 +75,9 @@ function optionsControl(f, value, set, cls) {
 function iconControl(f, value, set) {
   const wrap = h('div', { class: 'icons' });
   for (const o of f.options) {
-    const b = h('button', { type: 'button', class: o.value === value ? 'on' : '', title: o.label });
-    b.innerHTML = iconSVG(o.value) + `<small>${o.label}</small>`;
+    const b = h('button', { type: 'button', class: o.value === value ? 'on' : '', title: t(o.label) });
+    b.innerHTML = iconSVG(o.value);
+    b.append(h('small', {}, t(o.label)));
     b.addEventListener('click', () => {
       wrap.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
       b.classList.add('on');
@@ -85,28 +89,101 @@ function iconControl(f, value, set) {
 }
 
 function fontControl(f, value, set) {
-  registerFonts();
-  const label = (id) => f.options.find((o) => o.value === id)?.label ?? id;
   const btn = h('button', { type: 'button', class: 'font-btn' });
   const list = h('div', { class: 'font-list', hidden: true });
+  let current = value;
   const show = (id) => {
-    btn.replaceChildren(h('span', { style: `font-family:"u3d-${id}",sans-serif` }, label(id)), icon('chevron-down', { size: 15, cls: 'chev' }));
+    btn.replaceChildren(h('span', { style: `font-family:${fontFamily(id)}` }, fontName(id)), icon('chevron-down', { size: 15, cls: 'chev' }));
+  };
+  const choose = (id) => { current = id; list.hidden = true; show(id); set(id); };
+  const item = (id, name) => {
+    const b = h('button', { type: 'button', class: id === current ? 'on' : '', style: `font-family:${fontFamily(id)}` }, name);
+    b.addEventListener('click', () => choose(id));
+    return b;
+  };
+  // a lista é montada ao abrir: inclui as fontes adicionadas em qualquer campo
+  const fill = () => {
+    list.replaceChildren(...f.options.map((o) => item(o.value, o.label)));
+    const mine = customFonts();
+    if (mine.length) {
+      list.append(h('div', { class: 'font-sep' }));
+      for (const c of mine) {
+        const del = h('button', { type: 'button', class: 'font-del', title: t('Remover fonte') }, icon('x', { size: 13 }));
+        del.addEventListener('click', (e) => { e.stopPropagation(); removeCustomFont(c.id); fill(); });
+        list.append(h('div', { class: 'font-custom' }, item(c.id, c.name), del));
+      }
+    }
+    const gf = h('button', { type: 'button', class: 'font-add' }, icon('globe', { size: 14 }), t('Adicionar do Google Fonts…'));
+    gf.addEventListener('click', () => { list.hidden = true; googleFontDialog(choose); });
+    const up = h('button', { type: 'button', class: 'font-add' }, icon('upload', { size: 14 }), t('Enviar arquivo de fonte (TTF, OTF, WOFF)…'));
+    up.addEventListener('click', () => { list.hidden = true; uploadFont(choose); });
+    list.append(h('div', { class: 'font-sep' }), gf, up);
   };
   show(value);
-  for (const o of f.options) {
-    const item = h('button', { type: 'button', class: o.value === value ? 'on' : '', style: `font-family:"u3d-${o.value}",sans-serif` }, o.label);
-    item.addEventListener('click', () => {
-      list.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
-      item.classList.add('on');
-      list.hidden = true;
-      show(o.value);
-      set(o.value);
-    });
-    list.append(item);
-  }
-  btn.addEventListener('click', (e) => { e.stopPropagation(); list.hidden = !list.hidden; });
+  btn.addEventListener('click', (e) => { e.stopPropagation(); if (list.hidden) fill(); list.hidden = !list.hidden; });
   document.addEventListener('click', (e) => { if (!list.contains(e.target)) list.hidden = true; });
   return h('div', { class: 'font-pick' }, btn, list);
+}
+
+/** Envio de um arquivo de fonte do computador. */
+function uploadFont(onDone) {
+  const input = h('input', { type: 'file', accept: '.ttf,.otf,.woff,font/ttf,font/otf,font/woff' });
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const { id, persisted } = await addUploadedFont(file);
+      if (!persisted) alert(t('A fonte é grande demais para ficar salva neste navegador: ela funciona até você fechar a página.'));
+      onDone(id);
+    } catch (e) {
+      console.error(e);
+      alert(t('Não foi possível ler esta fonte. Use um arquivo TTF, OTF ou WOFF (WOFF2 não é suportado).'));
+    }
+  });
+  input.click();
+}
+
+/** Busca uma família no Google Fonts (via CDN do Fontsource) e a adiciona. */
+function googleFontDialog(onDone) {
+  const search = h('input', { type: 'text', placeholder: t('Ex.: Roboto Slab, Lobster, Poppins'), list: 'gf-families', autocomplete: 'off' });
+  const datalist = h('datalist', { id: 'gf-families' });
+  const weight = h('select', {});
+  const preview = h('div', { class: 'gf-preview' }, t('Digite o nome de uma fonte'));
+  const status = h('p', { class: 'muted' }, t('Carregando a lista de fontes…'));
+  let fonts = [];
+  googleFontList().then((all) => {
+    fonts = all;
+    datalist.replaceChildren(...all.map((x) => h('option', { value: x.family })));
+    status.textContent = t('{n} fontes disponíveis. Só fontes com letras latinas aparecem.', { n: all.length });
+  }).catch(() => { status.textContent = t('Não foi possível carregar a lista. Verifique a conexão com a internet.'); });
+  const pick = () => fonts.find((x) => x.family.toLowerCase() === search.value.trim().toLowerCase());
+  const update = () => {
+    const fnt = pick();
+    weight.replaceChildren(...(fnt?.weights || [400]).map((w) => h('option', { value: w, selected: w === 400 }, String(w))));
+    if (fnt) preview.style.fontFamily = fontFamily(`gf:${fnt.id}:${weight.value}`);
+    preview.textContent = fnt ? `${fnt.family} — AaBbCc 123` : t('Digite o nome de uma fonte');
+  };
+  search.addEventListener('input', update);
+  weight.addEventListener('change', update);
+  update();
+  const m = modal(t('Adicionar do Google Fonts'), h('div', { class: 'gf-form' },
+    h('label', { class: 'modal-field' }, t('Família'), search, datalist),
+    h('label', { class: 'modal-field' }, t('Peso'), weight),
+    preview, status,
+    h('p', { class: 'muted' }, t('A fonte é baixada da internet quando o projeto é aberto, então links compartilhados funcionam em qualquer navegador.'))),
+  [
+    { label: t('Cancelar') },
+    { label: t('Adicionar'), primary: true, action: () => {
+      const fnt = pick();
+      if (!fnt) { status.textContent = t('Escolha uma fonte da lista.'); return false; }
+      status.textContent = t('Baixando a fonte…');
+      addGoogleFont(fnt.id, fnt.family, +weight.value)
+        .then((id) => { m.close(); onDone(id); })
+        .catch(() => { status.textContent = t('Não foi possível baixar esta fonte.'); });
+      return false;
+    } },
+  ]);
+  setTimeout(() => search.focus(), 0);
 }
 
 const SWATCHES = ['#ffffff', '#1b1b1f', '#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#8338ec', '#ff9f1c', '#e5e5e5', '#7f5539'];
@@ -125,10 +202,10 @@ function colorControl(f, value, set) {
 function imageControl(f, value, set) {
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/bmp', hidden: true });
   const thumb = h('div', { class: 'img-thumb' });
-  const pick = h('button', { type: 'button', class: 'ghost small' }, icon('image-up', { size: 14 }), ' Escolher imagem');
-  const clear = h('button', { type: 'button', class: 'ghost small', title: 'Voltar para a imagem de exemplo' }, icon('x', { size: 14 }));
+  const pick = h('button', { type: 'button', class: 'ghost small' }, icon('image-up', { size: 14 }), ' ' + t('Escolher imagem'));
+  const clear = h('button', { type: 'button', class: 'ghost small', title: t('Voltar para a imagem de exemplo') }, icon('x', { size: 14 }));
   const show = (v) => {
-    thumb.replaceChildren(v ? h('img', { src: v, alt: 'Imagem escolhida' }) : h('span', { class: 'muted' }, 'Imagem de exemplo (paisagem)'));
+    thumb.replaceChildren(v ? h('img', { src: v, alt: t('Imagem escolhida') }) : h('span', { class: 'muted' }, t('Imagem de exemplo (paisagem)')));
     clear.hidden = !v;
   };
   pick.addEventListener('click', () => file.click());
@@ -141,7 +218,7 @@ function imageControl(f, value, set) {
       const url = await fileToDataURL(fl);
       show(url);
       set(url);
-    } catch { alert('Não foi possível abrir esta imagem.'); }
+    } catch { alert(t('Não foi possível abrir esta imagem.')); }
   });
   show(value);
   return h('div', { class: 'img-pick' }, thumb, h('div', { class: 'img-actions' }, pick, clear), file);
@@ -157,12 +234,12 @@ function filamentPicker(anchor, library, current, onPick) {
   const custom = h('input', { type: 'color', value: current?.color || '#ffffff' });
   const pop = h('div', { class: 'fil-pop' },
     h('div', { class: 'fil-pop-grid' }, library.map((f) => {
-      const b = h('button', { type: 'button', class: current?.color === f.color ? 'on' : '', title: `${f.name} · TD ${f.td}` },
-        h('i', { style: `background:${f.color}` }), h('span', {}, f.name));
+      const b = h('button', { type: 'button', class: current?.color === f.color ? 'on' : '', title: `${t(f.name)} · TD ${f.td}` },
+        h('i', { style: `background:${f.color}` }), h('span', {}, t(f.name)));
       b.addEventListener('click', () => { pop.remove(); openPop = null; onPick({ name: f.name, color: f.color, td: f.td }); });
       return b;
     })),
-    h('label', { class: 'fil-pop-custom' }, custom, h('span', {}, 'Cor personalizada')));
+    h('label', { class: 'fil-pop-custom' }, custom, h('span', {}, t('Cor personalizada'))));
   custom.addEventListener('change', () => { pop.remove(); openPop = null; onPick({ name: '', color: custom.value, td: current?.td ?? 2 }); });
   anchor.after(pop);
   openPop = pop;
@@ -181,7 +258,7 @@ function filamentsControl(f, value, set, params, api) {
   /* régua: 0 → altura máxima; faixas com a cor pura embaixo e a mistura resultante em cima */
   const mix = h('div', { class: 'fil-mix' });
   const bands = h('div', { class: 'fil-bands' });
-  const baseMark = h('div', { class: 'fil-basemark', title: 'Espessura mínima: abaixo daqui não há imagem' });
+  const baseMark = h('div', { class: 'fil-basemark', title: t('Espessura mínima: abaixo daqui não há imagem') });
   const handles = h('div', { class: 'fil-handles' });
   const ruler = h('div', { class: 'fil-ruler' }, mix, bands, baseMark, handles);
   const scale = h('div', { class: 'fil-scale' });
@@ -226,12 +303,12 @@ function filamentsControl(f, value, set, params, api) {
       if (z != null) hd.style.left = pct(z);
       hd.style.setProperty('--c', x.color);
     });
-    scale.replaceChildren(h('span', {}, '0 mm'), h('span', {}, `${String(params.maxH).replace('.', ',')} mm`));
+    scale.replaceChildren(h('span', {}, '0 mm'), h('span', {}, `${num(params.maxH, 2)} mm`));
     status.textContent = multi
-      ? 'Com várias regiões, cada uma recebe automaticamente a melhor ordem e camadas destas cores. Veja a ordem de cada região no painel à direita.'
+      ? t('Com várias regiões, cada uma recebe automaticamente a melhor ordem e camadas destas cores. Veja a ordem de cada região no painel à direita.')
       : params.autoHeights
-      ? 'Ordem e camadas de troca calculadas automaticamente para ficar o mais parecido com a imagem. Arraste um número na régua para ajustar à mão.'
-      : 'Ajuste manual: arraste os números na régua ou digite onde cada cor começa.';
+      ? t('Ordem e camadas de troca calculadas automaticamente para ficar o mais parecido com a imagem. Arraste um número na régua para ajustar à mão.')
+      : t('Ajuste manual: arraste os números na régua ou digite onde cada cor começa.');
   };
 
   const updateRow = (i) => {
@@ -241,10 +318,10 @@ function filamentsControl(f, value, set, params, api) {
     r.z.disabled = params.autoHeights;
     if (document.activeElement !== r.z) r.z.value = zz == null ? '' : zz;
     const over = zz != null && zz >= params.maxH;
-    r.info.textContent = zz == null ? (params.autoHeights ? 'calculando…' : '')
-      : zz === 0 ? 'Base · camada 1' : over ? 'Acima da altura máxima: não será usada' : `Camada ${layerAt(zz, params)}`;
+    r.info.textContent = zz == null ? (params.autoHeights ? t('calculando…') : '')
+      : zz === 0 ? t('Base · camada 1') : over ? t('Acima da altura máxima: não será usada') : t('Camada {n}', { n: layerAt(zz, params) });
     r.info.classList.toggle('warn', over);
-    r.name.textContent = x.name || x.color.toUpperCase();
+    r.name.textContent = t(x.name) || x.color.toUpperCase();
     r.swatch.style.background = x.color;
   };
   let wasAuto = params.autoHeights;
@@ -264,7 +341,7 @@ function filamentsControl(f, value, set, params, api) {
 
   /* arrastar as alças da régua */
   const dragHandle = (i) => {
-    const hd = h('button', { type: 'button', class: 'fil-handle', title: 'Arraste para mudar onde esta cor começa (setas: uma camada)' }, String(i + 1));
+    const hd = h('button', { type: 'button', class: 'fil-handle', title: t('Arraste para mudar onde esta cor começa (setas: uma camada)') }, String(i + 1));
     const limits = () => { // não passa das alças vizinhas (mantém a ordem)
       const z = zOf(i);
       const others = list.map((_, k) => zOf(k)).filter((v, k) => k !== i && v != null && v > 0);
@@ -316,7 +393,7 @@ function filamentsControl(f, value, set, params, api) {
     rowsEl.replaceChildren();
     handles.replaceChildren();
     rowRefs = list.map((x, i) => {
-      const swatch = h('button', { type: 'button', class: 'fil-swatch', title: 'Escolher filamento' });
+      const swatch = h('button', { type: 'button', class: 'fil-swatch', title: t('Escolher filamento') });
       swatch.addEventListener('click', () => filamentPicker(swatch, library, x, (nf) => {
         Object.assign(x, nf);
         td.value = x.td;
@@ -325,17 +402,17 @@ function filamentsControl(f, value, set, params, api) {
         emit();
       }));
       const name = h('span', { class: 'fil-name' });
-      const td = h('input', { type: 'number', min: 0.1, max: 20, step: 0.1, value: x.td, title: 'TD: espessura (mm) em que o filamento fica quase opaco. Veja na embalagem ou em bancos de dados de TD.' });
+      const td = h('input', { type: 'number', min: 0.1, max: 20, step: 0.1, value: x.td, title: t('TD: espessura (mm) em que o filamento fica quase opaco. Veja na embalagem ou em bancos de dados de TD.') });
       td.addEventListener('change', () => { x.td = Math.min(20, Math.max(0.1, +td.value || 1)); td.value = x.td; paintRuler(); emit(); });
-      const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, title: 'Altura em que esta cor começa' });
+      const z = h('input', { type: 'number', min: 0, max: params.maxH, step: params.layerH, title: t('Altura em que esta cor começa') });
       z.addEventListener('change', () => { x.z = snapZ(Math.max(0, +z.value || 0), params); refresh(); emit(); });
       const info = h('small', { class: 'fil-layer' });
-      const del = h('button', { type: 'button', class: 'icon-btn', title: 'Remover cor', disabled: list.length <= 2 }, icon('trash-2', { size: 14 }));
+      const del = h('button', { type: 'button', class: 'icon-btn', title: t('Remover cor'), disabled: list.length <= 2 }, icon('trash-2', { size: 14 }));
       del.addEventListener('click', () => { list.splice(i, 1); if (!list.some((x) => !(+x.z > 0))) list.reduce((a, b) => (+a.z <= +b.z ? a : b)).z = 0; autoStarts = null; render(); emit(); });
       rowsEl.append(h('div', { class: 'fil-row' },
         h('span', { class: 'fil-n' }, String(i + 1)), swatch,
         h('div', { class: 'fil-mid' }, name, h('label', { class: 'fil-num' }, h('span', {}, 'TD'), td)),
-        h('label', { class: 'fil-num fil-start' }, h('span', {}, 'Início'), z, h('em', {}, 'mm')),
+        h('label', { class: 'fil-num fil-start' }, h('span', {}, t('Início')), z, h('em', {}, 'mm')),
         del, info));
       const handle = dragHandle(i);
       handles.append(handle);
@@ -345,7 +422,7 @@ function filamentsControl(f, value, set, params, api) {
     refresh();
   };
 
-  const add = h('button', { type: 'button', class: 'ghost small' }, icon('plus', { size: 14 }), ' Adicionar cor');
+  const add = h('button', { type: 'button', class: 'ghost small' }, icon('plus', { size: 14 }), ' ' + t('Adicionar cor'));
   add.addEventListener('click', () => {
     if (list.length >= 8) return;
     filamentPicker(add, library, null, (nf) => {
@@ -358,21 +435,21 @@ function filamentsControl(f, value, set, params, api) {
       emit();
     });
   });
-  const suggest = h('button', { type: 'button', class: 'ghost small', title: 'Escolhe da biblioteca as cores que melhor reproduzem a imagem (mesma quantidade de cores)' },
-    icon('wand-sparkles', { size: 14 }), ' Sugerir cores');
+  const suggest = h('button', { type: 'button', class: 'ghost small', title: t('Escolhe da biblioteca as cores que melhor reproduzem a imagem (mesma quantidade de cores)') },
+    icon('wand-sparkles', { size: 14 }), ' ' + t('Sugerir cores'));
   suggest.addEventListener('click', async () => {
     if (!f.suggest) return;
     suggest.disabled = true;
-    suggest.lastChild.textContent = ' Calculando…';
+    suggest.lastChild.textContent = ' ' + t('Calculando…');
     await new Promise((r) => setTimeout(r, 30));
     try {
       const out = await f.suggest({ ...params }, list.length);
-      const fmt = (v) => v.toFixed(1).replace('.', ',');
+      const fmt = (v) => num(v, 1);
       if (!out.filaments) {
-        note.textContent = `As cores atuais já são as melhores que encontrei para esta imagem (ΔE ${fmt(out.before)}).`;
+        note.textContent = t('As cores atuais já são as melhores que encontrei para esta imagem (ΔE {v}).', { v: fmt(out.before) });
         return;
       }
-      note.textContent = `Cores sugeridas: diferença de cor caiu de ΔE ${fmt(out.before)} para ${fmt(out.after)}.`;
+      note.textContent = t('Cores sugeridas: diferença de cor caiu de ΔE {a} para {b}.', { a: fmt(out.before), b: fmt(out.after) });
       list.splice(0, list.length, ...out.filaments.map((x) => ({ ...x })));
       autoStarts = null;
       if (!params.autoHeights) api?.setField('autoHeights', true);
@@ -380,14 +457,14 @@ function filamentsControl(f, value, set, params, api) {
       emit();
     } finally {
       suggest.disabled = false;
-      suggest.lastChild.textContent = ' Sugerir cores';
+      suggest.lastChild.textContent = ' ' + t('Sugerir cores');
     }
   });
 
   const note = h('p', { class: 'fil-status' });
   render();
   wrap.append(ruler, scale, status, rowsEl, h('div', { class: 'fil-actions' }, add, suggest), note,
-    h('p', { class: 'muted' }, 'Faixa de baixo da régua: filamento; de cima: cor resultante. TD menor = mais opaco. Os TDs da biblioteca são aproximados: use o do seu filamento para mais fidelidade.'));
+    h('p', { class: 'muted' }, t('Faixa de baixo da régua: filamento; de cima: cor resultante. TD menor = mais opaco. Os TDs da biblioteca são aproximados: use o do seu filamento para mais fidelidade.')));
   wrap._refresh = refresh;
   wrap._extra = (extra) => { autoStarts = extra?.rowStarts || null; refresh(); };
   return wrap;
@@ -460,17 +537,24 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         for (const d of all) if (d !== det) d.open = false;
       } else if (openState.current === g.title) openState.current = null;
     });
-    const badge = h('span', { class: 'badge', title: 'Campos alterados neste grupo' });
-    det.append(h('summary', {}, h('span', {}, g.title), badge, icon('chevron-down', { size: 16, cls: 'chev' })));
+    const badge = h('span', { class: 'badge', title: t('Campos alterados neste grupo') });
+    det.append(h('summary', {}, h('span', {}, t(g.title)), badge, icon('chevron-down', { size: 16, cls: 'chev' })));
     const body = h('div', { class: 'group-body' });
     for (const f of g.fields) {
+      if (f.type === 'note') {
+        // texto explicativo, sem valor
+        const row = h('p', { class: 'field field-note muted' }, t(f.text));
+        rows.push({ f, row, ctl: () => row, replace() {} });
+        body.append(row);
+        continue;
+      }
       const set = (v) => {
         params[f.key] = v;
         refresh();
         onChange(f.key, v, f);
       };
       let ctl = control(f, params[f.key], set, params, api);
-      const reset = h('button', { type: 'button', class: 'reset-field', title: 'Voltar ao valor padrão' }, icon('rotate-ccw', { size: 13, stroke: 2.4 }));
+      const reset = h('button', { type: 'button', class: 'reset-field', title: t('Voltar ao valor padrão') }, icon('rotate-ccw', { size: 13, stroke: 2.4 }));
       reset.addEventListener('click', () => {
         const v = baseline[f.key];
         const fresh = control(f, v, set, params, api);
@@ -478,7 +562,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         ctl = fresh;
         set(v);
       });
-      const label = h('span', { class: f.type === 'toggle' ? 'lbl inline' : 'lbl' }, f.label);
+      const label = h('span', { class: f.type === 'toggle' ? 'lbl inline' : 'lbl' }, t(f.label));
       const row = f.type === 'toggle'
         ? h('div', { class: 'field field-toggle' }, ctl, label, reset)
         : h('div', { class: `field field-${f.type}` }, h('div', { class: 'field-head' }, label, reset), ctl);
@@ -558,7 +642,7 @@ export function modal(title, content, actions = []) {
     b.addEventListener('click', () => { if (a.action?.() !== false) close(); });
     foot.append(b);
   }
-  const x = h('button', { type: 'button', class: 'modal-x', title: 'Fechar' }, icon('x', { size: 18 }));
+  const x = h('button', { type: 'button', class: 'modal-x', title: t('Fechar') }, icon('x', { size: 18 }));
   x.addEventListener('click', close);
   dlg.append(h('div', { class: 'modal-head' }, h('h2', {}, title), x), h('div', { class: 'modal-body' }, content), actions.length ? foot : null);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });

@@ -4,6 +4,9 @@ import { addLoop, buildBase, holeFields, loopFromParams, layeredWithHole } from 
 import { layered } from '../core/mesh.js';
 import { fileSafe } from './common.js';
 
+/** Sem borda: desligada ou com largura 0 (initStyle 'bare' = projetos antigos). */
+const isBare = (p) => !p.useBorder || p.border <= 0 || p.initStyle === 'bare';
+
 export default {
   id: 'initial',
   name: 'Nome com inicial',
@@ -37,9 +40,12 @@ export default {
         { key: 'baseType', label: 'Formato', type: 'chips', options: [
           { value: 'bubble', label: 'Bolha' }, { value: 'outline', label: 'Contorno' },
           { value: 'circle', label: 'Círculo' }, { value: 'tag', label: 'Tag' },
-        ], default: 'outline' },
-        { key: 'border', label: 'Largura da borda', type: 'range', min: 0.5, max: 10, step: 0.1, unit: 'mm', default: 2.5 },
-        { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 15, step: 0.1, unit: 'mm', default: 4, show: (p) => p.baseType === 'tag' },
+        ], default: 'outline', show: (p) => !isBare(p) },
+        { key: 'useBorder', label: 'Borda ao redor', type: 'toggle', default: true },
+        { key: 'border', label: 'Largura da borda', type: 'range', min: 0, max: 10, step: 0.1, unit: 'mm', default: 2.5, show: (p) => p.useBorder },
+        { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 15, step: 0.1, unit: 'mm', default: 4, show: (p) => !isBare(p) && p.baseType === 'tag' },
+        { key: 'bareHint', type: 'note', text: 'Sem borda: a própria letra é o fundo da peça, só o nome ganha contorno e a argola fica da cor da inicial.',
+          show: (p) => isBare(p) },
         { key: 'baseT', label: 'Espessura da base', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', default: 2.4 },
       ],
     },
@@ -65,9 +71,12 @@ export default {
     const name = translate(nameT.region, 0, (p.nameY * ib.h) / 2);
     const nameOut = p.nameOutline > 0 ? fillHoles(offset(name, p.nameOutline)) : name;
 
-    let base = buildBase(union(init, nameOut), {
-      type: p.baseType === 'bubble' ? 'bubble' : p.baseType, border: p.border, bubble: 2.5, radius: p.radius,
-    });
+    const bare = isBare(p);
+    let base = bare
+      ? union(init, nameOut) // a letra é o próprio fundo: sem borda ao redor
+      : buildBase(union(init, nameOut), {
+        type: p.baseType === 'bubble' ? 'bubble' : p.baseType, border: p.border, bubble: 2.5, radius: p.radius,
+      });
     const loop = addLoop(base, loopFromParams(p));
     base = loop.base;
 
@@ -76,6 +85,23 @@ export default {
     const ring = difference(difference(nameOut, name), holeClear);
     const nameTop = difference(name, holeClear);
     const z = p.baseT;
+    if (bare) {
+      // a letra vai do chão ao topo na cor dela, junto com a argola; a base fica só sob o nome (contorno)
+      const ringArea = difference(base, union(init, nameOut));
+      const letter = difference(union(difference(init, nameOut), ringArea), loop.hole);
+      const under = difference(base, letter);
+      return [
+        {
+          name: 'Base', colorKey: 'colorBase', color: p.colorBase,
+          geometry: await layeredWithHole([{ region: under, z0: 0, z1: z }, { region: ring, z0: z, z1: z + p.nameDepth }], loop.cut, 0, z),
+        },
+        {
+          name: 'Inicial', colorKey: 'colorInit', color: p.colorInit,
+          geometry: await layeredWithHole([{ region: letter, z0: 0, z1: z + p.initDepth }], loop.cut, 0, z),
+        },
+        { name: 'Nome', colorKey: 'colorName', color: p.colorName, geometry: await layered([{ region: nameTop, z0: z, z1: z + p.nameDepth }]) },
+      ];
+    }
     return [
       {
         name: 'Base', colorKey: 'colorBase', color: p.colorBase,
