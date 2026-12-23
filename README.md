@@ -5,120 +5,124 @@
 <h1 align="center">Parametric 3D Lab</h1>
 
 <p align="center">
-  <b>Do parâmetro à peça impressa: crie objetos 3D personalizados direto no navegador, sem instalar nada.</b>
+  <a href="README.pt-BR.md"><img alt="Ler em Português" src="https://img.shields.io/badge/Ler%20em-Portugu%C3%AAs%20(BR)-16a36a?style=for-the-badge" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bjmvictor/parametric-3d-lab/releases"><img alt="Versão" src="https://img.shields.io/github/package-json/v/bjmvictor/parametric-3d-lab?label=vers%C3%A3o&color=16a36a" /></a>
+  <b>From parameter to printed part: design custom 3D objects right in your browser, nothing to install.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bjmvictor/parametric-3d-lab/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/bjmvictor/parametric-3d-lab?label=version&color=16a36a" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/actions/workflows/deploy.yml"><img alt="Deploy" src="https://img.shields.io/github/actions/workflow/status/bjmvictor/parametric-3d-lab/deploy.yml?label=deploy" /></a>
   <a href="https://bjmvictor.github.io/parametric-3d-lab/"><img alt="Demo" src="https://img.shields.io/badge/demo-online-16a36a" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/issues"><img alt="Issues" src="https://img.shields.io/github/issues/bjmvictor/parametric-3d-lab" /></a>
-  <a href="https://github.com/bjmvictor/parametric-3d-lab/stargazers"><img alt="Estrelas" src="https://img.shields.io/github/stars/bjmvictor/parametric-3d-lab?style=flat" /></a>
+  <a href="https://github.com/bjmvictor/parametric-3d-lab/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
-  <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Último commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab?label=%C3%BAltimo%20commit" /></a>
-  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab?label=licen%C3%A7a" /></a>
-  <img alt="Idiomas" src="https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-blue" />
+  <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Last commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab" /></a>
+  <img alt="Languages" src="https://img.shields.io/badge/languages-EN%20%7C%20PT%20%7C%20ES-blue" />
 </p>
 
 <p align="center">
-  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><b>Abrir o app</b></a> ·
-  <a href="#modelos">Modelos</a> ·
-  <a href="#recursos">Recursos</a> ·
-  <a href="#como-rodar">Como rodar</a> ·
-  <a href="https://github.com/bjmvictor/parametric-3d-lab/issues/new">Reportar um problema</a>
+  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><b>Open the app</b></a> ·
+  <a href="#models">Models</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="https://github.com/bjmvictor/parametric-3d-lab/issues/new">Report an issue</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Captura de tela do Parametric 3D Lab" width="900" />
+  <img src="docs/screenshot-en.png" alt="Parametric 3D Lab screenshot" width="900" />
 </p>
 
-O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D paramétricos. Você ajusta os parâmetros (texto, fonte, formato, furo, cores), vê o resultado na hora em 3D ou em 2D com as medidas, e exporta em **3MF multicor**, **STL** ou **OBJ**, pronto para o fatiador. Tudo roda no navegador: não tem servidor, conta nem cobrança, e seus modelos não saem do seu computador.
+**Parametric 3D Lab** (or **p3dlab**) is a free parametric 3D object generator. You adjust the parameters (text, font, shape, hole, colors), see the result instantly in 3D or in 2D with dimensions, and export **multicolor 3MF**, **STL** or **OBJ**, ready for your slicer. Everything runs in the browser: no server, no account, no fees, and your models never leave your computer.
 
-## Modelos
+## Models
 
-| Modelo | Destaques |
+| Model | Highlights |
 |---|---|
-| Chaveiro de nome | 7 formatos de base (Bolha, Contorno, Tag, Insígnia, Coração, Onda, Círculo), 12 ícones, texto em relevo, gravado ou nivelado |
-| Nome com inicial | Letra grande com o nome por cima, em 3 cores. A borda ao redor pode ser desligada (ou ir até 0 mm): aí a própria letra é o fundo e a argola fica da cor da inicial |
-| Flor | Nome no miolo de uma flor: número, formato e largura das pétalas, tamanho e altura do miolo, em 3 cores |
-| Queijo | Nome sobre um queijo (bloco, fatia ou contorno) com furos aleatórios, mordidas na borda e sorteio de variação |
-| Pet tag | Osso, círculo, coração, hexágono e escudo, com nome e telefone |
-| Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
-| Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
-| Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
+| Name keychain | 7 base shapes (Bubble, Outline, Tag, Badge, Heart, Wave, Circle), 12 icons, raised, engraved or flush text |
+| Name with initial | Large initial letter with the name on top, in 3 colors. The surrounding border can be turned off (or set to 0 mm): the letter itself becomes the background and the ring takes the initial's color |
+| Flower | Name in the center of a flower: petal count, shape and width, center size and height, in 3 colors |
+| Cheese | Name on a cheese (block, wedge or outline) with random holes, bites on the edge and a shuffle button for new variations |
+| Pet tag | Bone, circle, heart, hexagon and shield, with name and phone number |
+| Spinner | Disc that spins inside its frame, printed already assembled (*print-in-place*) |
+| Luggage tag | Tag with a strap slot and several lines of text |
+| Filament painting | HueForge / Chroma Canvas style. Each pixel gets the height whose predicted color (translucent filaments stacked, using TD) is closest to the original. The filament order and swap layers are optimized automatically. Up to 3 color regions with their own stacks (AMS), filament library, color suggestions, crop/zoom, rounded corners and a hole. Shows a 2D comparison of the original and the predicted result, the fidelity (ΔE) and swap instructions as TXT |
 
-## Recursos
+## Features
 
-- **Vista 3D e 2D:** o botão **2D** mostra a peça vista de cima, com os contornos e as cotas de largura, altura e espessura em mm. Arraste para mover e use a roda para dar zoom.
-- **Fontes:** 18 fontes incluídas, mais qualquer família do **Google Fonts** (buscada pelo nome, via CDN do Fontsource) ou um arquivo seu em **TTF, OTF ou WOFF**. Fontes do Google Fonts funcionam em links compartilhados; fontes enviadas ficam salvas no seu navegador.
-- **Argola:** externa (com aba arredondada), **simples** (só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça) ou furo interno, com borda lisa ou arredondada.
-- **Peças separadas para encaixe:** cada cor vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima um pino com o mesmo contorno. Folga e profundidade do pino são ajustáveis; sai em 3MF (um objeto por peça, cada um no seu filamento) ou ZIP de STLs.
-- **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído (`Metadata/model_settings.config`, lido pelo Bambu Studio e pelo OrcaSlicer). O app mostra qual cor vai em cada filamento.
-- **Idiomas:** português, inglês e espanhol, escolhidos no seletor do cabeçalho (o idioma do navegador é usado na primeira visita).
-- **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.p3dlab.json` (arquivos `.u3dm.json` de versões antigas também abrem). Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
-- **Link compartilhável:** o botão Compartilhar copia um link com todos os parâmetros.
-- **Painéis:** à esquerda, os parâmetros (campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão); à direita, os modelos e presets.
+- **3D and 2D views:** the **2D** button shows the part from above, with outlines and width, height and thickness dimensions in mm. Drag to pan and scroll to zoom.
+- **Fonts:** 18 bundled fonts, plus any **Google Fonts** family (searched by name, via the Fontsource CDN) or your own **TTF, OTF or WOFF** file. Google Fonts work in shared links; uploaded fonts are saved in your browser.
+- **Ring:** external (with a rounded tab), **simple** (just a ring, without deforming the part, freely placed with X/Z; if it ends up floating, it snaps to the part on its own) or an internal hole, with a flat or rounded edge.
+- **Separate parts for press-fit:** each color becomes its own part. The lower part gets a pocket with clearance and the upper one a plug with the same outline. Clearance and plug depth are adjustable; output as 3MF (one object per part, each on its own filament) or a ZIP of STLs.
+- **Export:** multicolor 3MF, STL, OBJ or PNG. In the 3MF, each color is a part with its filament already assigned (`Metadata/model_settings.config`, read by Bambu Studio and OrcaSlicer). The app shows which color goes on each filament.
+- **Languages:** English, Portuguese and Spanish, chosen in the header selector (the browser language is used on the first visit).
+- **Projects:** save in the browser (Ctrl+S) and open later (Ctrl+O). To move to another computer, use Export and Import in the `.p3dlab.json` format (`.u3dm.json` files from older versions also open). When you import or open a project, its values become the fields' defaults.
+- **Shareable link:** the Share button copies a link with all parameters.
+- **Panels:** on the left, the parameters (changed fields turn orange, with a ↺ arrow that resets just that field); on the right, the models and presets.
 
-## Como rodar
+## Getting started
 
 ```bash
 npm install
 npm run dev                  # http://localhost:5173
-npm run build                # gera a pasta dist/ (hospedagem estática)
-node tools/smoke-test.mjs    # gera todos os modelos e confere se as malhas estão fechadas
+npm run build                # builds the dist/ folder (static hosting)
+node tools/smoke-test.mjs    # builds every model and checks that the meshes are closed
 ```
 
 ### GitHub Pages
 
-O app é 100% estático (o processamento 3D roda no navegador, em WebAssembly), então roda direto no GitHub Pages. O workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) testa, gera e publica o site a cada push. Para ativar, uma vez só: **Settings → Pages → Source: GitHub Actions**.
+The app is 100% static (3D processing runs in the browser, in WebAssembly), so it runs directly on GitHub Pages. The [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) workflow tests, builds and publishes the site on every push. To enable it, once: **Settings → Pages → Source: GitHub Actions**.
 
-## Arquitetura
+## Architecture
 
 ```
 src/
-  core/geom2d.js     operações 2D (Clipper): união, diferença, offset, formas
-  core/fonts.js      fontes (incluídas, Google Fonts e enviadas) → regiões 2D (opentype.js)
-  core/icons.js      ícones procedurais
-  core/mesh.js       extrusão e booleanas 3D (manifold-3d): malhas sempre fechadas
-  core/features.js   peças reutilizáveis: bases, argola/furo, estilos de texto, schemas
-  models/*.js        um arquivo por modelo
-  tools/index.js     ferramentas (grupos de modelos + presets) exibidas no menu
-  i18n.js            t(), idioma atual e formatação de números
-  locales.js         traduções (inglês e espanhol)
-  help.js            textos da Ajuda em cada idioma
-  project.js         salvar, abrir, exportar e importar projetos
-  export/            STL, 3MF e OBJ; separate.js separa as peças com encaixe
-  ui.js              painel lateral gerado a partir do schema
-  viewer.js          visualização 3D e 2D (Three.js)
-  dims2d.js          cotas em mm da vista 2D
+  core/geom2d.js     2D operations (Clipper): union, difference, offset, shapes
+  core/fonts.js      fonts (bundled, Google Fonts and uploaded) → 2D regions (opentype.js)
+  core/icons.js      procedural icons
+  core/mesh.js       extrusion and 3D booleans (manifold-3d): always-closed meshes
+  core/features.js   reusable pieces: bases, ring/hole, text styles, schemas
+  models/*.js        one file per model
+  tools/index.js     tools (model groups + presets) shown in the menu
+  i18n.js            t(), current language and number formatting
+  locales.js         translations (English and Spanish)
+  help.js            Help text in each language
+  project.js         save, open, export and import projects
+  export/            STL, 3MF and OBJ; separate.js splits parts for press-fit
+  ui.js              side panel generated from the schema
+  viewer.js          3D and 2D viewer (Three.js)
+  dims2d.js          mm dimensions in the 2D view
 ```
 
-### Adicionando um novo modelo
+### Adding a new model
 
-1. Crie `src/models/meuItem.js` exportando:
+1. Create `src/models/myItem.js` exporting:
    ```js
    export default {
-     id: 'meu-item', name: 'Meu item', icon: 'box', description: '...',
+     id: 'my-item', name: 'Meu item', icon: 'box', description: '...',
      groups: [{ title: 'Medidas', fields: [
-       { key: 'largura', label: 'Largura', type: 'range', min: 10, max: 100, step: 1, unit: 'mm', default: 40 },
+       { key: 'width', label: 'Largura', type: 'range', min: 10, max: 100, step: 1, unit: 'mm', default: 40 },
        { key: 'colorBase', label: 'Base', type: 'color', default: '#ffffff' },
      ] }],
-     filename: (p) => 'meu_item',
+     filename: (p) => 'my_item',
      async build(p) {
-       const geometry = await layered([{ region: circle(0, 0, p.largura / 2), z0: 0, z1: 3 }]);
+       const geometry = await layered([{ region: circle(0, 0, p.width / 2), z0: 0, z1: 3 }]);
        return [{ name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry }];
      },
    };
    ```
-2. Registre-o em `src/models/index.js` e adicione-o a uma ferramenta em `src/tools/index.js`. Ali também ficam os presets (`{ id, name, model, params }`). Uma ferramenta nova é só mais uma entrada em `TOOLS`; tire o `soon: true` para ativá-la.
-3. Traduza os textos novos (nome, descrição, títulos, rótulos e opções) em `src/locales.js`. O código usa o texto em português como chave: `'Largura': ['Width', 'Ancho']`. Texto sem tradução aparece em português.
+2. Register it in `src/models/index.js` and add it to a tool in `src/tools/index.js`. Presets live there too (`{ id, name, model, params }`). A new tool is just another entry in `TOOLS`; remove `soon: true` to enable it.
+3. Translate the new strings (name, description, titles, labels and options) in `src/locales.js`. The code uses the Portuguese text as the key: `'Largura': ['Width', 'Ancho']`. Untranslated text shows in Portuguese.
 
-Os tipos de campo disponíveis são `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` e `note` (texto explicativo, sem valor). Para esconder um campo conforme outro valor, use `show: (p) => ...`. Use `separable: false` no modelo quando as peças não puderem ser separadas para encaixe.
+The available field types are `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` and `note` (explanatory text, no value). To hide a field depending on another value, use `show: (p) => ...`. Set `separable: false` on the model when its parts cannot be split for press-fit.
 
-Para formas que não são extrusões (como os pinos do spinner), use `getManifold()` e as primitivas do manifold-3d (`cylinder`, `sphere`, `revolve`, booleanas).
+For shapes that are not extrusions (like the spinner's pins), use `getManifold()` and the manifold-3d primitives (`cylinder`, `sphere`, `revolve`, booleans).
 
-## Licença
+## License
 
-O código do Parametric 3D Lab é distribuído sob a [licença MIT](LICENSE).
+Parametric 3D Lab's source code is released under the [MIT License](LICENSE).
 
-As fontes em `public/fonts/` vêm do Google Fonts (via Fontsource) e usam a licença SIL Open Font License 1.1.
+The fonts in `public/fonts/` come from Google Fonts (via Fontsource) and use the SIL Open Font License 1.1.
