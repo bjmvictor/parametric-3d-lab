@@ -33,7 +33,7 @@ const variants = {
   name: [{}, { baseType: 'outline', text: 'Ana Júlia' }, { baseType: 'tag', icon: 'heart', iconPos: 'left', holePos: 'top' },
     { baseType: 'badge', icon: 'star' }, { baseType: 'heart', text: 'Love', font: 'lobster' }, { baseType: 'wave', icon: 'paw', iconPos: 'top', holePos: 'right' },
     { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeEdge: 'round', holeFillet: 1.5 }, { holeEdge: 'round' }, { holeMode: 'simple', holeX: -3, holeZ: 6 }, { baseType: 'heart', holeMode: 'simple', holePos: 'top' }],
-  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }, { useBorder: false }, { border: 0, holeMode: 'ring' }, { useBorder: false, holeMode: 'simple', holeEdge: 'round', holeX: 5, holeZ: -8 }],
+  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }, { useBorder: false }, { border: 0, holeMode: 'ring' }, { text: 'Victor', useBorder: false }, { initial: 'W', useBorder: false, holeMode: 'simple' }, { useBorder: false, holeMode: 'simple', holeEdge: 'round', holeX: 5, holeZ: -8 }],
   flower: [{}, { petals: 12, petalShape: 'pointed', centerT: 0 }, { text: 'Gabriela', fit: false, holeMode: 'ring' }],
   cheese: [{}, { shape: 'block', through: true, bites: 6 }, { shape: 'outline', text: 'Ana\nBia', holeMode: 'simple' }, { holes: 0, bites: 0 }],
   pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],

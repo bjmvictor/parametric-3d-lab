@@ -1,7 +1,7 @@
 // Recursos reutilizáveis entre modelos: bases, argola/furo e estilos de texto.
 import {
   union, difference, intersection, offset, closing, opening, fillHoles, bbox, rect, roundRect,
-  circle, polygon, heartShape, translate, rotate, edgePoint, isEmpty, samplePath, convexHull,
+  circle, polygon, heartShape, translate, rotate, edgePoint, isEmpty, samplePath, convexHull, components, nearestPart, area,
 } from './geom2d.js';
 import { layered, layeredManifold, getManifold, toGeometry } from './mesh.js';
 import { fontOptions } from './fonts.js';
@@ -117,6 +117,26 @@ export const HOLE_POS_OPTIONS = [
 ];
 
 /**
+ * Ponto de apoio da argola que não fica sobre um vão: se logo abaixo dela a peça tem partes separadas
+ * (ex.: as duas hastes de um V), apoia no centro da parte mais próxima em vez de ficar entre elas.
+ */
+function solidAnchor(base, dir, e, R, t) {
+  const b = bbox(base);
+  const vert = dir === 'top';
+  // vão = partes ainda separadas numa faixa funda (2,5× o raio); reentrâncias rasas (o vale do coração) não contam
+  const d = R * 2.5;
+  const near = vert ? rect(e.x - R, e.y - d, e.x + R, e.y + 1)
+    : dir === 'left' ? rect(e.x - 1, e.y - R, e.x + d, e.y + R) : rect(e.x - d, e.y - R, e.x + 1, e.y + R);
+  const parts = components(intersection(base, near));
+  if (parts.length < 2) return e;
+  // faixa de mesma profundidade ao longo de toda a borda: a parte que contém o apoio dá o centro
+  const band = vert ? rect(b.x0 - 1, e.y - R, b.x1 + 1, e.y + 1)
+    : dir === 'left' ? rect(e.x - 1, b.y0 - 1, e.x + R, b.y1 + 1) : rect(e.x - R, b.y0 - 1, e.x + 1, b.y1 + 1);
+  const pb = bbox(nearestPart(intersection(base, band), e.x, e.y));
+  return vert ? edgePoint(base, dir, pb.cx, t) : edgePoint(base, dir, pb.cy, t);
+}
+
+/**
  * Adiciona argola (externa) ou furo (interno) à base.
  * @returns {{base, hole}} – `hole` deve ser subtraído também de outras peças.
  */
@@ -132,11 +152,13 @@ export function addLoop(base, o) {
   const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
   // deslocamento ao longo da borda: a argola acompanha o contorno da base
   let e = edgePoint(base, dir, undefined, t);
+  if (!inner) e = solidAnchor(base, dir, e, R, t);
+  const e0 = e;
   if (v[0] && dy) e = edgePoint(base, dir, e.y + dy, t);
   if (v[1] && dx) e = edgePoint(base, dir, e.x + dx, t);
   // centro do furo: dentro da base (interno) ou fora (argola externa) + deslocamento perpendicular
   const simple = o.mode === 'simple';
-  if (simple) e = edgePoint(base, dir, undefined, t); // argola simples: deslocamento livre, sem seguir a borda
+  if (simple) e = e0; // argola simples: deslocamento livre, sem seguir a borda
   const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
   let cx = e.x + v[0] * dist + (simple || v[0] ? dx : 0), cy = e.y + v[1] * dist + (simple || v[1] ? dy : 0);
   if (simple) {
@@ -157,18 +179,20 @@ export function addLoop(base, o) {
   } else if (!inner) {
     const ring = circle(cx, cy, R);
     // aba de ligação: fecho convexo entre a argola e o trecho da base logo abaixo dela
-    const foot = intersection(base, circle(e.x - v[0] * wall, e.y - v[1] * wall, R * 1.5));
+    // (só a parte conectada ao apoio: a aba não atravessa vãos, como o meio de um V)
+    const foot = nearestPart(intersection(base, circle(e.x - v[0] * wall, e.y - v[1] * wall, R * 1.5)), e.x, e.y);
     const tab = convexHull(union(ring, foot));
     const joined = union(base, ring, tab);
-    // arredonda a junção só ao redor da argola, sem alterar o resto da forma (ex.: o vale do coração)
+    // arredonda só a junção da argola com a parte onde ela se apoia, sem fechar vãos vizinhos
     const cr = Math.min(3, R * 0.7);
     const near = offset(union(ring, tab), cr * 1.5);
-    const merged = union(joined, intersection(closing(joined, cr), near));
-    // preenche bolsões fechados criados entre argola e base, mantendo os furos que a base já tinha
+    const local = nearestPart(intersection(base, near), e.x, e.y);
+    const merged = union(joined, intersection(closing(union(ring, tab, local), cr), near));
+    // preenche só frestas pequenas que sobram entre a argola e a peça (vãos grandes da forma ficam)
     const baseHoles = difference(fillHoles(base), base);
-    const filled = difference(fillHoles(merged), baseHoles);
-    // só aceita preenchimentos perto da argola
-    out = union(merged, intersection(filled, near));
+    const pockets = components(difference(difference(fillHoles(merged), merged), baseHoles))
+      .filter((pk) => area(pk) < Math.PI * R * R);
+    out = union(merged, intersection(union(...pockets), near));
   }
   // furo arredondado: a área livre nas outras peças cresce junto com o arredondamento
   const fillet = o.edge === 'round' ? Math.max(0, o.fillet ?? 0.8) : 0;

@@ -16,6 +16,7 @@
   <a href="https://github.com/bjmvictor/parametric-3d-lab/stargazers"><img alt="Estrelas" src="https://img.shields.io/github/stars/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Último commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab?label=%C3%BAltimo%20commit" /></a>
+  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab?label=licen%C3%A7a" /></a>
   <img alt="Idiomas" src="https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-blue" />
 </p>
 
@@ -116,6 +117,8 @@ Os tipos de campo disponíveis são `text`, `textarea`, `range`, `toggle`, `segm
 
 Para formas que não são extrusões (como os pinos do spinner), use `getManifold()` e as primitivas do manifold-3d (`cylinder`, `sphere`, `revolve`, booleanas).
 
-## Licenças
+## Licença
+
+O código do Parametric 3D Lab é distribuído sob a [licença MIT](LICENSE).
 
 As fontes em `public/fonts/` vêm do Google Fonts (via Fontsource) e usam a licença SIL Open Font License 1.1.

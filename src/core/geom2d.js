@@ -88,6 +88,28 @@ export function fillHoles(region) {
   return union(union(region).filter((p) => Clipper.Orientation(p)));
 }
 
+/** Partes desconectadas da região: cada uma com seu contorno externo e os furos dele. */
+export function components(region) {
+  const u = union(region);
+  const outers = u.filter((p) => Clipper.Orientation(p));
+  const holes = u.filter((p) => !Clipper.Orientation(p));
+  return outers.map((o) => [o, ...holes.filter((hp) => Clipper.PointInPolygon(hp[0], o) !== 0)]);
+}
+
+/** Área da região em mm². */
+export const area = (region) => union(region).reduce((sum, p) => sum + Clipper.Area(p), 0) / (SCALE * SCALE);
+
+/** Parte da região mais próxima do ponto (x, y) (vazia se a região for vazia). */
+export function nearestPart(region, x, y) {
+  let best = [], bd = Infinity;
+  for (const c of components(region)) {
+    let d = Infinity;
+    for (const pt of c[0]) d = Math.min(d, Math.hypot(pt.X / SCALE - x, pt.Y / SCALE - y));
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+
 /* ---------- transformações ---------- */
 export function transform(region, fn) {
   return region.map((path) =>
