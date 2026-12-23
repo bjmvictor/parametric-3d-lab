@@ -192,7 +192,9 @@ export function addLoop(base, o) {
     const baseHoles = difference(fillHoles(base), base);
     const pockets = components(difference(difference(fillHoles(merged), merged), baseHoles))
       .filter((pk) => area(pk) < Math.PI * R * R);
-    out = union(merged, intersection(union(...pockets), near));
+    const added = union(merged, intersection(union(...pockets), near));
+    // o que a argola acrescenta à peça, sem as lascas microscópicas que o arredondamento deixa rente à borda
+    out = union(base, ...components(difference(added, base)).filter((c) => area(c) > 0.01));
   }
   // furo arredondado: a área livre nas outras peças cresce junto com o arredondamento
   const fillet = o.edge === 'round' ? Math.max(0, o.fillet ?? 0.8) : 0;
