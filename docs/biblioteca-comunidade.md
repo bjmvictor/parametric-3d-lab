@@ -1,6 +1,6 @@
 # Biblioteca da comunidade: desenho
 
-Situação: **proposta**, nada disto está implementado. Escopo da primeira versão: **presets** e **formas em SVG**. Modelos OpenSCAD ficam para depois do protótipo (ver [Etapas](#etapas)).
+Situação: a **etapa 1 (presets)** está implementada em `src/community/` e no repositório `parametric-3d-lab-models`. O que trata de **formas em SVG** ainda é proposta. Modelos OpenSCAD ficam para depois do protótipo (ver [Etapas](#etapas)).
 
 ## Objetivo
 
@@ -9,7 +9,7 @@ Qualquer pessoa pode propor uma ideia, mesmo sem programar. O mantenedor aprova 
 ## Visão geral
 
 ```
-App: "Enviar para a comunidade"
+App: "Enviar meu modelo"
         │  abre um formulário do GitHub já preenchido
         ▼
 Issue no repositório parametric-3d-lab-models
@@ -18,7 +18,7 @@ Issue no repositório parametric-3d-lab-models
 Automação: monta a pasta, testa, gera a capa e abre um pull request
         │  o mantenedor aceita
         ▼
-index.json atualizado → a galeria do app mostra o modelo
+index.json publicado → a galeria do app mostra o modelo
 ```
 
 A biblioteca fica em um **repositório separado**. Assim um modelo novo não republica o app, e é possível dar a ajudantes acesso só à biblioteca.
@@ -31,9 +31,10 @@ models/
     info.json      dados do modelo
     preset.json    parâmetros            (tipo "preset")
     shape.svg      desenho               (tipo "shape")
-    cover.webp     capa, gerada pela automação
-index.json         gerado pela automação; não editar à mão
+    cover.png      capa, gerada pela automação
 ```
+
+O `index.json` que o app lê não fica no repositório: é montado a cada publicação, junto com o site da biblioteca. Assim dois envios nunca entram em conflito.
 
 O nome da pasta é o `id`: letras minúsculas sem acento, números e hífen, de 3 a 40 caracteres. Depois de publicado **não muda**, porque links apontam para ele.
 
@@ -105,9 +106,9 @@ A automação salva uma versão limpa, só com os contornos.
 
 ### Pelo app (caminho principal)
 
-1. A pessoa clica em **Enviar para a comunidade**.
+1. A pessoa clica em **Enviar meu modelo**, na seção Comunidade.
 2. Informa nome do modelo, categoria, autor e licença.
-3. O app abre o formulário do GitHub preenchido, com o link da peça. No caso de SVG, a pessoa anexa o arquivo.
+3. O app abre o formulário do GitHub preenchido, com o link e os dados da peça. No caso de SVG, a pessoa anexa o arquivo.
 4. Ela marca as declarações e envia.
 
 Declarações obrigatórias:
@@ -128,10 +129,10 @@ Um formulário externo com os mesmos campos. O mantenedor cria a issue com os da
 |---|---|
 | Arquivos | `info.json` válido, `id` livre, tamanhos dentro do limite |
 | Malha | Fechada, sem arestas abertas |
-| Peça única | Base sem partes soltas |
-| Textos de teste | Gera sem erro com `Ana`, `Maximiliano`, `João Ç` e texto vazio |
+| Peça única | Sem partes soltas (o spinner tem duas: moldura e disco) |
+| Textos de teste | Gera malha fechada com `Ana`, `Maximiliano`, `João Ç` e texto vazio; partes soltas nesses textos viram aviso no pull request |
 | Tamanho | Até 250 mm em cada eixo |
-| Argola | Parede de pelo menos 1 mm |
+| Valores | Todos dentro dos limites dos campos do app (a parede da argola, por exemplo, tem mínimo de 1 mm) |
 | Tempo | Gera em até 10 s |
 
 ### Verificadas pelo mantenedor
@@ -145,7 +146,7 @@ Um formulário externo com os mesmos campos. O mantenedor cria a issue com os da
 
 ### Etiquetas
 
-`novo` → `em análise` → `precisa de ajustes`, `aprovado` ou `recusado`. Todo envio recebe resposta em até 7 dias, e toda recusa leva um motivo curto. Envio em `precisa de ajustes` sem resposta por 30 dias é fechado e pode ser reaberto.
+`novo` → `precisa de ajustes`, `aprovado` ou `recusado`. Todo envio recebe resposta em até 7 dias, e toda recusa leva um motivo curto. Envio em `precisa de ajustes` sem resposta por 30 dias é fechado e pode ser reaberto.
 
 ## Segurança da automação
 
@@ -165,7 +166,7 @@ O app também valida tudo ao abrir um modelo, sem confiar que a biblioteca está
 - O app baixa só o `index.json`. Os arquivos do modelo vêm quando a pessoa o abre.
 - Autor e licença sempre visíveis. Em `CC-BY-NC-4.0`, aviso "não pode ser vendido".
 - Se a biblioteca estiver fora do ar, o resto do app funciona normalmente.
-- **Denunciar** abre uma issue já preenchida.
+- **Denunciar um modelo** abre um formulário próprio no GitHub.
 
 ## Licenças
 

@@ -463,6 +463,31 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .gf-form input, .gf-form select { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 14px; color: var(--ink); width: 100%; background: var(--card); }
 .gf-preview { font-size: 26px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; min-height: 52px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
+/* ---------- comunidade ---------- */
+.community { display: grid; gap: 8px; }
+.community > .muted { margin: 0 4px; line-height: 1.45; }
+.com-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.com-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.com-card:hover { border-color: var(--accent); }
+.com-open { display: grid; gap: 6px; width: 100%; border: 0; padding: 0 0 2px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.com-open:disabled { opacity: .55; }
+.com-open b { padding: 0 9px; font-size: 12.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.com-cover { display: grid; place-items: center; aspect-ratio: 3 / 2; background: var(--line); }
+.com-cover img { width: 100%; height: 100%; object-fit: contain; }
+.com-card small { padding: 0 9px 8px; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.com-card small a { color: inherit; }
+.com-nc { display: block; color: var(--changed); }
+.com-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.com-actions .ghost { flex: 1; justify-content: center; }
+.com-modal { width: min(760px, 94vw); }
+.com-modal .modal-body { max-height: 76vh; }
+.com-gallery { display: grid; gap: 12px; }
+.com-gallery .com-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.com-form { display: grid; gap: 12px; }
+.com-form p { margin: 0; line-height: 1.45; }
+.com-form input, .com-form select { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 14px; color: var(--ink); width: 100%; background: var(--card); }
+.com-form .com-error { color: var(--changed); font-size: 13px; }
+
 /* ---------- tema escuro ---------- */
 :root[data-theme='dark'] {
   --bg: #0f141b;

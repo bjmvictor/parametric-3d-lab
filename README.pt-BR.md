@@ -103,6 +103,10 @@ src/
   dims2d.js          cotas em mm da vista 2D
 ```
 
+### Modelos da comunidade
+
+Qualquer pessoa pode publicar um preset sem programar: monte a peça e clique em **Enviar meu modelo**, na seção Comunidade do painel direito. Os modelos ficam em [parametric-3d-lab-models](https://github.com/bjmvictor/parametric-3d-lab-models), e as regras, em [docs/biblioteca-comunidade.md](docs/biblioteca-comunidade.md).
+
 ### Adicionando um novo modelo
 
 1. Crie `src/models/meuItem.js` exportando:

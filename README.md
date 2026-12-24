@@ -102,6 +102,10 @@ src/
   dims2d.js          mm dimensions in the 2D view
 ```
 
+### Community models
+
+Anyone can publish a preset without coding: build your piece and click **Submit my model** in the Community section of the right panel. Models live in [parametric-3d-lab-models](https://github.com/bjmvictor/parametric-3d-lab-models); the rules are in [docs/biblioteca-comunidade.md](docs/biblioteca-comunidade.md) (in Portuguese).
+
 ### Adding a new model
 
 1. Create `src/models/myItem.js` exporting:

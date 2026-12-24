@@ -15,6 +15,8 @@ import { helpHTML } from './help.js';
 import { t, num, LANGS, getLang, setLang, onLangChange, applyStatic, locale } from './i18n.js';
 import { canDonate, donateDialog } from './donate.js';
 import { separateParts } from './export/separate.js';
+import { renderCommunity } from './community/gallery.js';
+import { shareable } from './community/schema.js';
 
 const $ = (s) => document.querySelector(s);
 hydrateIcons();
@@ -232,8 +234,11 @@ function encodeState() {
   if (state.items.length > 1) {
     return `#${MULTI}/${toB64(JSON.stringify({ active: state.items.indexOf(state.active), items: state.items.map((it) => [it.model.id, linkParams(it)]) }))}`;
   }
-  const json = JSON.stringify(linkParams(state.active));
-  return `#${state.model.id}${json === '{}' ? '' : '/' + toB64(json)}`;
+  return itemHash(state.active);
+}
+function itemHash(it) {
+  const json = JSON.stringify(linkParams(it));
+  return `#${it.model.id}${json === '{}' ? '' : '/' + toB64(json)}`;
 }
 /** Lê o link: { items, active } ou null. */
 function decodeState() {
@@ -291,7 +296,23 @@ function renderToolPanel() {
   };
   if (mine.length) box.append(h('div', { class: 'preset-grid' }, mine.map(card)));
   else box.append(h('p', { class: 'muted' }, t('Nenhum preset para este modelo ainda.')));
+
+  $('#community-section').hidden = !shareable(state.model);
+  if (shareable(state.model)) renderCommunity($('#community'), community);
 }
+
+const APP_URL = 'https://bjmvictor.github.io/parametric-3d-lab/';
+const community = {
+  toast,
+  modelId: () => state.model.id,
+  current: () => ({ model: state.model, params: { ...paramsOf(state.model) }, link: APP_URL + itemHash(state.active) }),
+  open(m, params, message) {
+    state.params[m.id] = params;
+    if (!state.tool.models.includes(m)) state.tool = toolOfModel(m) || state.tool;
+    selectModel(m);
+    toast(message);
+  },
+};
 
 function applyPreset(pr) {
   const m = getModel(pr.model);
