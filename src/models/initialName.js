@@ -19,6 +19,7 @@ export default {
         { key: 'initial', label: 'Letra (vazio = 1ª letra do nome)', type: 'text', default: '', maxLength: 2 },
         { key: 'initFont', label: 'Fonte', type: 'font', options: fontOptions, default: 'titan-one' },
         { key: 'initSize', label: 'Tamanho da letra', type: 'range', min: 10, max: 70, step: 0.5, unit: 'mm', default: 34 },
+        { key: 'initBold', label: 'Engrossar a letra', type: 'range', min: 0, max: 3, step: 0.05, unit: 'mm', default: 0 },
         { key: 'initDepth', label: 'Profundidade', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 1.0 },
       ],
     },
@@ -74,7 +75,9 @@ export default {
   async build(p) {
     const [fi, fn] = await Promise.all([loadFont(p.initFont), loadFont(p.font)]);
     const letter = (p.initial || p.text || 'A').trim().charAt(0).toUpperCase() || 'A';
-    const init = textRegion(fi, letter, { size: p.initSize }).region;
+    // negrito: engrossa o traço da letra igualmente para todos os lados (cantos arredondados)
+    const raw = textRegion(fi, letter, { size: p.initSize }).region;
+    const init = p.initBold > 0 ? offset(raw, p.initBold) : raw;
     const ib = bbox(init);
     const nameT = textRegion(fn, p.text, { size: p.size, spacing: p.spacing });
     // rotação em graus (positivo = sentido horário), em torno do centro do nome

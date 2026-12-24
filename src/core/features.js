@@ -204,7 +204,7 @@ export function addLoop(base, o) {
   const edge = edgeMode(o.edge);
   const fillet = edge !== 'none' ? Math.max(0, o.fillet ?? 0.8) : 0;
   let cut = fillet > 0 ? { cx, cy, r, fillet } : null;
-  if (cut && edge === 'both' && !inner) {
+  if (cut && edge === 'both' && simple) {
     // borda externa da argola: arredonda o anel inteiro, até encostar no resto da peça (que não é tocado)
     // "resto da peça" = a peça original (mesmo sob o disco da argola) + aba/junção fora do anel
     const others = union(base, difference(out, circle(cx, cy, R)));
@@ -360,9 +360,11 @@ export const holeFields = (o = {}) => [
   ...holeMoveFields(),
 ];
 
-export const holeEdgeFields = () => [
+export const holeEdgeFields = (o = {}) => [
   { key: 'holeEdge', label: 'Arredondamento', type: 'segmented', options: [
-    { value: 'none', label: 'Nenhum' }, { value: 'inner', label: 'Interno' }, { value: 'both', label: 'Ambos' },
+    { value: 'none', label: 'Nenhum' }, { value: 'inner', label: 'Interno' },
+    // por fora só a argola simples: na unida (e no furo interno) a ligação com a peça não teria como acompanhar
+    ...(o.outer === false ? [] : [{ value: 'both', label: 'Ambos', show: (p) => (p.holeMode ?? 'simple') === 'simple', fallback: 'inner' }]),
   ], default: 'none', show: (p) => p.hole },
   { key: 'holeFillet', label: 'Raio do arredondamento', type: 'range', min: 0.2, max: 2, step: 0.05, unit: 'mm', default: 0.8,
     show: (p) => p.hole && edgeMode(p.holeEdge) !== 'none' },

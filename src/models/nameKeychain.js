@@ -33,7 +33,7 @@ export default {
       ],
     },
     { title: 'Ícone', fields: iconFields({ icon: 'none' }) },
-    { title: 'Furo', fields: holeFields({ position: 'left', mode: 'ring' }) },
+    { title: 'Furo', fields: holeFields({ position: 'left', mode: 'ring', diameter: 3.5}) },
     {
       title: 'Cores',
       fields: [

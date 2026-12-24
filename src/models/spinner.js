@@ -45,7 +45,7 @@ export default {
         { key: 'hole', label: 'Adicionar argola', type: 'toggle', default: true },
         { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: 5, show: (p) => p.hole },
         { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: 2.5, show: (p) => p.hole },
-        ...holeEdgeFields(),
+        ...holeEdgeFields({ outer: false }),
         ...holeMoveFields(),
       ],
     },

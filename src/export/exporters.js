@@ -124,8 +124,10 @@ function bambuConfig(objects) {
  * Compatibilidade: cada peça é um objeto-malha, agrupado por um objeto de componentes. O filamento vai em
  * dois arquivos: model_settings.config (Bambu Studio / OrcaSlicer / Anycubic Slicer Next, que lê as
  * peças pelos componentes) e Slic3r_PE_model.config (PrusaSlicer / Anycubic Slicer, um objeto por malha).
- * As cores dos filamentos vão em project_settings.config (filament_colour). Cada triângulo leva ainda a
- * cor do material (pid/p1, padrão do 3MF) para visualizadores genéricos.
+ * Cada triângulo leva a cor do material (pid/p1, padrão do 3MF) para visualizadores genéricos.
+ * Não há project_settings.config: os fatiadores da linha Bambu/Orca o carregam como a configuração inteira
+ * do projeto, e um arquivo só com as cores zera o resto (ex.: Anycubic Slicer Next passa a exigir
+ * "G92 E0" no G-code de camada e não fatia). As cores dos filamentos ficam com o perfil do usuário.
  */
 export function to3MF(parts, title = 'Modelo', { separate = false } = {}) {
   const list = valid(parts);
@@ -167,7 +169,6 @@ export function to3MF(parts, title = 'Modelo', { separate = false } = {}) {
     '3D/3dmodel.model': strToU8(model),
     'Metadata/model_settings.config': strToU8(bambuConfig(bambu)),
     'Metadata/Slic3r_PE_model.config': strToU8(prusaConfig(prusa)),
-    'Metadata/project_settings.config': strToU8(JSON.stringify({ filament_colour: colors.map((c) => c.toUpperCase()) }, null, 4)),
   };
   return new Blob([zipSync(files, { level: 6 })], { type: 'model/3mf' });
 }

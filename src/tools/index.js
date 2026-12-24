@@ -8,7 +8,7 @@ const pal = (...names) => names.map((n) => ({ ...FILAMENT_LIBRARY.find((f) => f.
 
 const keychain = {
   id: 'keychain',
-  name: 'Objetos personalizados',
+  name: 'Chaveiros',
   icon: 'key',
   description: 'Chaveiros, tags, etiquetas, spinners e outros objetos com nome, ícones e formas.',
   models: ['name', 'initial', 'flower', 'cheese', 'pet', 'spinner', 'luggage'].map(getModel),

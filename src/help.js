@@ -25,7 +25,7 @@ const HELP = {
       </table>`,
     print: `
       <ul>
-        <li><b>3MF multicor:</b> cada cor vira uma peça do mesmo objeto, já no seu filamento e com a cor certa (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer). No PrusaSlicer e no Anycubic Slicer clássico, responda <i>Sim</i> quando ele perguntar se as peças formam um único objeto.</li>
+        <li><b>3MF multicor:</b> cada cor vira uma peça do mesmo objeto, já no seu filamento (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer). No PrusaSlicer e no Anycubic Slicer clássico, responda <i>Sim</i> quando ele perguntar se as peças formam um único objeto.</li>
         <li><b>Peças separadas:</b> imprima cada peça na sua cor e encaixe. Se ficar apertado, aumente a folga (0,1 a 0,2 mm costuma ser justo).</li>
         <li><b>Uma cor só com troca de filamento:</b> use o estilo <i>Relevo</i> e pause na camada onde o texto começa (na altura da espessura da base).</li>
         <li><b>Spinner:</b> imprima sem suportes. Se travar, aumente a "Folga do pino". Depois de imprimir, gire com firmeza para soltar o disco.</li>
@@ -58,7 +58,7 @@ const HELP = {
       </table>`,
     print: `
       <ul>
-        <li><b>Multicolor 3MF:</b> each color becomes a part of the same object, already on its filament with the right color (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer and Anycubic Slicer). In PrusaSlicer and the classic Anycubic Slicer, answer <i>Yes</i> when asked whether the parts form a single object.</li>
+        <li><b>Multicolor 3MF:</b> each color becomes a part of the same object, already on its filament (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer and Anycubic Slicer). In PrusaSlicer and the classic Anycubic Slicer, answer <i>Yes</i> when asked whether the parts form a single object.</li>
         <li><b>Separate parts:</b> print each piece in its color and press them together. If the fit is too tight, increase the clearance (0.1 to 0.2 mm is usually snug).</li>
         <li><b>Single color with a filament swap:</b> use the <i>Raised</i> style and pause at the layer where the text starts (at the base thickness).</li>
         <li><b>Spinner:</b> print without supports. If it sticks, increase the "Pin clearance". After printing, twist firmly to free the disc.</li>
@@ -91,7 +91,7 @@ const HELP = {
       </table>`,
     print: `
       <ul>
-        <li><b>3MF multicolor:</b> cada color se convierte en una pieza del mismo objeto, ya en su filamento y con el color correcto (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer y Anycubic Slicer). En PrusaSlicer y en el Anycubic Slicer clásico, responde <i>Sí</i> cuando pregunte si las piezas forman un único objeto.</li>
+        <li><b>3MF multicolor:</b> cada color se convierte en una pieza del mismo objeto, ya en su filamento (Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer y Anycubic Slicer). En PrusaSlicer y en el Anycubic Slicer clásico, responde <i>Sí</i> cuando pregunte si las piezas forman un único objeto.</li>
         <li><b>Piezas separadas:</b> imprime cada pieza en su color y encájalas. Si queda apretado, aumenta la holgura (0,1 a 0,2 mm suele ser justo).</li>
         <li><b>Un solo color con cambio de filamento:</b> usa el estilo <i>Relieve</i> y pausa en la capa donde empieza el texto (a la altura del grosor de la base).</li>
         <li><b>Spinner:</b> imprime sin soportes. Si se traba, aumenta la "Holgura del pasador". Después de imprimir, gira con firmeza para soltar el disco.</li>

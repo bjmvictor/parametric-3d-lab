@@ -58,16 +58,33 @@ function rangeControl(f, value, set) {
   return h('div', { class: 'range' }, rng, h('div', { class: 'num' }, num, f.unit ? h('span', {}, f.unit) : null));
 }
 
-function optionsControl(f, value, set, cls) {
+/**
+ * Botões de opção. Uma opção pode ter `show: (params) => bool`; escondida, ela some e, se estava
+ * escolhida, o campo passa para `fallback` da opção (ou para a primeira visível).
+ */
+function optionsControl(f, value, set, cls, params = {}) {
   const wrap = h('div', { class: cls });
-  for (const o of f.options) {
+  let current = value;
+  const buttons = f.options.map((o) => {
     const b = h('button', { type: 'button', class: o.value === value ? 'on' : '', title: t(o.label) }, t(o.label));
     b.addEventListener('click', () => {
       wrap.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
       b.classList.add('on');
+      current = o.value;
       set(o.value);
     });
     wrap.append(b);
+    return { o, b };
+  });
+  if (f.options.some((o) => o.show)) {
+    wrap._refresh = () => {
+      for (const { o, b } of buttons) b.hidden = o.show ? !o.show(params) : false;
+      const sel = buttons.find((x) => x.o.value === current);
+      if (sel?.b.hidden) {
+        const next = buttons.find((x) => x.o.value === sel.o.fallback && !x.b.hidden) || buttons.find((x) => !x.b.hidden);
+        if (next) next.b.click();
+      }
+    };
   }
   return wrap;
 }
@@ -492,8 +509,8 @@ function control(f, value, set, params, api) {
       i.addEventListener('change', () => set(i.checked));
       return h('label', { class: 'switch' }, i, h('span'));
     }
-    case 'segmented': return optionsControl(f, value, set, 'seg');
-    case 'chips': return optionsControl(f, value, set, 'chips');
+    case 'segmented': return optionsControl(f, value, set, 'seg', params);
+    case 'chips': return optionsControl(f, value, set, 'chips', params);
     case 'icon': return iconControl(f, value, set);
     case 'font': return fontControl(f, value, set);
     case 'color': return colorControl(f, value, set);

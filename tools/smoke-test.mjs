@@ -46,6 +46,7 @@ const variants = {
 variants.name.push({ holeEdge: 'both' }, { holeMode: 'ring', holeEdge: 'both', holeFillet: 1.2 }, { holeMode: 'inner', holeEdge: 'both' });
 variants.initial.push({ holeEdge: 'both' }, { useBorder: false, holeEdge: 'both', nameLift: 1.5 },
   { outlineDepth: 1, nameDepth: 2.5, nameInset: 0.6 }, { outlineDepth: 3, nameDepth: 1.5, nameInset: 2 }, { nameInset: 0 }, { nameOutline: 0, nameRot: 90 });
+variants.initial.push({ initBold: 1.5 }, { initBold: 3, useBorder: true, initial: 'A' });
 variants.pet.push({ shape: 'shield', textZ: 6, textX: -1, holeEdge: 'both' });
 variants.spinner.push({ holeEdge: 'both' });
 let fail = 0;

@@ -104,7 +104,7 @@ const T = {
   '3MF exportado.': ['3MF exported.', '3MF exportado.'],
   '3MF exportado': ['3MF exported', '3MF exportado'],
   'Filamento {n}': ['Filament {n}', 'Filamento {n}'],
-  'Cada cor já vai separada como peça, no seu filamento e com a cor definida. Se o fatiador não mostrar as cores, ajuste os filamentos para estas:': ['Each color is already a separate part, on its own filament with its color set. If your slicer does not show the colors, set the filaments to these:', 'Cada color ya va como pieza separada, en su filamento y con el color definido. Si el laminador no muestra los colores, ajusta los filamentos a estos:'],
+  'Cada cor já vai separada como peça e atribuída a um filamento. No fatiador, ajuste as cores dos filamentos para estas:': ['Each color is already a separate part assigned to a filament. In your slicer, set the filament colors to these:', 'Cada color ya va como pieza separada y asignada a un filamento. En el laminador, ajusta los colores de los filamentos a estos:'],
   'O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.': ['The slicer does not receive the color itself, only the filament slot. If the project has fewer filaments than colors, add the missing ones in the filament panel.', 'El laminador no recibe el color en sí, solo la posición del filamento. Si el proyecto tiene menos filamentos que colores, añade los que faltan en el panel de filamentos.'],
   'Não mostrar novamente': ['Don\'t show again', 'No volver a mostrar'],
 
@@ -377,6 +377,7 @@ const T = {
     'Por encima de 0, el contorno del nombre queda suspendido: sobre la letra se apoya en ella y fuera de ella no tiene nada debajo. En piezas separadas, la letra solo recibe un encaje para el nombre.',
   ],
   'Profundidade do contorno': ['Outline depth', 'Profundidad del contorno'],
+  'Engrossar a letra': ['Letter boldness', 'Engrosar la letra'],
   'Encaixe do nome no contorno': ['Name inset into the outline', 'Encaje del nombre en el contorno'],
   'Argola unida': ['Attached ring', 'Argolla unida'],
   'Arredondamento': ['Rounding', 'Redondeo'],
@@ -420,7 +421,15 @@ const T = {
   'Pintura': ['Painting', 'Pintura'],
 
   /* ---------- ferramentas e presets ---------- */
-  'Objetos personalizados': ['Custom objects', 'Objetos personalizados'],
+  'Chaveiros': ['Keychains', 'Llaveros'],
+  'Cada camada é impressa com um único filamento; as cores e os tons nascem da sobreposição de camadas finas (como no HueForge).': [
+    'Each layer is printed with a single filament; colors and tones come from stacking thin layers (like HueForge).',
+    'Cada capa se imprime con un solo filamento; los colores y tonos salen de la superposición de capas finas (como en HueForge).',
+  ],
+  'Com 2 ou 3 regiões, cada região tem sua própria ordem de cores e a mesma camada passa a ter vários filamentos (precisa de AMS/multicor).': [
+    'With 2 or 3 regions, each region has its own color order and the same layer uses several filaments (requires AMS/multicolor).',
+    'Con 2 o 3 regiones, cada región tiene su propio orden de colores y la misma capa usa varios filamentos (requiere AMS/multicolor).',
+  ],
   'Chaveiros, tags, etiquetas, spinners e outros objetos com nome, ícones e formas.': ['Keychains, tags, labels, spinners and other objects with names, icons and shapes.', 'Llaveros, placas, etiquetas, spinners y otros objetos con nombres, iconos y formas.'],
   'Transforme uma imagem em um quadro colorido trocando o filamento camada a camada (estilo HueForge).': ['Turn an image into a color picture by swapping filament layer by layer (HueForge style).', 'Convierte una imagen en un cuadro a color cambiando el filamento capa a capa (estilo HueForge).'],
   'Placas e letreiros': ['Signs and plaques', 'Placas y letreros'],

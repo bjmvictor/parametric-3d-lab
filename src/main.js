@@ -515,7 +515,7 @@ function showFilamentGuide() {
   });
   const dont = h('input', { type: 'checkbox' });
   modal(t('3MF exportado'), h('div', { class: 'prose' },
-    h('p', {}, t('Cada cor já vai separada como peça, no seu filamento e com a cor definida. Se o fatiador não mostrar as cores, ajuste os filamentos para estas:')),
+    h('p', {}, t('Cada cor já vai separada como peça e atribuída a um filamento. No fatiador, ajuste as cores dos filamentos para estas:')),
     h('table', { class: 'kbd-table' }, rows),
     h('p', { class: 'muted' }, t('O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.')),
     h('label', { class: 'check-line' }, dont, ' ' + t('Não mostrar novamente'))),

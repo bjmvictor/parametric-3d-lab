@@ -96,7 +96,7 @@ export default {
         { key: 'brightness', label: 'Brilho', type: 'range', min: -50, max: 50, step: 1, unit: '%', default: 0 },
         { key: 'contrast', label: 'Contraste', type: 'range', min: 50, max: 200, step: 5, unit: '%', default: 100 },
         { key: 'saturation', label: 'Saturação', type: 'range', min: 0, max: 200, step: 5, unit: '%', default: 100 },
-        { key: 'smooth', label: 'Suavizar', type: 'range', min: 0, max: 2, step: 0.1, unit: 'mm', default: 0.4 },
+        { key: 'smooth', label: 'Suavizar', type: 'range', min: 0, max: 2, step: 0.1, unit: 'mm', default: 0.1 },
         { key: 'mapping', label: 'Altura pela', type: 'segmented', options: [
           { value: 'color', label: 'Cor (mais fiel)' }, { value: 'luma', label: 'Brilho (clássico)' },
         ], default: 'color' },
@@ -108,7 +108,9 @@ export default {
       fields: [
         { key: 'regions', label: 'Regiões de cor', type: 'segmented', options: [
           { value: 1, label: '1 · troca manual' }, { value: 2, label: '2 · AMS' }, { value: 3, label: '3 · AMS' },
-        ], default: 3 },
+        ], default: 1 },
+        { key: 'regionsHint1', type: 'note', text: 'Cada camada é impressa com um único filamento; as cores e os tons nascem da sobreposição de camadas finas (como no HueForge).', show: (p) => p.regions === 1 },
+        { key: 'regionsHint', type: 'note', text: 'Com 2 ou 3 regiões, cada região tem sua própria ordem de cores e a mesma camada passa a ter vários filamentos (precisa de AMS/multicor).', show: (p) => p.regions > 1 },
         { key: 'regionSmooth', label: 'Limpeza das bordas das regiões', type: 'range', min: 0, max: 5, step: 1, default: 2, show: (p) => p.regions > 1 },
         { key: 'autoHeights', label: 'Trocas automáticas (melhor ordem e camadas)', type: 'toggle', default: true, show: (p) => p.regions === 1 },
         {
