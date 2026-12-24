@@ -54,7 +54,7 @@
 ## Features
 
 - **3D and 2D views:** the **2D** button shows the part from above, with outlines and width, height and thickness dimensions in mm. Drag to pan and scroll to zoom.
-- **Fonts:** 25 bundled fonts, plus any **Google Fonts** family (picked from a searchable list with previews, via the Fontsource CDN) or your own **TTF, OTF or WOFF** file. Google Fonts work in shared links; uploaded fonts are saved in your browser.
+- **Fonts:** 27 bundled fonts, plus any **Google Fonts** family (picked from a searchable list with previews, via the Fontsource CDN) or your own **TTF, OTF or WOFF** file. Google Fonts work in shared links; uploaded fonts are saved in your browser.
 - **Ring:** **simple** (the default: just a ring, without deforming the part, freely placed with X/Z; if it ends up floating, it snaps to the part on its own), **attached** (joined to the part with a rounded tab) or an internal hole. Rounding: none, inner (the hole) or both (the hole and the ring's outer edge).
 - **Separate parts for press-fit:** each color becomes its own part. The lower part gets a pocket with clearance and the upper one a plug with the same outline. Clearance and plug depth are adjustable; output as 3MF (one object per part, each on its own filament) or a ZIP of STLs.
 - **Export:** multicolor 3MF, STL, OBJ or PNG. In the 3MF, each color is a part with its filament already assigned. Works in Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer and Anycubic Slicer (the file carries both `model_settings.config` and `Slic3r_PE_model.config`; in the Prusa-based ones, answer *Yes* when asked whether the parts are a single object). The app shows which color goes on each filament.

@@ -21,6 +21,8 @@ export const FONTS = [
   { id: 'audiowide', name: 'Audiowide' },
   { id: 'abril-fatface', name: 'Abril Fatface' },
   { id: 'cinzel', name: 'Cinzel Bold' },
+  { id: 'bree-serif', name: 'Bree Serif' },
+  { id: 'holtwood-one-sc', name: 'Holtwood One SC' },
   { id: 'pacifico', name: 'Pacifico' },
   { id: 'lobster', name: 'Lobster' },
   { id: 'kaushan-script', name: 'Kaushan Script' },
