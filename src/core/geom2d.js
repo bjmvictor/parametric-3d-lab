@@ -69,14 +69,24 @@ export function union(...regions) {
 export const difference = (a, b) => exec(ClipType.ctDifference, a, b);
 export const intersection = (a, b) => exec(ClipType.ctIntersection, a, b);
 
-export function offset(region, d, join = JoinType.jtRound) {
+export function offset(region, d, join = JoinType.jtRound, miterLimit = 2) {
   if (!region.length) return [];
   if (Math.abs(d) < 1e-6) return region;
-  const co = new ClipperOffset(2, 0.015 * SCALE);
+  const co = new ClipperOffset(miterLimit, 0.015 * SCALE);
   co.AddPaths(union(region), join, EndType.etClosedPolygon);
   const out = [];
   co.Execute(out, d * SCALE);
   return out;
+}
+
+/**
+ * Engrossa a região `d` mm para todos os lados. round: 0 mantém as quinas vivas, 1 arredonda com raio `d`.
+ * Pontas muito agudas são cortadas (limite 3×) para não virarem espinhos.
+ */
+export function embolden(region, d, round = 0) {
+  if (!(d > 0)) return region;
+  const r = d * Math.min(1, Math.max(0, round));
+  return offset(offset(region, d - r, JoinType.jtMiter, 3), r);
 }
 
 /** Arredonda cantos côncavos (closing) e convexos (opening). */

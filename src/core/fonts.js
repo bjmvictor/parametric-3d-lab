@@ -5,9 +5,12 @@ import { rawPolygon, union, bbox, translate, SCALE } from './geom2d.js';
 
 export const FONTS = [
   { id: 'roboto', name: 'Roboto Black' },
+  { id: 'rubik', name: 'Rubik Bold' },
   { id: 'fredoka', name: 'Fredoka' },
   { id: 'baloo-2', name: 'Baloo' },
   { id: 'titan-one', name: 'Titan One' },
+  { id: 'lilita-one', name: 'Lilita One' },
+  { id: 'modak', name: 'Modak' },
   { id: 'luckiest-guy', name: 'Luckiest Guy' },
   { id: 'bangers', name: 'Bangers' },
   { id: 'anton', name: 'Anton' },
@@ -16,8 +19,12 @@ export const FONTS = [
   { id: 'comfortaa', name: 'Comfortaa' },
   { id: 'orbitron', name: 'Orbitron' },
   { id: 'audiowide', name: 'Audiowide' },
+  { id: 'abril-fatface', name: 'Abril Fatface' },
+  { id: 'cinzel', name: 'Cinzel Bold' },
   { id: 'pacifico', name: 'Pacifico' },
   { id: 'lobster', name: 'Lobster' },
+  { id: 'kaushan-script', name: 'Kaushan Script' },
+  { id: 'yellowtail', name: 'Yellowtail' },
   { id: 'dancing-script', name: 'Dancing Script' },
   { id: 'courgette', name: 'Courgette' },
   { id: 'great-vibes', name: 'Great Vibes' },
@@ -69,8 +76,24 @@ export function googleFontList() {
   gfList ??= fetch('https://api.fontsource.org/v1/fonts?type=google')
     .then((r) => r.json())
     .then((all) => all.filter((f) => f.subsets?.includes('latin') && f.styles?.includes('normal'))
-      .map((f) => ({ id: f.id, family: f.family, weights: f.weights, category: f.category })));
+      .map((f) => ({ id: f.id, family: f.family, weights: f.weights, category: f.category })))
+    .catch((e) => { gfList = null; throw e; }); // permite tentar de novo
   return gfList;
+}
+
+/** Peso usado por padrão: 400 ou, se a família não tiver, o primeiro. */
+export const defaultWeight = (weights) => (weights.includes(400) ? 400 : weights[0]);
+
+const gfPreviews = new Map();
+/** Carrega a prévia de uma família do Google Fonts (WOFF2, bem menor que o TTF) e devolve a família CSS. */
+export function googleFontPreview({ id, weights }) {
+  if (!gfPreviews.has(id)) {
+    const face = new FontFace(`gfp-${id}`, `url("${GF_CDN}/${id}@latest/latin-${defaultWeight(weights)}-normal.woff2")`);
+    const p = face.load().then(() => { document.fonts.add(face); return `"gfp-${id}"`; });
+    p.catch(() => gfPreviews.delete(id));
+    gfPreviews.set(id, p);
+  }
+  return gfPreviews.get(id);
 }
 
 /** Adiciona uma fonte do Google Fonts (valida baixando-a). Retorna o id. */

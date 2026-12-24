@@ -6,7 +6,9 @@ const HELP = {
     usage: `
       <ol>
         <li>Escolha um <b>modelo</b> ou um <b>preset</b> no painel da direita.</li>
-        <li>Ajuste os <b>parâmetros</b> no painel da esquerda. A visualização atualiza na hora.</li>
+        <li>Ajuste os <b>parâmetros</b> no painel da esquerda: clique numa aba (Texto, Base, Furo, Cores…) para ver as opções dela. A visualização atualiza na hora.</li>
+        <li>Para fazer <b>vários objetos</b> de uma vez, clique em <b>Adicionar</b>, acima dos parâmetros. Clique num cartão (ou no próprio objeto em 3D) para editar só aquele. Cada objeto pode ter um modelo diferente, e todos saem juntos na exportação.</li>
+        <li>Ligue <b>Explodir cores</b> para ver cada cor separada. Isso muda só a visualização, não o arquivo exportado.</li>
         <li>Campos alterados ficam <span class="hl">destacados</span>. Clique na seta de voltar ao lado para voltar só aquele campo ao padrão.</li>
         <li>Use o botão <b>2D</b> para ver a peça de cima com as medidas em mm.</li>
         <li>Clique em <b>Exportar</b> e escolha o formato. O <b>3MF</b> já separa as cores em peças; <b>Peças separadas</b> gera peças de encaixe para imprimir cada cor à parte.</li>
@@ -39,7 +41,9 @@ const HELP = {
     usage: `
       <ol>
         <li>Pick a <b>model</b> or a <b>preset</b> in the right panel.</li>
-        <li>Adjust the <b>parameters</b> in the left panel. The preview updates instantly.</li>
+        <li>Adjust the <b>parameters</b> in the left panel: click a tab (Text, Base, Hole, Colors…) to see its options. The preview updates instantly.</li>
+        <li>To make <b>several objects</b> at once, click <b>Add</b> above the parameters. Click a card (or the object itself in 3D) to edit only that one. Each object can use a different model, and they are all exported together.</li>
+        <li>Turn on <b>Explode colors</b> to see each color separately. This only changes the preview, not the exported file.</li>
         <li>Changed fields are <span class="hl">highlighted</span>. Click the reset arrow next to one to restore just that field.</li>
         <li>Use the <b>2D</b> button to see the part from above with its dimensions in mm.</li>
         <li>Click <b>Export</b> and choose a format. <b>3MF</b> already splits colors into parts; <b>Separate parts</b> creates press-fit pieces so each color can be printed on its own.</li>
@@ -72,7 +76,9 @@ const HELP = {
     usage: `
       <ol>
         <li>Elige un <b>modelo</b> o un <b>preset</b> en el panel derecho.</li>
-        <li>Ajusta los <b>parámetros</b> en el panel izquierdo. La vista se actualiza al instante.</li>
+        <li>Ajusta los <b>parámetros</b> en el panel izquierdo: haz clic en una pestaña (Texto, Base, Agujero, Colores…) para ver sus opciones. La vista se actualiza al instante.</li>
+        <li>Para hacer <b>varios objetos</b> a la vez, haz clic en <b>Añadir</b>, encima de los parámetros. Haz clic en una tarjeta (o en el propio objeto en 3D) para editar solo ese. Cada objeto puede usar un modelo distinto y todos se exportan juntos.</li>
+        <li>Activa <b>Separar colores</b> para ver cada color por separado. Solo cambia la vista, no el archivo exportado.</li>
         <li>Los campos modificados quedan <span class="hl">resaltados</span>. Haz clic en la flecha de al lado para restaurar solo ese campo.</li>
         <li>Usa el botón <b>2D</b> para ver la pieza desde arriba con sus medidas en mm.</li>
         <li>Haz clic en <b>Exportar</b> y elige el formato. El <b>3MF</b> ya separa los colores en piezas; <b>Piezas separadas</b> genera piezas de encaje para imprimir cada color por separado.</li>

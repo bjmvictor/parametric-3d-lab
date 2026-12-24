@@ -114,3 +114,18 @@ export function indexed(g) {
   }
   return mergeVertices(clean(g.clone()), 1e-4);
 }
+
+/** Cópia deslocada em X/Y, preservando a topologia do manifold usada na exportação. */
+export function translated(g, dx, dy) {
+  const move = (a) => {
+    const out = new Float32Array(a);
+    for (let i = 0; i < out.length; i += 3) { out[i] += dx; out[i + 1] += dy; }
+    return out;
+  };
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(move(g.attributes.position.array), 3));
+  if (g.index) out.setIndex(g.index.clone());
+  const t = topology.get(g);
+  if (t) topology.set(out, { verts: move(t.verts), tris: t.tris });
+  return out;
+}

@@ -36,6 +36,7 @@
 
   <main class="layout">
     <aside class="sidebar">
+      <div id="items" class="items" role="group" aria-label="Objetos" data-i18n-aria="Objetos"></div>
       <div class="sidebar-head">
         <div>
           <h1 id="model-title"></h1>
@@ -68,10 +69,16 @@
       </div>
 
       <div class="hud bottom">
-        <div id="status" class="status">
-          <span class="spinner" aria-hidden="true"></span>
-          <span id="dims">—</span>
-          <span id="time" class="muted"></span>
+        <div class="hud-left">
+          <div id="status" class="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="dims">—</span>
+            <span id="time" class="muted"></span>
+          </div>
+          <label class="explode" title="Mostra cada cor separada, uma acima da outra (só na visualização)" data-i18n-title="Mostra cada cor separada, uma acima da outra (só na visualização)">
+            <span data-i18n="Explodir cores">Explodir cores</span>
+            <span class="switch"><input id="explode" type="checkbox" /><span></span></span>
+          </label>
         </div>
         <div class="export">
           <button id="share" class="ghost" title="Copiar link com estes parâmetros" data-i18n-title="Copiar link com estes parâmetros"><i data-icon="share-2"></i> <span data-i18n="Compartilhar">Compartilhar</span></button>

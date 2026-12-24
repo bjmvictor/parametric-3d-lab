@@ -4,7 +4,9 @@ import { TOOLS, getTool, toolOfModel } from './tools/index.js';
 import { renderPanel, dropdown, modal, h } from './ui.js';
 import { Viewer } from './viewer.js';
 import { toSTL, to3MF, toOBJ, toSTLZip, download, filamentSlots } from './export/exporters.js';
-import { getManifold } from './core/mesh.js';
+import { getManifold, translated } from './core/mesh.js';
+import { arrange, footprint } from './core/plate.js';
+import { fileSafe } from './models/common.js';
 import * as project from './project.js';
 import { icon, hydrateIcons } from './icons.js';
 import logoUrl from './assets/logo-128.png';
@@ -22,41 +24,65 @@ getManifold(); // pré-carrega o WASM
 
 /* ======================= ESTADO ======================= */
 const UNTITLED = 'Projeto sem título'; // traduzido na exibição enquanto o usuário não renomear
+let itemSeq = 0;
+/** Um objeto da mesa: cada um tem o próprio modelo, parâmetros e peças. */
+const newItem = (model, { params = {}, baseline = {} } = {}) => ({
+  id: ++itemSeq,
+  model,
+  params, // valores atuais, por modelo
+  baseline, // valores "padrão" por modelo (do app ou do projeto importado)
+  parts: [],
+  extra: {},
+  offset: [0, 0], // posição na mesa
+  rev: 0, // versão pedida e versão gerada: diferentes = falta gerar
+  built: 0,
+  error: null,
+  ms: 0,
+  thumb: null,
+});
 const state = {
   tool: getTool('keychain'),
-  model: null,
-  params: {}, // valores atuais, por modelo
-  baseline: {}, // valores "padrão" por modelo (do app ou do projeto importado)
-  open: {}, // grupos abertos, por modelo
-  parts: [],
-  buildId: 0,
+  items: [],
+  active: null, // objeto em edição
+  open: {}, // aba aberta no painel de parâmetros
   fitNext: true,
   project: { id: project.newId(), name: UNTITLED, snapshot: null, savedAt: null },
+  // atalhos para o objeto em edição
+  get model() { return this.active.model; },
+  get params() { return this.active.params; },
+  get baseline() { return this.active.baseline; },
+  get parts() { return this.active.parts; },
+  get extra() { return this.active.extra; },
 };
-state.model = state.tool.models[0];
+state.active = newItem(state.tool.models[0]);
+state.items = [state.active];
 
 /** Comparação de valores de campo (listas e objetos por conteúdo). */
 const sameVal = (a, b) => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
 
-const baselineOf = (m) => (state.baseline[m.id] ??= defaults(m));
-const paramsOf = (m) => (state.params[m.id] ??= { ...baselineOf(m) });
+const baselineOf = (m, it = state.active) => (it.baseline[m.id] ??= defaults(m));
+const paramsOf = (m, it = state.active) => (it.params[m.id] ??= { ...baselineOf(m, it) });
 
 /* ======================= PROJETO ======================= */
 function projectData() {
   return project.serialize({
-    id: state.project.id, name: state.project.name, tool: state.tool.id, model: state.model.id,
-    params: state.params,
+    id: state.project.id, name: state.project.name, tool: state.tool.id,
+    items: state.items.map((it) => ({ model: it.model.id, params: it.params })), active: state.items.indexOf(state.active),
   });
 }
 /** Assinatura do conteúdo: só valores diferentes do padrão do app contam. */
-function fingerprint() {
+function itemDiff(it) {
   const p = {};
-  for (const [mid, vals] of Object.entries(state.params)) {
+  for (const [mid, vals] of Object.entries(it.params)) {
     const d = defaults(getModel(mid));
     const diff = Object.keys(vals).filter((k) => !sameVal(vals[k], d[k])).sort().map((k) => [k, vals[k]]);
     if (diff.length) p[mid] = diff;
   }
-  return JSON.stringify({ n: state.project.name, p });
+  return p;
+}
+function fingerprint() {
+  const many = state.items.length > 1;
+  return JSON.stringify({ n: state.project.name, p: state.items.map((it) => (many ? [it.model.id, itemDiff(it)] : itemDiff(it))) });
 }
 const isDirty = () => fingerprint() !== state.project.snapshot;
 const markClean = () => { state.project.snapshot = fingerprint(); updateHeader(); };
@@ -86,31 +112,31 @@ const confirmDiscard = () => !isDirty() || confirm(t('Há alterações não salv
 
 function newProject() {
   if (!confirmDiscard()) return;
-  state.params = {};
-  state.baseline = {};
   state.project = { id: project.newId(), name: UNTITLED, snapshot: null, savedAt: null };
-  selectModel(state.tool.models[0], { keepHash: false });
+  setItems([newItem(state.tool.models[0])]);
   markClean();
   toast(t('Novo projeto criado.'));
 }
 
 /** Carrega um projeto: os valores dele passam a ser o "padrão" dos campos. */
 function loadProject(data, { keepId }) {
-  state.params = {};
-  state.baseline = {};
-  for (const [mid, p] of Object.entries(data.params || {})) {
-    const m = getModel(mid);
-    if (m.id !== mid) continue; // modelo desconhecido
-    const merged = { ...defaults(m), ...upgrade(p) };
-    state.baseline[mid] = { ...merged };
-    state.params[mid] = { ...merged };
-  }
+  const items = project.itemsOf(data).map((src) => {
+    const it = newItem(getModel(src.model));
+    for (const [mid, p] of Object.entries(src.params || {})) {
+      const m = getModel(mid);
+      if (m.id !== mid) continue; // modelo desconhecido
+      const merged = { ...defaults(m), ...upgrade(p, { complete: true }) };
+      it.baseline[mid] = { ...merged };
+      it.params[mid] = { ...merged };
+    }
+    return it;
+  });
   state.tool = getTool(data.tool);
   state.project = {
     id: keepId && data.id ? data.id : project.newId(),
     name: data.name || UNTITLED, snapshot: null, savedAt: keepId ? data.savedAt : null,
   };
-  selectModel(getModel(data.model), { keepHash: false });
+  setItems(items, data.active);
   markClean();
 }
 
@@ -186,27 +212,43 @@ async function importProject() {
 }
 
 /* ======================= URL compartilhável ======================= */
-function encodeState() {
-  const m = state.model, p = paramsOf(m), d = defaults(m), diff = {};
+/** Valores do objeto que diferem do padrão do app. */
+function linkParams(it) {
+  const m = it.model, p = it.params[m.id] || {}, d = defaults(m), diff = {};
   // imagens não vão no link (ficariam enormes)
   const skip = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'image').map((f) => f.key));
   for (const k in p) if (!skip.has(k) && !sameVal(p[k], d[k])) diff[k] = p[k];
-  const json = JSON.stringify(diff);
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)));
-  return `#${m.id}${json === '{}' ? '' : '/' + encodeURIComponent(b64)}`;
+  return diff;
 }
+const toB64 = (json) => encodeURIComponent(btoa(Array.from(new TextEncoder().encode(json), (c) => String.fromCharCode(c)).join('')));
+const fromB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(s)), (c) => c.charCodeAt(0)));
+
+// um objeto: #modelo/parâmetros; vários: #multi/{active, items: [[modelo, parâmetros]]}
+const MULTI = 'multi';
+function encodeState() {
+  if (state.items.length > 1) {
+    return `#${MULTI}/${toB64(JSON.stringify({ active: state.items.indexOf(state.active), items: state.items.map((it) => [it.model.id, linkParams(it)]) }))}`;
+  }
+  const json = JSON.stringify(linkParams(state.active));
+  return `#${state.model.id}${json === '{}' ? '' : '/' + toB64(json)}`;
+}
+/** Lê o link: { items, active } ou null. */
 function decodeState() {
   const [id, data] = location.hash.slice(1).split('/');
-  if (!id) return false;
-  const m = getModel(id);
-  state.model = m;
-  if (data) {
-    try {
-      const json = new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(data)), (c) => c.charCodeAt(0)));
-      state.params[m.id] = { ...baselineOf(m), ...upgrade(JSON.parse(json)) };
-    } catch { /* link inválido: usa padrões */ }
+  if (!id) return null;
+  const make = (mid, params) => {
+    const m = getModel(mid);
+    return newItem(m, params ? { params: { [m.id]: { ...defaults(m), ...upgrade(params) } } } : {});
+  };
+  try {
+    if (id === MULTI) {
+      const { active, items } = JSON.parse(fromB64(data));
+      return items.length ? { items: items.map(([mid, p]) => make(mid, p)), active } : null;
+    }
+    return { items: [make(id, data ? JSON.parse(fromB64(data)) : null)], active: 0 };
+  } catch { // link inválido: usa padrões
+    return { items: [make(id)], active: 0 };
   }
-  return true;
 }
 let hashTimer;
 const syncHash = () => {
@@ -259,16 +301,128 @@ function applyPreset(pr) {
   toast(t('Preset "{name}" aplicado.', { name: t(pr.name) }));
 }
 
-/* ======================= PAINEL ESQUERDO (parâmetros) ======================= */
-function selectModel(m, { keepHash = true } = {}) {
-  state.model = m;
-  state.tool = toolOfModel(m) || state.tool;
-  state.fitNext = true;
+/* ======================= OBJETOS NA MESA ======================= */
+const itemLabel = (it) => String(paramsOf(it.model, it).text ?? '').split('\n')[0].trim() || t(it.model.name);
+
+/** Faixa acima dos parâmetros: um cartão por objeto e um espaço vazio que adiciona outro. */
+function renderItems() {
+  const el = $('#items');
+  const many = state.items.length > 1;
+  const focused = el.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
+  el.replaceChildren(...state.items.map((it, i) => {
+    const on = it === state.active, name = itemLabel(it);
+    const main = h('button', { type: 'button', class: 'item-main', 'aria-pressed': String(on), title: t('Editar "{name}"', { name }), 'data-focus': `main-${it.id}` },
+      h('span', { class: 'item-thumb' }, it.thumb || icon(it.model.icon, { size: 22 })),
+      h('span', { class: 'item-name' }, many ? `${i + 1}. ${name}` : name));
+    main.addEventListener('click', () => selectItem(it));
+    const act = (ic, label, fn) => {
+      const b = h('button', { type: 'button', class: 'item-act', title: label, 'aria-label': label }, icon(ic, { size: 12 }));
+      b.addEventListener('click', fn);
+      return b;
+    };
+    return h('div', { class: 'item' + (on ? ' on' : '') }, main, h('div', { class: 'item-acts' },
+      act('copy', t('Duplicar objeto'), () => duplicateItem(it)),
+      many ? act('x', t('Remover objeto'), () => removeItem(it)) : null));
+  }), (() => {
+    const add = h('button', { type: 'button', class: 'item-add', title: t('Adicionar outro objeto'), 'data-focus': 'add' }, icon('plus', { size: 20 }), h('span', {}, t('Adicionar')));
+    add.addEventListener('click', addItem);
+    return add;
+  })());
+  if (focused) el.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
+}
+const revealActive = () => $('#items .item.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+/** Mostra no painel (parâmetros, legenda, modelos, medidas) o objeto em edição. */
+function showActive() {
+  const it = state.active;
+  state.tool = toolOfModel(it.model) || state.tool;
   renderToolPanel();
   renderParams();
-  rebuild(0);
+  renderItems();
+  revealActive();
+  showResult();
   updateHeader();
-  if (keepHash) syncHash(); else history.replaceState(null, '', encodeState());
+}
+
+function selectItem(it) {
+  if (it === state.active) return;
+  viewer.setPreview(null);
+  state.active = it;
+  showActive();
+  syncHash();
+}
+
+/** Troca todos os objetos (projeto novo, aberto ou link). */
+function setItems(items, active = 0) {
+  viewer.setPreview(null);
+  for (const it of state.items) viewer.removeItem(it.id);
+  state.items = items;
+  state.active = items[active] || items[0];
+  state.fitNext = true;
+  showActive();
+  rebuildAll();
+  clearTimeout(hashTimer);
+  history.replaceState(null, '', encodeState());
+}
+
+function insertItem(it, index) {
+  state.items.splice(index, 0, it);
+  viewer.setPreview(null);
+  state.active = it;
+  state.fitNext = true;
+  showActive();
+  rebuild(0);
+  syncHash();
+}
+const addItem = () => insertItem(newItem(state.model), state.items.length);
+const duplicateItem = (src) => insertItem(newItem(src.model, structuredClone({ params: src.params, baseline: src.baseline })), state.items.indexOf(src) + 1);
+
+function removeItem(it) {
+  if (state.items.length < 2) return;
+  if (Object.keys(itemDiff(it)).length && !confirm(t('Remover "{name}"? Os ajustes dele serão perdidos.', { name: itemLabel(it) }))) return;
+  const i = state.items.indexOf(it);
+  state.items.splice(i, 1);
+  viewer.setPreview(null);
+  viewer.removeItem(it.id);
+  if (it === state.active) state.active = state.items[Math.min(i, state.items.length - 1)];
+  placeItems();
+  viewer.mode2d ? viewer.fit2d() : viewer.fit();
+  showActive();
+  syncHash();
+}
+
+/** Distribui os objetos lado a lado na mesa. Um objeto só fica na posição original. */
+function placeItems() {
+  const boxes = state.items.map((it) => footprint(it.parts.map((p) => p.geometry)));
+  const at = state.items.length > 1 ? arrange(boxes) : [[0, 0]];
+  state.items.forEach((it, i) => { it.offset = at[i]; viewer.placeItem(it.id, ...at[i]); });
+}
+
+viewer.onPick = (id) => { const it = state.items.find((x) => x.id === id); if (it) selectItem(it); };
+
+/* miniaturas dos cartões */
+let thumbTimer;
+const thumbQueue = new Set();
+function queueThumb(it) {
+  thumbQueue.add(it);
+  clearTimeout(thumbTimer);
+  thumbTimer = setTimeout(() => {
+    for (const x of thumbQueue) if (state.items.includes(x)) x.thumb = viewer.thumbnail(x.id, 144, 96) || x.thumb;
+    thumbQueue.clear();
+    renderItems();
+  }, 200);
+}
+
+/* ======================= PAINEL ESQUERDO (parâmetros) ======================= */
+/** Troca o modelo do objeto em edição. */
+function selectModel(m) {
+  viewer.setPreview(null);
+  if (state.active.model !== m) state.active.thumb = null;
+  state.active.model = m;
+  state.fitNext = true;
+  showActive();
+  rebuild(0);
+  syncHash();
 }
 
 function renderParams() {
@@ -277,12 +431,15 @@ function renderParams() {
   $('#model-desc').textContent = t(m.description);
   state.panel = renderPanel($('#params'), m, paramsOf(m), {
     baseline: baselineOf(m),
-    openState: (state.open[m.id] ??= {}),
+    openState: state.open,
     onChange: (key, value, field) => {
+      restoreView();
       if (field.type === 'color') {
-        const part = state.parts.find((pt) => pt.colorKey === key);
-        if (part) { part.color = value; viewer.setColor(part.name, value); refreshLegendColors(); }
+        for (const part of state.parts.filter((pt) => pt.colorKey === key)) { part.color = value; viewer.setColor(state.active.id, part.name, value); }
+        refreshLegendColors();
+        queueThumb(state.active);
       } else rebuild();
+      if (key === 'text') renderItems();
       syncHash();
       updateHeader();
     },
@@ -290,44 +447,106 @@ function renderParams() {
 }
 
 /* ======================= GERAÇÃO ======================= */
-let timer;
-function rebuild(delay = 140) {
+let timer, building = false;
+const isPending = (it) => it.rev !== it.built;
+
+function rebuild(delay = 140, items = [state.active]) {
+  for (const it of items) it.rev++;
   clearTimeout(timer);
-  timer = setTimeout(doBuild, delay);
+  timer = setTimeout(runBuilds, delay);
   $('#status').classList.add('busy');
 }
+const rebuildAll = () => rebuild(0, state.items);
 
-async function doBuild() {
-  const id = ++state.buildId;
-  const m = state.model, p = { ...paramsOf(m) };
-  const t0 = performance.now();
+/** Gera, um de cada vez, os objetos que mudaram (o que está em edição primeiro). */
+async function runBuilds() {
+  if (building) return; // a rodada em andamento pega as mudanças novas
+  building = true;
   try {
-    const res = await m.build(p);
-    if (id !== state.buildId) return; // resultado obsoleto
-    // o modelo pode devolver só as peças ou { parts, display, steps, tips, stepsText }
-    const extra = Array.isArray(res) ? {} : res;
-    state.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
-    state.extra = extra;
-    const box = viewer.setParts(extra.display || state.parts, { fit: state.fitNext });
-    state.fitNext = false;
-    if (box) {
-      const s = box.max.clone().sub(box.min);
-      $('#dims').textContent = `${num(s.x)} × ${num(s.y)} × ${num(s.z)} mm`;
+    for (;;) {
+      const it = isPending(state.active) ? state.active : state.items.find(isPending);
+      if (!it) break;
+      await buildItem(it);
+      await new Promise((r) => setTimeout(r)); // deixa a tela atualizar entre um objeto e outro
     }
-    $('#time').textContent = `${Math.round(performance.now() - t0)} ms`;
-    $('#error').hidden = true;
-    renderLegend();
-    renderNotes();
-    state.panel?.notify(extra);
-    setCompare(extra.compare);
+  } finally {
+    building = false;
+    $('#status').classList.remove('busy');
+  }
+  state.fitNext = false;
+}
+
+async function buildItem(it) {
+  const rev = it.rev;
+  const t0 = performance.now();
+  let res = null, error = null;
+  try {
+    res = await it.model.build({ ...paramsOf(it.model, it) });
   } catch (e) {
     console.error(e);
-    if (id !== state.buildId) return;
-    $('#error').hidden = false;
-    $('#error').textContent = t('Não foi possível gerar o modelo com esses parâmetros:') + ' ' + (e.message || e);
-  } finally {
-    if (id === state.buildId) $('#status').classList.remove('busy');
+    error = e;
   }
+  it.built = rev;
+  if (it.rev !== rev || !state.items.includes(it)) return; // resultado obsoleto
+  it.error = error;
+  if (res) {
+    // o modelo pode devolver só as peças ou { parts, display, steps, tips, stepsText }
+    it.extra = Array.isArray(res) ? {} : res;
+    it.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
+    it.ms = Math.round(performance.now() - t0);
+    viewer.setPreview(null);
+    viewer.setItem(it.id, shownParts(it));
+    placeItems();
+    if (state.fitNext) viewer.mode2d ? viewer.fit2d() : viewer.fit();
+    queueThumb(it);
+  }
+  if (it === state.active) showResult(); else showStatus();
+}
+
+/** Peças exibidas: com as cores separadas, as peças reais; senão a prévia do modelo, se houver (pintura). */
+const shownParts = (it) => (viewer.exploded ? it.parts : it.extra.display || it.parts);
+
+/** Medidas do objeto em edição, marca na mesa e aviso de erro. */
+function showStatus() {
+  const it = state.active, n = state.items.length;
+  viewer.setMarker(n > 1 ? it.id : null);
+  const box = viewer.boundingBox(it.id);
+  if (box.isEmpty()) $('#dims').textContent = '—';
+  else {
+    const s = box.max.clone().sub(box.min);
+    const dims = `${num(s.x)} × ${num(s.y)} × ${num(s.z)} mm`;
+    $('#dims').textContent = n > 1 ? `${t('Objeto {i} de {n}', { i: state.items.indexOf(it) + 1, n })} · ${dims}` : dims;
+  }
+  $('#time').textContent = it.ms ? `${it.ms} ms` : '';
+  $('#error').hidden = !it.error;
+  if (it.error) $('#error').textContent = t('Não foi possível gerar o modelo com esses parâmetros:') + ' ' + (it.error.message || it.error);
+}
+
+/** Tudo que depende do resultado gerado do objeto em edição. */
+function showResult() {
+  showStatus();
+  renderLegend();
+  renderNotes();
+  state.panel?.notify(state.extra);
+  setCompare(state.extra.compare);
+}
+
+/* ======================= CORES SEPARADAS ("explodir") ======================= */
+$('#explode').checked = false; // alguns navegadores lembram o valor ao recarregar
+$('#explode').addEventListener('change', (e) => {
+  viewer.setPreview(null);
+  viewer.exploded = e.target.checked;
+  // a pintura mostra uma peça única colorida: troca pelas peças de cada cor (e vice-versa)
+  for (const it of state.items) if (it.extra.display) viewer.setItem(it.id, shownParts(it), { animate: true });
+  if (viewer.exploded) { showCompare(false); set2D(false); }
+  showStatus();
+});
+
+/** Sai da pré-visualização das peças de encaixe. */
+function restoreView() {
+  if (!viewer.previewing) return;
+  viewer.setPreview(null);
+  showStatus();
 }
 
 // cores comuns de filamento para a troca rápida
@@ -425,17 +644,50 @@ function renderNotes() {
 }
 
 /* ======================= EXPORTAÇÃO 3D ======================= */
-const fname = () => state.model.filename?.(paramsOf(state.model)) || state.model.id;
+const itemFile = (it) => it.model.filename?.(paramsOf(it.model, it)) || it.model.id;
+/** Nome do arquivo: o do objeto ou, com vários, o do projeto (sem nome: o do primeiro objeto e a quantidade). */
+const fname = () => {
+  const n = state.items.length;
+  if (n === 1) return itemFile(state.active);
+  return state.project.name === UNTITLED ? `${itemFile(state.items[0])}_x${n}` : fileSafe(state.project.name);
+};
 /** Peças com o nome no idioma atual (vai para o 3MF/OBJ e para o fatiador). */
 const named = (parts) => parts.map((p) => ({ ...p, name: t(p.name) }));
+/** Nome de cada objeto no arquivo exportado, sem repetir. */
+function objectNames() {
+  const used = new Set();
+  return state.items.map((it) => {
+    const base = itemLabel(it);
+    let name = base;
+    for (let k = 2; used.has(name); k++) name = `${base} (${k})`;
+    used.add(name);
+    return name;
+  });
+}
+/** Peças de todos os objetos, já na posição da mesa. */
+function plateParts() {
+  if (state.items.length === 1) return named(state.parts);
+  const names = objectNames();
+  return state.items.flatMap((it, i) => named(it.parts).map((p) => ({
+    ...p, name: `${names[i]} · ${p.name}`, object: it.id, objectName: names[i], geometry: translated(p.geometry, ...it.offset),
+  })));
+}
+/** Só exporta com tudo gerado (senão faltaria objeto no arquivo). */
+const whenReady = (fn) => () => {
+  if (state.items.some(isPending)) { toast(t('Aguarde: ainda gerando os objetos.')); return; }
+  const bad = state.items.find((it) => it.error);
+  if (bad) { toast(t('"{name}" está com erro. Corrija os parâmetros antes de exportar.', { name: itemLabel(bad) })); return; }
+  fn();
+};
 const exportAs = {
-  '3mf': () => {
-    download(to3MF(named(state.parts), fname()), `${fname()}.3mf`);
-    showFilamentGuide();
-  },
-  stl: () => download(toSTL(state.parts), `${fname()}.stl`),
-  txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${fname()}-${t('trocas')}.txt`),
-  obj: () => download(toOBJ(named(state.parts), fname()), `${fname()}.obj`),
+  '3mf': whenReady(() => {
+    const parts = plateParts();
+    download(to3MF(parts, fname()), `${fname()}.3mf`);
+    showFilamentGuide(parts);
+  }),
+  stl: whenReady(() => download(toSTL(plateParts()), `${fname()}.stl`)),
+  txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${itemFile(state.active)}-${t('trocas')}.txt`),
+  obj: whenReady(() => download(toOBJ(plateParts(), fname()), `${fname()}.obj`)),
   png: () => {
     const a = document.createElement('a');
     a.href = viewer.screenshot();
@@ -443,13 +695,14 @@ const exportAs = {
     a.click();
   },
 };
-const canSeparate = () => state.model.separable !== false && state.parts.filter((p) => p.geometry).length > 1;
+const itemSeparable = (it) => it.model.separable !== false && it.parts.length > 1;
+const canSeparate = () => state.items.some(itemSeparable);
 const exportItems = () => [
   { header: t('Modelo 3D') },
   { icon: 'palette', label: t('3MF (multicor)'), hint: t('recomendado'), action: exportAs['3mf'] },
-  { icon: 'triangle', label: 'STL', hint: t('peça única'), action: exportAs.stl },
+  { icon: 'triangle', label: 'STL', hint: state.items.length > 1 ? t('todos juntos') : t('peça única'), action: exportAs.stl },
   { icon: 'box', label: 'OBJ', action: exportAs.obj },
-  ...(canSeparate() ? [{ icon: 'puzzle', label: t('Peças separadas (encaixe)…'), hint: '3MF / STL', action: separateDialog }] : []),
+  ...(canSeparate() ? [{ icon: 'puzzle', label: t('Peças separadas (encaixe)…'), hint: '3MF / STL', action: whenReady(separateDialog) }] : []),
   'sep',
   { header: t('Imagem') },
   { icon: 'image', label: t('PNG da visualização'), action: exportAs.png },
@@ -459,6 +712,18 @@ dropdown($('#export'), exportItems, { align: 'right', up: true });
 
 /* ======================= PEÇAS SEPARADAS PARA ENCAIXE ======================= */
 const SEP_KEY = 'p3dlab.separate';
+/** Peças de encaixe de todos os objetos, uma coluna por objeto. Os que não podem ser separados vão montados. */
+async function separateAll(opts) {
+  if (state.items.length === 1) return named(await separateParts(state.parts, opts));
+  const names = objectNames(), columns = [];
+  for (const [i, it] of state.items.entries()) {
+    columns.push(itemSeparable(it)
+      ? named(await separateParts(it.parts, opts)).map((p) => ({ ...p, name: `${names[i]} · ${p.name}` }))
+      : named(it.parts).map((p) => ({ ...p, name: `${names[i]} · ${p.name}`, object: it.id, objectName: names[i] })));
+  }
+  const at = arrange(columns.map((c) => footprint(c.map((p) => p.geometry))));
+  return columns.flatMap((c, i) => c.map((p) => ({ ...p, geometry: translated(p.geometry, ...at[i]) })));
+}
 function separateDialog() {
   const saved = { clearance: 0.15, depth: 1, flip: true, ...JSON.parse(localStorage.getItem(SEP_KEY) || '{}') };
   const num = (v, min, max, step) => h('input', { type: 'number', value: v, min, max, step });
@@ -474,9 +739,13 @@ function separateDialog() {
   const run = async (kind) => {
     try {
       toast(t('Separando as peças…'));
-      const parts = named(await separateParts(state.parts, read()));
+      const parts = await separateAll(read());
       if (kind === 'preview') {
-        viewer.setParts(parts, { fit: true });
+        showCompare(false);
+        set2D(false);
+        viewer.setPreview(parts);
+        viewer.setMarker(null);
+        viewer.fit();
         toast(t('Pré-visualização das peças separadas. Altere qualquer campo para voltar ao modelo montado.'));
       } else if (kind === '3mf') {
         download(to3MF(parts, fname(), { separate: true }), `${fname()}-${t('pecas')}.3mf`);
@@ -505,11 +774,11 @@ function separateDialog() {
 }
 
 /** Depois de exportar o 3MF: mostra qual cor vai em cada filamento do fatiador. */
-function showFilamentGuide() {
+function showFilamentGuide(parts) {
   if (localStorage.getItem('p3dlab.hideFilamentGuide')) { toast(t('3MF exportado.')); return; }
-  const { slots, colors } = filamentSlots(state.parts);
+  const { slots, colors } = filamentSlots(parts);
   const rows = colors.map((c, i) => {
-    const names = state.parts.filter((_, k) => slots[k] === i + 1).map((p) => t(p.name)).join(', ');
+    const names = parts.filter((_, k) => slots[k] === i + 1).map((p) => p.name).join(', ');
     return h('tr', {}, h('td', {}, h('b', {}, t('Filamento {n}', { n: i + 1 }))),
       h('td', {}, h('span', { class: 'swatch-inline', style: `background:${c}` }), ` ${c.toUpperCase()}`), h('td', { class: 'muted' }, names));
   });
@@ -590,9 +859,10 @@ onLangChange(() => {
   renderThemeButton();
   renderToolPanel();
   renderParams();
-  renderLegend();
+  renderItems();
+  showResult();
   updateHeader();
-  rebuild(0); // textos gerados pelo modelo (ordem das cores, dicas)
+  rebuildAll(); // textos gerados pelo modelo (ordem das cores, dicas)
   if (viewer.mode2d) { dimsKey = ''; redrawDims(); }
 });
 
@@ -606,6 +876,7 @@ const helpAbout = () => modal(t('Sobre o Parametric 3D Lab'), html(helpHTML('abo
 $('#reset').addEventListener('click', () => {
   state.params[state.model.id] = { ...baselineOf(state.model) };
   renderParams();
+  renderItems();
   rebuild(0);
   syncHash();
   updateHeader();
@@ -622,7 +893,7 @@ $('#share').addEventListener('click', async () => {
 for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => { showCompare(false); set2D(false); viewer.view(v); });
 $('#view-fit').addEventListener('click', () => { showCompare(false); viewer.mode2d ? viewer.fit2d() : viewer.fit(); });
 $('#view-2d').addEventListener('click', () => { set2D(false); showCompare(true); });
-$('#view-flat').addEventListener('click', () => { showCompare(false); set2D(true); });
+$('#view-flat').addEventListener('click', () => { restoreView(); showCompare(false); set2D(true); });
 
 /* ======================= VISTA 2D COM COTAS ======================= */
 function set2D(on) {
@@ -633,7 +904,7 @@ function set2D(on) {
 }
 let dimsKey = '';
 function redrawDims() {
-  const box = viewer.boundingBox();
+  const box = viewer.boundingBox(state.active.id); // cotas do objeto em edição
   const c = viewer.ortho;
   // só redesenha quando a câmera, o tamanho ou a peça mudam
   const key = [c.position.x, c.position.y, c.zoom, c.top, c.right, box.min.x, box.max.x, box.min.y, box.max.y, box.max.z,
@@ -731,8 +1002,14 @@ function toast(msg) {
 
 /* ======================= INÍCIO ======================= */
 markClean(); // projeto vazio = "limpo"
-decodeState();
-selectModel(state.model);
+{
+  const link = decodeState();
+  setItems(link?.items || state.items, link?.active);
+}
 window.addEventListener('hashchange', () => {
-  if (location.hash !== encodeState() && decodeState()) selectModel(state.model);
+  if (location.hash === encodeState()) return;
+  const link = decodeState();
+  if (!link) return;
+  if (state.items.length > 1 && !confirmDiscard()) { history.replaceState(null, '', encodeState()); return; }
+  setItems(link.items, link.active);
 });

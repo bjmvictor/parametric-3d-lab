@@ -1,4 +1,4 @@
-import { union, difference, offset, bbox, translate, rotate, fillHoles } from '../core/geom2d.js';
+import { union, difference, offset, embolden, bbox, translate, rotate, fillHoles } from '../core/geom2d.js';
 import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
 import { addLoop, buildBase, holeFields, loopFromParams, layeredWithHole } from '../core/features.js';
 import { layered } from '../core/mesh.js';
@@ -20,6 +20,7 @@ export default {
         { key: 'initFont', label: 'Fonte', type: 'font', options: fontOptions, default: 'titan-one' },
         { key: 'initSize', label: 'Tamanho da letra', type: 'range', min: 10, max: 70, step: 0.5, unit: 'mm', default: 34 },
         { key: 'initBold', label: 'Engrossar a letra', type: 'range', min: 0, max: 3, step: 0.05, unit: 'mm', default: 0 },
+        { key: 'initRound', label: 'Arredondar as pontas', type: 'range', min: 0, max: 100, step: 5, unit: '%', default: 0, show: (p) => p.initBold > 0 },
         { key: 'initDepth', label: 'Profundidade', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 1.0 },
       ],
     },
@@ -30,6 +31,7 @@ export default {
         { key: 'font', label: 'Fonte', type: 'font', options: fontOptions, default: 'pacifico' },
         { key: 'size', label: 'Tamanho da letra', type: 'range', min: 3, max: 30, step: 0.5, unit: 'mm', default: 10 },
         { key: 'spacing', label: 'Espaçamento da letra', type: 'range', min: -3, max: 6, step: 0.1, unit: 'mm', default: 0 },
+        { key: 'nameX', label: 'Posição horizontal', type: 'range', min: -1, max: 1, step: 0.01, default: 0 },
         { key: 'nameY', label: 'Posição vertical', type: 'range', min: -1, max: 1, step: 0.01, default: 0 },
         { key: 'nameRot', label: 'Rotação', type: 'range', min: -90, max: 90, step: 1, unit: '°', default: 0 },
         { key: 'nameOutline', label: 'Contorno do nome', type: 'range', min: 0, max: 4, step: 0.1, unit: 'mm', default: 1.2 },
@@ -75,14 +77,14 @@ export default {
   async build(p) {
     const [fi, fn] = await Promise.all([loadFont(p.initFont), loadFont(p.font)]);
     const letter = (p.initial || p.text || 'A').trim().charAt(0).toUpperCase() || 'A';
-    // negrito: engrossa o traço da letra igualmente para todos os lados (cantos arredondados)
+    // negrito: engrossa o traço da letra igualmente para todos os lados
     const raw = textRegion(fi, letter, { size: p.initSize }).region;
-    const init = p.initBold > 0 ? offset(raw, p.initBold) : raw;
+    const init = embolden(raw, p.initBold, p.initRound / 100);
     const ib = bbox(init);
     const nameT = textRegion(fn, p.text, { size: p.size, spacing: p.spacing });
     // rotação em graus (positivo = sentido horário), em torno do centro do nome
     const rot = p.nameRot ? rotate(nameT.region, (-p.nameRot * Math.PI) / 180) : nameT.region;
-    const name = translate(rot, 0, (p.nameY * ib.h) / 2);
+    const name = translate(rot, (p.nameX * ib.w) / 2, (p.nameY * ib.h) / 2);
     const nameOut = p.nameOutline > 0 ? fillHoles(offset(name, p.nameOutline)) : name;
 
     const bare = isBare(p);

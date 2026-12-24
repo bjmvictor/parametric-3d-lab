@@ -11,9 +11,16 @@ for (const [from, to] of [['u3dm.projects', KEY], ['u3dm.hideFilamentGuide', 'p3
   } catch { /* sem localStorage (ex.: Node) */ }
 }
 
-export function serialize({ id, name, tool, model, params }) {
-  return { format: FORMAT, version: 1, id, name, tool, model, params, savedAt: new Date().toISOString() };
+/** `items`: [{model, params}]. O primeiro fica no topo do arquivo (formato de um objeto só); os outros, em `extraItems`. */
+export function serialize({ id, name, tool, items: [first, ...extra], active = 0 }) {
+  return {
+    format: FORMAT, version: 1, id, name, tool, ...first,
+    ...(extra.length ? { extraItems: extra, active } : {}), savedAt: new Date().toISOString(),
+  };
 }
+
+/** Objetos de um projeto: [{model, params}]. */
+export const itemsOf = (data) => [{ model: data.model, params: data.params }, ...(Array.isArray(data.extraItems) ? data.extraItems : [])];
 
 export function parse(text) {
   let data;

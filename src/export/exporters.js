@@ -120,6 +120,7 @@ function bambuConfig(objects) {
  * 3MF com uma peça por cor, cada uma já no seu filamento.
  * Padrão: um único objeto com as peças montadas (impressão multicor).
  * separate: cada peça é um objeto solto na mesa (impressão em peças para encaixar depois).
+ * Peças com o mesmo `object` (vários objetos na mesa) formam um objeto próprio, chamado `objectName`.
  *
  * Compatibilidade: cada peça é um objeto-malha, agrupado por um objeto de componentes. O filamento vai em
  * dois arquivos: model_settings.config (Bambu Studio / OrcaSlicer / Anycubic Slicer Next, que lê as
@@ -139,7 +140,7 @@ export function to3MF(parts, title = 'Modelo', { separate = false } = {}) {
   list.forEach((p, i) => {
     objects += `<object id="${i + 2}" name="${esc(p.name)}" type="model" pid="1" pindex="${slots[i] - 1}">${meshes[i].xml}</object>`;
   });
-  const groups = separate ? list.map((p, i) => [i]) : [list.map((p, i) => i)];
+  const groups = objectGroups(list, separate);
   let items = '';
   const bambu = [];
   // PrusaSlicer / Anycubic Slicer leem cada objeto-malha como um objeto e oferecem juntá-los numa peça multicor
@@ -148,7 +149,7 @@ export function to3MF(parts, title = 'Modelo', { separate = false } = {}) {
   }));
   groups.forEach((g, k) => {
     const id = list.length + 2 + k;
-    const name = separate ? list[g[0]].name : title;
+    const name = list[g[0]].objectName ?? (separate ? list[g[0]].name : title);
     objects += `<object id="${id}" name="${esc(name)}" type="model"><components>${g.map((i) => `<component objectid="${i + 2}"/>`).join('')}</components></object>`;
     items += `<item objectid="${id}" transform="1 0 0 0 1 0 0 0 1 128 128 0"/>`;
     bambu.push({ id, name, parts: g.map((i) => ({ id: i + 2, name: list[i].name, extruder: slots[i] })) });
@@ -178,15 +179,27 @@ function t3mfName(list, slots, slot) {
   return list.filter((p, i) => slots[i] === slot).map((p) => p.name).join(' + ');
 }
 
-/** ZIP com um STL por peça. */
+/** Índices das peças de cada objeto: por `object`; sem ele, todas juntas (ou cada uma sozinha, se `separate`). */
+function objectGroups(list, separate) {
+  const groups = new Map();
+  list.forEach((p, i) => {
+    const key = p.object ?? (separate ? `peca-${i}` : '');
+    groups.set(key, [...(groups.get(key) || []), i]);
+  });
+  return [...groups.values()];
+}
+
+/** ZIP com um STL por peça (peças com o mesmo `object` vão juntas). */
 export async function toSTLZip(parts, title = 'modelo') {
   const files = {};
   const used = new Set();
-  for (const p of valid(parts)) {
-    let n = `${title}_${p.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');
+  const list = valid(parts);
+  for (const g of objectGroups(list, true)) {
+    const p = list[g[0]];
+    let n = `${title}_${p.objectName ?? p.name}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_');
     while (used.has(n)) n += '_';
     used.add(n);
-    files[`${n}.stl`] = new Uint8Array(await toSTL([p]).arrayBuffer());
+    files[`${n}.stl`] = new Uint8Array(await toSTL(g.map((i) => list[i])).arrayBuffer());
   }
   return new Blob([zipSync(files, { level: 6 })], { type: 'application/zip' });
 }

@@ -1,6 +1,6 @@
 // Gera o painel de parâmetros a partir do schema do modelo.
 import { iconRegion } from './core/icons.js';
-import { FONTS, fontName, fontURL, customFonts, addGoogleFont, addUploadedFont, removeCustomFont, googleFontList } from './core/fonts.js';
+import { FONTS, fontName, fontURL, customFonts, addGoogleFont, addUploadedFont, removeCustomFont, googleFontList, googleFontPreview, defaultWeight } from './core/fonts.js';
 import { t, num } from './i18n.js';
 import { SCALE } from './core/geom2d.js';
 import { icon } from './icons.js';
@@ -105,7 +105,7 @@ function iconControl(f, value, set) {
   return wrap;
 }
 
-function fontControl(f, value, set) {
+function fontControl(f, value, set, params = {}) {
   const btn = h('button', { type: 'button', class: 'font-btn' });
   const list = h('div', { class: 'font-list', hidden: true });
   let current = value;
@@ -131,7 +131,7 @@ function fontControl(f, value, set) {
       }
     }
     const gf = h('button', { type: 'button', class: 'font-add' }, icon('globe', { size: 14 }), t('Adicionar do Google Fonts…'));
-    gf.addEventListener('click', () => { list.hidden = true; googleFontDialog(choose); });
+    gf.addEventListener('click', () => { list.hidden = true; googleFontDialog(choose, String(params.text ?? '').split('\n')[0].trim()); });
     const up = h('button', { type: 'button', class: 'font-add' }, icon('upload', { size: 14 }), t('Enviar arquivo de fonte (TTF, OTF, WOFF)…'));
     up.addEventListener('click', () => { list.hidden = true; uploadFont(choose); });
     list.append(h('div', { class: 'font-sep' }), gf, up);
@@ -160,46 +160,119 @@ function uploadFont(onDone) {
   input.click();
 }
 
-/** Busca uma família no Google Fonts (via CDN do Fontsource) e a adiciona. */
-function googleFontDialog(onDone) {
-  const search = h('input', { type: 'text', placeholder: t('Ex.: Roboto Slab, Lobster, Poppins'), list: 'gf-families', autocomplete: 'off' });
-  const datalist = h('datalist', { id: 'gf-families' });
-  const weight = h('select', {});
-  const preview = h('div', { class: 'gf-preview' }, t('Digite o nome de uma fonte'));
-  const status = h('p', { class: 'muted' }, t('Carregando a lista de fontes…'));
-  let fonts = [];
-  googleFontList().then((all) => {
-    fonts = all;
-    datalist.replaceChildren(...all.map((x) => h('option', { value: x.family })));
-    status.textContent = t('{n} fontes disponíveis. Só fontes com letras latinas aparecem.', { n: all.length });
-  }).catch(() => { status.textContent = t('Não foi possível carregar a lista. Verifique a conexão com a internet.'); });
-  const pick = () => fonts.find((x) => x.family.toLowerCase() === search.value.trim().toLowerCase());
-  const update = () => {
-    const fnt = pick();
-    weight.replaceChildren(...(fnt?.weights || [400]).map((w) => h('option', { value: w, selected: w === 400 }, String(w))));
-    if (fnt) preview.style.fontFamily = fontFamily(`gf:${fnt.id}:${weight.value}`);
-    preview.textContent = fnt ? `${fnt.family} — AaBbCc 123` : t('Digite o nome de uma fonte');
+const GF_CATEGORIES = [
+  ['', 'Todas'], ['display', 'Decorativas'], ['handwriting', 'Manuscritas'], ['sans-serif', 'Sem serifa'], ['serif', 'Com serifa'], ['monospace', 'Monoespaçadas'],
+];
+
+/**
+ * Lista as famílias do Google Fonts (via CDN do Fontsource), cada uma com uma prévia, e adiciona a escolhida.
+ * As prévias só são baixadas quando a linha aparece na tela. `sample`: texto da prévia (vazio = nome da fonte).
+ */
+function googleFontDialog(onDone, sample = '') {
+  const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  let rows = [], chosen = null, category = '';
+
+  const search = h('input', { type: 'text', placeholder: t('Ex.: Roboto Slab, Lobster, Poppins'), autocomplete: 'off', spellcheck: 'false', 'aria-label': t('Buscar fonte') });
+  const clear = h('button', { type: 'button', class: 'gf-x', title: t('Limpar busca'), 'aria-label': t('Limpar busca'), hidden: true }, icon('x', { size: 15 }));
+  const cats = h('div', { class: 'chips' }, GF_CATEGORIES.map(([id, label]) => {
+    const b = h('button', { type: 'button', class: id === category ? 'on' : '' }, t(label));
+    b.addEventListener('click', () => {
+      category = id;
+      for (const x of cats.children) x.classList.toggle('on', x === b);
+      filter();
+    });
+    return b;
+  }));
+  const list = h('div', { class: 'gf-list' });
+  const status = h('p', { class: 'muted', role: 'status' }, t('Carregando a lista de fontes…'));
+
+  /* prévia sob demanda: espera um instante, para não baixar o que só passou pela tela na rolagem */
+  const timers = new Map();
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      clearTimeout(timers.get(target));
+      if (!isIntersecting) continue;
+      timers.set(target, setTimeout(() => {
+        const row = rows.find((r) => r.el === target);
+        seen.unobserve(target);
+        googleFontPreview(row.font).then((family) => { row.text.style.fontFamily = family; }, () => { row.text.textContent = t('Prévia indisponível'); })
+          .finally(() => target.classList.remove('loading'));
+      }, 120));
+    }
+  }, { root: list, rootMargin: '150px 0px' });
+
+  /* fonte escolhida: nome com X, peso e prévia grande */
+  const weight = h('select', { 'aria-label': t('Peso') });
+  const name = h('b', {});
+  const drop = h('button', { type: 'button', class: 'gf-x', title: t('Remover seleção'), 'aria-label': t('Remover seleção') }, icon('x', { size: 15 }));
+  const preview = h('div', { class: 'gf-preview' });
+  const picked = h('div', { class: 'gf-picked', hidden: true }, h('div', { class: 'gf-picked-head' }, h('span', { class: 'gf-tag' }, name, drop), weight), preview);
+  const showWeight = () => { preview.style.fontFamily = fontFamily(`gf:${chosen.id}:${weight.value}`); };
+  const choose = (font) => {
+    chosen = font;
+    for (const r of rows) { const on = r.font === font; r.el.classList.toggle('on', on); r.el.setAttribute('aria-pressed', String(on)); }
+    picked.hidden = !font;
+    addBtn.disabled = !font;
+    if (!font) return;
+    name.textContent = font.family;
+    const def = defaultWeight(font.weights);
+    weight.replaceChildren(...font.weights.map((w) => h('option', { value: w, selected: w === def }, `${t('Peso')} ${w}`)));
+    preview.textContent = sample || font.family;
+    showWeight();
   };
-  search.addEventListener('input', update);
-  weight.addEventListener('change', update);
-  update();
+  weight.addEventListener('change', showWeight);
+  drop.addEventListener('click', () => { choose(null); search.focus(); });
+
+  const filter = () => {
+    const q = plain(search.value);
+    let n = 0;
+    for (const r of rows) {
+      const ok = r.key.includes(q) && (!category || r.font.category === category);
+      r.el.hidden = !ok;
+      if (ok) n++;
+    }
+    clear.hidden = !search.value;
+    list.scrollTop = 0;
+    if (rows.length) status.textContent = n ? t('Fontes: {n}. Clique para escolher; clique duplo adiciona.', { n }) : t('Nenhuma fonte encontrada.');
+  };
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const first = rows.find((r) => !r.el.hidden);
+    if (first && search.value.trim()) choose(first.font);
+  });
+  clear.addEventListener('click', () => { search.value = ''; filter(); search.focus(); });
+
+  const add = () => {
+    if (!chosen) return false;
+    status.textContent = t('Baixando a fonte…');
+    addGoogleFont(chosen.id, chosen.family, +weight.value)
+      .then((id) => { m.close(); onDone(id); })
+      .catch(() => { status.textContent = t('Não foi possível baixar esta fonte.'); });
+    return false;
+  };
   const m = modal(t('Adicionar do Google Fonts'), h('div', { class: 'gf-form' },
-    h('label', { class: 'modal-field' }, t('Família'), search, datalist),
-    h('label', { class: 'modal-field' }, t('Peso'), weight),
-    preview, status,
+    h('div', { class: 'gf-search' }, search, clear), cats, list, status, picked,
     h('p', { class: 'muted' }, t('A fonte é baixada da internet quando o projeto é aberto, então links compartilhados funcionam em qualquer navegador.'))),
-  [
-    { label: t('Cancelar') },
-    { label: t('Adicionar'), primary: true, action: () => {
-      const fnt = pick();
-      if (!fnt) { status.textContent = t('Escolha uma fonte da lista.'); return false; }
-      status.textContent = t('Baixando a fonte…');
-      addGoogleFont(fnt.id, fnt.family, +weight.value)
-        .then((id) => { m.close(); onDone(id); })
-        .catch(() => { status.textContent = t('Não foi possível baixar esta fonte.'); });
-      return false;
-    } },
-  ]);
+  [{ label: t('Cancelar') }, { label: t('Adicionar'), primary: true, action: add }]);
+  m.el.classList.add('gf-modal');
+  m.el.addEventListener('close', () => { seen.disconnect(); timers.forEach(clearTimeout); });
+  const addBtn = m.el.querySelector('.modal-foot .primary');
+  addBtn.disabled = true;
+
+  googleFontList().then((all) => {
+    rows = all.map((font) => {
+      const text = h('span', { class: 'gf-sample' }, sample || font.family);
+      const el = h('button', { type: 'button', class: 'gf-row loading', 'aria-pressed': 'false' }, h('small', {}, font.family), text);
+      el.addEventListener('click', () => choose(font));
+      el.addEventListener('dblclick', add);
+      return { font, el, text, key: plain(font.family) };
+    });
+    list.append(...rows.map((r) => r.el));
+    filter();
+    for (const r of rows) seen.observe(r.el);
+  }).catch(() => { status.textContent = t('Não foi possível carregar a lista. Verifique a conexão com a internet.'); });
   setTimeout(() => search.focus(), 0);
 }
 
@@ -512,7 +585,7 @@ function control(f, value, set, params, api) {
     case 'segmented': return optionsControl(f, value, set, 'seg', params);
     case 'chips': return optionsControl(f, value, set, 'chips', params);
     case 'icon': return iconControl(f, value, set);
-    case 'font': return fontControl(f, value, set);
+    case 'font': return fontControl(f, value, set, params);
     case 'color': return colorControl(f, value, set);
     default: return h('span', {}, `?${f.type}`);
   }
@@ -521,8 +594,15 @@ function control(f, value, set, params, api) {
 const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-9)
   || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
 
+/** Ícone da aba de cada grupo (um grupo pode definir o seu com `icon`). */
+const GROUP_ICONS = {
+  Texto: 'type', Nome: 'type', Inicial: 'case-upper', Base: 'shapes', Formato: 'shapes', 'Ícone': 'smile', Furo: 'circle-dot',
+  Cores: 'palette', Flor: 'flower-2', Queijo: 'cheese', 'Furos do queijo': 'circle-dashed', Etiqueta: 'tag', Fenda: 'rectangle-horizontal',
+  'Disco e moldura': 'disc-3', Imagem: 'image', 'Ajustes de cor': 'sliders-horizontal', Filamentos: 'droplets', Camadas: 'layers',
+};
+
 /**
- * Renderiza o painel do modelo.
+ * Renderiza o painel do modelo: uma barra com as abas (grupos) e, ao lado, os campos da aba escolhida.
  * Campos diferentes de `baseline` ficam destacados com uma seta que restaura só aquele campo.
  * @param opts {baseline, onChange(key, value, field), openState}
  */
@@ -542,21 +622,37 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
     notify(extra) { for (const r of rows) r.ctl()._extra?.(extra); },
   };
   const groups = [];
-  // acordeão: só um grupo aberto por vez (lembrado por modelo)
+  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-orientation': 'vertical' });
+  const panels = h('div', { class: 'tab-panels' });
+  root.append(tabs, panels);
   if (!model.groups.some((g) => g.title === openState.current)) openState.current = model.groups[0]?.title;
-  const all = [];
-  model.groups.forEach((g) => {
-    const det = h('details', { class: 'group', open: g.title === openState.current });
-    all.push(det);
-    det.addEventListener('toggle', () => {
-      if (det.open) {
-        openState.current = g.title;
-        for (const d of all) if (d !== det) d.open = false;
-      } else if (openState.current === g.title) openState.current = null;
-    });
+  const showTab = (title, focus = false) => {
+    openState.current = title;
+    for (const { g, tab, body } of groups) {
+      const on = g.title === title;
+      tab.classList.toggle('on', on);
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+      body.hidden = !on;
+      if (on && focus) tab.focus();
+    }
+    panels.scrollTop = 0;
+  };
+  tabs.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const i = groups.findIndex((x) => x.g.title === openState.current);
+    showTab(groups[(i + d + groups.length) % groups.length].g.title, true);
+  });
+  model.groups.forEach((g, gi) => {
     const badge = h('span', { class: 'badge', title: t('Campos alterados neste grupo') });
-    det.append(h('summary', {}, h('span', {}, t(g.title)), badge, icon('chevron-down', { size: 16, cls: 'chev' })));
-    const body = h('div', { class: 'group-body' });
+    const tab = h('button', { type: 'button', class: 'tab', role: 'tab', id: `tab-${gi}`, 'aria-controls': `tab-panel-${gi}` },
+      icon(g.icon || GROUP_ICONS[g.title] || 'sliders-horizontal', { size: 20 }), h('span', {}, t(g.title)), badge);
+    tab.addEventListener('click', () => showTab(g.title));
+    tabs.append(tab);
+    const body = h('div', { class: 'group-body', role: 'tabpanel', id: `tab-panel-${gi}`, 'aria-labelledby': `tab-${gi}` },
+      h('h2', { class: 'group-title' }, t(g.title)));
     for (const f of g.fields) {
       if (f.type === 'note') {
         // texto explicativo, sem valor
@@ -586,10 +682,10 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       rows.push({ f, row, ctl: () => ctl, replace: (v) => { const fresh = control(f, v, set, params, api); ctl.replaceWith(fresh); ctl = fresh; } });
       body.append(row);
     }
-    groups.push({ g, badge });
-    det.append(body);
-    root.append(det);
+    groups.push({ g, badge, tab, body });
+    panels.append(body);
   });
+  showTab(openState.current);
   const refresh = () => {
     const count = {};
     for (const { f, row, ctl } of rows) {

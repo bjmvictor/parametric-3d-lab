@@ -55,7 +55,7 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 ## Recursos
 
 - **Vista 3D e 2D:** o botão **2D** mostra a peça vista de cima, com os contornos e as cotas de largura, altura e espessura em mm. Arraste para mover e use a roda para dar zoom.
-- **Fontes:** 18 fontes incluídas, mais qualquer família do **Google Fonts** (buscada pelo nome, via CDN do Fontsource) ou um arquivo seu em **TTF, OTF ou WOFF**. Fontes do Google Fonts funcionam em links compartilhados; fontes enviadas ficam salvas no seu navegador.
+- **Fontes:** 25 fontes incluídas, mais qualquer família do **Google Fonts** (escolhida numa lista com busca e prévia, via CDN do Fontsource) ou um arquivo seu em **TTF, OTF ou WOFF**. Fontes do Google Fonts funcionam em links compartilhados; fontes enviadas ficam salvas no seu navegador.
 - **Argola:** **simples** (padrão: só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça), **unida** (ligada à peça por uma aba arredondada) ou furo interno. Arredondamento: nenhum, interno (o furo) ou ambos (o furo e a borda externa da argola).
 - **Peças separadas para encaixe:** cada cor vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima um pino com o mesmo contorno. Folga e profundidade do pino são ajustáveis; sai em 3MF (um objeto por peça, cada um no seu filamento) ou ZIP de STLs.
 - **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído. Funciona no Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer (o arquivo leva tanto o `model_settings.config` quanto o `Slic3r_PE_model.config`; nos baseados no Prusa, responda *Sim* quando perguntar se as peças são um único objeto). O app mostra qual cor vai em cada filamento.
@@ -64,7 +64,9 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 - **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.p3dlab.json` (arquivos `.u3dm.json` de versões antigas também abrem). Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
 - **Cores rápidas:** clique numa cor acima do visualizador para abrir uma paleta e trocar a cor daquela peça na hora.
 - **Link compartilhável:** o botão Compartilhar copia um link com todos os parâmetros.
-- **Painéis:** à esquerda, os parâmetros (campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão); à direita, os modelos e presets.
+- **Vários objetos de uma vez:** acima dos parâmetros, cada objeto tem um cartão; clique no espaço vazio para adicionar outro. Eles ficam lado a lado na mesa, cada um com o próprio modelo e parâmetros. Clique no cartão ou no objeto em 3D para editar só aquele. Exportação, projeto salvo e link levam todos; no 3MF, cada um é um objeto próprio.
+- **Explodir cores:** separa as cores na visualização, uma acima da outra, para conferir o corte de cada peça. Não altera a exportação.
+- **Painéis:** à esquerda, os parâmetros em abas (campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão); à direita, os modelos e presets.
 
 ## Como rodar
 
@@ -87,6 +89,7 @@ src/
   core/fonts.js      fontes (incluídas, Google Fonts e enviadas) → regiões 2D (opentype.js)
   core/icons.js      ícones procedurais
   core/mesh.js       extrusão e booleanas 3D (manifold-3d): malhas sempre fechadas
+  core/plate.js      distribuição de vários objetos na mesa
   core/features.js   peças reutilizáveis: bases, argola/furo, estilos de texto, schemas
   models/*.js        um arquivo por modelo
   tools/index.js     ferramentas (grupos de modelos + presets) exibidas no menu
