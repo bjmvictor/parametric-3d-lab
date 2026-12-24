@@ -213,9 +213,11 @@ async function importProject() {
 }
 
 /* ======================= URL compartilhável ======================= */
-/** Valores do objeto que diferem do padrão do app. */
+/** Valores de referência dos links (`linkBase`: padrões que mudaram depois de haver links compartilhados). */
+const linkDefaults = (m) => ({ ...defaults(m), ...m.linkBase });
+/** Valores do objeto que diferem da referência dos links. */
 function linkParams(it) {
-  const m = it.model, p = it.params[m.id] || {}, d = defaults(m), diff = {};
+  const m = it.model, p = paramsOf(m, it), d = linkDefaults(m), diff = {};
   // imagens não vão no link (ficariam enormes)
   const skip = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'image').map((f) => f.key));
   for (const k in p) if (!skip.has(k) && !sameVal(p[k], d[k])) diff[k] = p[k];
@@ -239,7 +241,7 @@ function decodeState() {
   if (!id) return null;
   const make = (mid, params) => {
     const m = getModel(mid);
-    return newItem(m, params ? { params: { [m.id]: { ...defaults(m), ...upgrade(params) } } } : {});
+    return newItem(m, params || m.linkBase ? { params: { [m.id]: { ...linkDefaults(m), ...upgrade(params || {}) } } } : {});
   };
   try {
     if (id === MULTI) {

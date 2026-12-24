@@ -88,7 +88,8 @@ export default {
     if (p.hole) {
       const loop = addLoop(frame, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall,
         dx: p.holeX, dy: p.holeZ, edge: p.holeEdge, fillet: p.holeFillet });
-      frame = loop.base;
+      // a argola só encosta por fora: nada dela (nem da junção) entra na área de giro do disco
+      frame = difference(loop.base, circle(0, 0, Ri));
       cut = loop.cut;
     }
 

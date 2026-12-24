@@ -63,7 +63,8 @@ function waveShape(b, amp, count) {
 /**
  * Gera a base sob o conteúdo.
  * @param content região do conteúdo (texto + ícone)
- * @param o {type, border, bubble, radius, waveAmp, waveCount, bars}
+ * @param o {type, border, bubble, radius, waveAmp, waveCount, bars, center}
+ *   center [x, y]: centro do círculo (padrão: o meio do conteúdo)
  */
 export function buildBase(content, o) {
   const border = Math.max(0.2, o.border ?? 3);
@@ -96,6 +97,15 @@ export function buildBase(content, o) {
     case 'wave':
       return waveShape(b, o.waveAmp ?? 1.2, o.waveCount ?? 4);
     case 'circle':
+      if (o.center) {
+        const [cx, cy] = o.center;
+        let r = 0;
+        for (const part of components(content)) {
+          const c = bbox(part);
+          r = Math.max(r, Math.hypot(Math.max(cx - c.x0, c.x1 - cx), Math.max(cy - c.y0, c.y1 - cy)));
+        }
+        return circle(cx, cy, r + border);
+      }
       return circle(b0.cx, b0.cy, Math.hypot(b0.w / 2, b0.h / 2) + border);
     case 'bubble':
     default: {

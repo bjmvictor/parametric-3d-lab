@@ -476,7 +476,7 @@ const T = {
   'Estrela flush': ['Flush star', 'Estrella nivelada'],
   'Inicial clássica': ['Classic initial', 'Inicial clásica'],
   'Inicial bolha': ['Bubble initial', 'Inicial burbuja'],
-  'Inicial sem contorno': ['Borderless initial', 'Inicial sin contorno'],
+  'Inicial com contorno': ['Outlined initial', 'Inicial con contorno'],
   'Margarida': ['Daisy', 'Margarita'],
   'Queijo suíço': ['Swiss cheese', 'Queso suizo'],
   'Queijo em bloco': ['Cheese block', 'Queso en bloque'],

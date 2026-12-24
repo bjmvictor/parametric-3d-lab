@@ -1,10 +1,14 @@
-import { difference } from '../core/geom2d.js';
+import { difference, union, translate, rect, bbox, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
 import {
   BASE_OPTIONS, STYLE_OPTIONS, buildBase, addLoop, styledParts, connectors,
   textFields, iconFields, holeFields, loopFromParams,
 } from '../core/features.js';
 import { withIcon, fileSafe } from './common.js';
+
+/** Bases que seguem o contorno do conteúdo; as outras são molduras, dentro das quais o texto se move. */
+const follows = (p) => p.baseType === 'outline' || p.baseType === 'bubble';
+const canMove = (p) => p.icon !== 'none' || !follows(p);
 
 export default {
   id: 'name',
@@ -16,6 +20,8 @@ export default {
       title: 'Texto',
       fields: [
         ...textFields({ text: 'Maria', font: 'pacifico', size: 12 }),
+        { key: 'textX', label: 'Posição X (horizontal)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0, show: canMove },
+        { key: 'textZ', label: 'Posição Z (vertical)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0, show: canMove },
         { key: 'textDepth', label: 'Profundidade do texto', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 1.2 },
         { key: 'style', label: 'Estilo', type: 'segmented', options: STYLE_OPTIONS, default: 'raised' },
       ],
@@ -48,10 +54,25 @@ export default {
   async build(p) {
     const font = await loadFont(p.font);
     const text = textRegion(font, p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight });
-    const { content, lines } = withIcon(text, p);
-    let base = buildBase(content, {
+    const { content: still, icon, lines } = withIcon(text, p);
+    // o texto se move sozinho: o ícone fica onde está (ele tem a própria posição)
+    const dx = canMove(p) ? p.textX || 0 : 0, dy = canMove(p) ? p.textZ || 0 : 0;
+    const moved = dx || dy;
+    const content = moved ? union(translate(text.region, dx, dy), icon) : still;
+    const tb = bbox(text.region);
+    // círculo com ícone acima: centraliza pelo texto, e não pelo conjunto (que deixaria o texto embaixo)
+    const center = p.icon !== 'none' && p.iconPos === 'top' && !isEmpty(text.region) ? [tb.cx, tb.cy] : null;
+    let bars = connectors(lines, p.size);
+    if (moved && follows(p) && !isEmpty(text.region)) {
+      // liga o texto movido ao ícone por um "L", para a peça não se dividir em duas
+      const ib = bbox(icon), tx = tb.cx + dx, ty = tb.cy + dy, h = Math.max(0.4, p.size * 0.15);
+      bars = union(translate(connectors(text.lines, p.size), dx, dy),
+        rect(Math.min(tx, ib.cx) - h, ib.cy - h, Math.max(tx, ib.cx) + h, ib.cy + h),
+        rect(tx - h, Math.min(ty, ib.cy) - h, tx + h, Math.max(ty, ib.cy) + h));
+    }
+    let base = buildBase(follows(p) ? content : still, {
       type: p.baseType, border: p.border, bubble: p.bubble, radius: p.radius,
-      waveAmp: p.waveAmp, waveCount: p.waveCount, bars: connectors(lines, p.size),
+      waveAmp: p.waveAmp, waveCount: p.waveCount, bars, center,
     });
     const loop = addLoop(base, loopFromParams(p));
     base = loop.base;

@@ -47,11 +47,13 @@ export default {
   name: 'Queijo',
   icon: 'cheese',
   description: 'Nome sobre um queijo com furos aleatórios e mordidas na borda.',
+  // padrões antigos: os links guardam só o que difere deles, então os já compartilhados continuam iguais
+  linkBase: { text: 'Queijo', shape: 'wedge', holes: 14, bites: 3, through: false, seed: 7 },
   groups: [
     {
       title: 'Texto',
       fields: [
-        ...textFields({ text: 'Queijo', font: 'luckiest-guy', size: 10 }),
+        ...textFields({ text: 'Pedro', font: 'luckiest-guy', size: 10 }),
         { key: 'textDepth', label: 'Profundidade do texto', type: 'range', min: 0.2, max: 4, step: 0.1, unit: 'mm', default: 1.2 },
       ],
     },
@@ -60,7 +62,7 @@ export default {
       fields: [
         { key: 'shape', label: 'Formato', type: 'chips', options: [
           { value: 'block', label: 'Bloco' }, { value: 'wedge', label: 'Fatia' }, { value: 'outline', label: 'Contorno' },
-        ], default: 'wedge' },
+        ], default: 'block' },
         { key: 'border', label: 'Margem ao redor do texto', type: 'range', min: 2, max: 20, step: 0.5, unit: 'mm', default: 7 },
         { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 10, step: 0.1, unit: 'mm', default: 3, show: (p) => p.shape !== 'outline' },
         { key: 'baseT', label: 'Espessura', type: 'range', min: 1.2, max: 8, step: 0.1, unit: 'mm', default: 3 },
@@ -69,13 +71,13 @@ export default {
     {
       title: 'Furos do queijo',
       fields: [
-        { key: 'holes', label: 'Quantidade de furos', type: 'range', min: 0, max: 40, step: 1, default: 14 },
+        { key: 'holes', label: 'Quantidade de furos', type: 'range', min: 0, max: 40, step: 1, default: 20 },
         { key: 'holeMin', label: 'Furo menor', type: 'range', min: 0.8, max: 6, step: 0.1, unit: 'mm', default: 1.2 },
         { key: 'holeMax', label: 'Furo maior', type: 'range', min: 1, max: 10, step: 0.1, unit: 'mm', default: 3 },
-        { key: 'bites', label: 'Mordidas na borda', type: 'range', min: 0, max: 10, step: 1, default: 3 },
-        { key: 'through', label: 'Furos vazados', type: 'toggle', default: false },
+        { key: 'bites', label: 'Mordidas na borda', type: 'range', min: 0, max: 10, step: 1, default: 4 },
+        { key: 'through', label: 'Furos vazados', type: 'toggle', default: true },
         { key: 'floor', label: 'Fundo dos furos', type: 'range', min: 0.4, max: 4, step: 0.1, unit: 'mm', default: 1, show: (p) => !p.through },
-        { key: 'seed', label: 'Variação (sorteio)', type: 'range', min: 1, max: 100, step: 1, default: 7 },
+        { key: 'seed', label: 'Variação (sorteio)', type: 'range', min: 1, max: 100, step: 1, default: 21 },
       ],
     },
     { title: 'Furo', fields: holeFields({ position: 'left', diameter: 4.5, wall: 2 }) },

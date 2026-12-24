@@ -52,6 +52,10 @@ variants.name.push({ font: 'bree-serif', text: 'João' }, { font: 'holtwood-one-
 variants.initial.push({ nameRot: 90, nameX: 0.6 }, { nameRot: 90, nameX: -1, useBorder: true, holeEdge: 'both' }, { initBold: 1.5 }, { initBold: 3, useBorder: true, initial: 'A' });
 variants.pet.push({ shape: 'shield', textZ: 6, textX: -1, holeEdge: 'both' });
 variants.spinner.push({ holeEdge: 'both' });
+variants.name.push({ baseType: 'circle', icon: 'star', iconPos: 'top', style: 'flush', textX: 2, textZ: -3 },
+  { icon: 'star', iconPos: 'left', textX: 6, textZ: 10 }, { baseType: 'bubble', icon: 'heart', iconPos: 'top', textZ: -8 });
+variants.spinner.push({ holeZ: -4 }, { frameW: 2, holeWall: 5 });
+variants.luggage.push({ slotX: 110, slotZ: 75, radius: 20 }, { slotX: 20 }, { slotPos: 'top', slotX: -15, slotZ: -8 }, { slotPos: 'top', slotZ: -75 });
 let fail = 0;
 for (const m of MODELS) {
   for (const v of variants[m.id] || [{}]) {

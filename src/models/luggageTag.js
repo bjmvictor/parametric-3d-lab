@@ -1,7 +1,22 @@
-import { roundRect, difference, bbox, translate, fitInto, union } from '../core/geom2d.js';
+import { roundRect, difference, offset, bbox, translate, fitInto, union, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
 import { styledParts, STYLE_OPTIONS } from '../core/features.js';
 import { fileSafe } from './common.js';
+
+/** Desloca a fenda sem deixá-la sair da etiqueta: sobra sempre uma parede mínima até a borda. */
+function moveSlot(slot, dx, dy, base) {
+  if (!dx && !dy) return slot;
+  const wall = 1.5, area = bbox(offset(base, -wall)), b = bbox(slot);
+  const clamp = (d, lo, hi) => (lo > hi ? 0 : Math.min(hi, Math.max(lo, d)));
+  let x = clamp(dx, area.x0 - b.x0, area.x1 - b.x1), y = clamp(dy, area.y0 - b.y0, area.y1 - b.y1);
+  // cantos arredondados: recua em direção ao centro até caber
+  const inner = offset(base, -wall + 0.01);
+  for (let i = 0; i < 80 && !isEmpty(difference(translate(slot, x, y), inner)); i++) {
+    x += (-b.cx - x) * 0.03;
+    y += (-b.cy - y) * 0.03;
+  }
+  return translate(slot, x, y);
+}
 
 export default {
   id: 'luggage',
@@ -43,6 +58,8 @@ export default {
         { key: 'slotPos', label: 'Posição', type: 'segmented', options: [
           { value: 'left', label: 'Esquerda' }, { value: 'top', label: 'Topo' },
         ], default: 'left' },
+        { key: 'slotX', label: 'Posição X (horizontal)', type: 'range', min: -110, max: 110, step: 0.1, unit: 'mm', default: 0 },
+        { key: 'slotZ', label: 'Posição Z (vertical)', type: 'range', min: -75, max: 75, step: 0.1, unit: 'mm', default: 0 },
       ],
     },
     {
@@ -61,15 +78,19 @@ export default {
     const W = p.width, H = p.height;
     const base0 = roundRect(-W / 2, -H / 2, W / 2, H / 2, p.radius);
     const m = 3; // margem da fenda
-    const slot = p.slotPos === 'top'
+    const slot0 = p.slotPos === 'top'
       ? roundRect(-p.slotW / 2, H / 2 - m - p.slotH, p.slotW / 2, H / 2 - m, p.slotH / 2)
       : roundRect(-W / 2 + m, -p.slotW / 2, -W / 2 + m + p.slotH, p.slotW / 2, p.slotH / 2);
+    const slot = moveSlot(slot0, p.slotX || 0, p.slotZ || 0, base0);
     const base = difference(base0, slot);
 
     // área livre para o texto
     const inset = p.border + 2.5;
     let ax0 = -W / 2 + inset, ax1 = W / 2 - inset, ay0 = -H / 2 + inset, ay1 = H / 2 - inset;
-    if (p.slotPos === 'top') ay1 -= m + p.slotH; else ax0 += m + p.slotH;
+    // o texto fica no lado com mais espaço em relação à fenda
+    const sb = bbox(slot);
+    if (p.slotPos === 'top') { if (sb.cy >= -0.01) ay1 = sb.y0 - inset; else ay0 = sb.y1 + inset; }
+    else if (sb.cx <= 0.01) ax0 = sb.x1 + inset; else ax1 = sb.x0 - inset;
 
     let text = textRegion(font, p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight, align: p.align }).region;
     text = p.fit ? fitInto(text, ax1 - ax0, ay1 - ay0) : text;
