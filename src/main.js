@@ -13,6 +13,7 @@ import logoUrl from './assets/logo-128.png';
 import { drawDims } from './dims2d.js';
 import { helpHTML } from './help.js';
 import { t, num, LANGS, getLang, setLang, onLangChange, applyStatic, locale } from './i18n.js';
+import { canDonate, donateDialog } from './donate.js';
 import { separateParts } from './export/separate.js';
 
 const $ = (s) => document.querySelector(s);
@@ -873,6 +874,8 @@ const helpPrint = () => modal(t('Dicas de impressão'), html(helpHTML('print')))
 const helpAbout = () => modal(t('Sobre o Parametric 3D Lab'), html(helpHTML('about')));
 
 /* ======================= AÇÕES GERAIS ======================= */
+$('#donate').hidden = !canDonate();
+$('#donate').addEventListener('click', donateDialog);
 $('#reset').addEventListener('click', () => {
   state.params[state.model.id] = { ...baselineOf(state.model) };
   renderParams();

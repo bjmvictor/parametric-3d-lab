@@ -757,7 +757,7 @@ export function modal(title, content, actions = []) {
   }
   const x = h('button', { type: 'button', class: 'modal-x', title: t('Fechar') }, icon('x', { size: 18 }));
   x.addEventListener('click', close);
-  dlg.append(h('div', { class: 'modal-head' }, h('h2', {}, title), x), h('div', { class: 'modal-body' }, content), actions.length ? foot : null);
+  dlg.append(h('div', { class: 'modal-head' }, h('h2', {}, title), x), h('div', { class: 'modal-body' }, content), ...(actions.length ? [foot] : []));
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);

@@ -28,6 +28,16 @@ const T = {
 
   /* ---------- painéis e visualização ---------- */
   'Restaurar todos os campos deste modelo': ['Reset all fields of this model', 'Restablecer todos los campos de este modelo'],
+  'Me pague um café': ['Buy me a coffee', 'Invítame un café'],
+  'O Parametric 3D Lab é gratuito e de código aberto. Se ele foi útil, uma doação de qualquer valor ajuda a manter o projeto.': ['Parametric 3D Lab is free and open source. If it was useful to you, a donation of any amount helps keep the project going.', 'Parametric 3D Lab es gratuito y de código abierto. Si te fue útil, una donación de cualquier importe ayuda a mantener el proyecto.'],
+  'QR Code do Pix': ['Pix QR code', 'Código QR de Pix'],
+  'Pix copia e cola': ['Pix copy-and-paste code', 'Código Pix para copiar y pegar'],
+  'Copiar código': ['Copy code', 'Copiar código'],
+  'Copiado!': ['Copied!', '¡Copiado!'],
+  'Outro valor': ['Other amount', 'Otro importe'],
+  'Aponte a câmera do app do seu banco para o QR Code ou use o Pix copia e cola.': ['Scan the QR code with your Brazilian bank app, or paste the Pix code there.', 'Escanea el código QR con la app de tu banco brasileño o pega allí el código Pix.'],
+  'Antes de confirmar, confira se o recebedor é {name}.': ['Before confirming, check that the recipient is {name}.', 'Antes de confirmar, comprueba que el destinatario sea {name}.'],
+  'O pagamento acontece no seu banco ou na página de apoio. Este site não recebe nem guarda dados de pagamento.': ['Payment happens in your bank app or on the support page. This site never receives or stores payment data.', 'El pago se realiza en tu banco o en la página de apoyo. Este sitio no recibe ni guarda datos de pago.'],
   'Objetos': ['Objects', 'Objetos'],
   'Adicionar outro objeto': ['Add another object', 'Añadir otro objeto'],
   'Duplicar objeto': ['Duplicate object', 'Duplicar objeto'],
