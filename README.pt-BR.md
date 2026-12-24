@@ -56,11 +56,13 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 
 - **Vista 3D e 2D:** o botão **2D** mostra a peça vista de cima, com os contornos e as cotas de largura, altura e espessura em mm. Arraste para mover e use a roda para dar zoom.
 - **Fontes:** 18 fontes incluídas, mais qualquer família do **Google Fonts** (buscada pelo nome, via CDN do Fontsource) ou um arquivo seu em **TTF, OTF ou WOFF**. Fontes do Google Fonts funcionam em links compartilhados; fontes enviadas ficam salvas no seu navegador.
-- **Argola:** externa (com aba arredondada), **simples** (só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça) ou furo interno, com borda lisa ou arredondada.
+- **Argola:** **simples** (padrão: só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça), **unida** (ligada à peça por uma aba arredondada) ou furo interno. Arredondamento: nenhum, interno (o furo) ou ambos (o furo e a borda externa da argola).
 - **Peças separadas para encaixe:** cada cor vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima um pino com o mesmo contorno. Folga e profundidade do pino são ajustáveis; sai em 3MF (um objeto por peça, cada um no seu filamento) ou ZIP de STLs.
-- **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído (`Metadata/model_settings.config`, lido pelo Bambu Studio e pelo OrcaSlicer). O app mostra qual cor vai em cada filamento.
-- **Idiomas:** português, inglês e espanhol, escolhidos no seletor do cabeçalho (o idioma do navegador é usado na primeira visita).
+- **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído e a cor definida. Funciona no Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer (o arquivo leva tanto o `model_settings.config` quanto o `Slic3r_PE_model.config`; nos baseados no Prusa, responda *Sim* quando perguntar se as peças são um único objeto). O app mostra qual cor vai em cada filamento.
+- **Idiomas:** português, inglês e espanhol, escolhidos no seletor do cabeçalho. Na primeira visita, o app segue o idioma do navegador/sistema e, se não for um desses, abre em inglês.
+- **Modo escuro:** o botão de lua/sol ao lado do seletor de idioma alterna entre escuro e claro; até você escolher, o app segue o tema do sistema.
 - **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.p3dlab.json` (arquivos `.u3dm.json` de versões antigas também abrem). Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
+- **Cores rápidas:** clique numa cor acima do visualizador para abrir uma paleta e trocar a cor daquela peça na hora.
 - **Link compartilhável:** o botão Compartilhar copia um link com todos os parâmetros.
 - **Painéis:** à esquerda, os parâmetros (campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão); à direita, os modelos e presets.
 

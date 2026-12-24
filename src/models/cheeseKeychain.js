@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Chaveiro queijo: nome em relevo sobre um "queijo" cheio de furos e mordidas na borda.
 import {
   union, difference, intersection, offset, fillHoles, circle, polygon, roundRect, opening, bbox, isEmpty,
@@ -87,7 +88,7 @@ export default {
     },
   ],
 
-  filename: (p) => fileSafe('queijo_' + p.text),
+  filename: (p) => fileSafe(t('queijo') + '_' + p.text),
 
   async build(p) {
     const font = await loadFont(p.font);

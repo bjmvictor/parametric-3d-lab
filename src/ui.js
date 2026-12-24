@@ -186,7 +186,7 @@ function googleFontDialog(onDone) {
   setTimeout(() => search.focus(), 0);
 }
 
-const SWATCHES = ['#ffffff', '#1b1b1f', '#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#8338ec', '#ff9f1c', '#e5e5e5', '#7f5539'];
+export const SWATCHES = ['#ffffff', '#1b1b1f', '#ef476f', '#ffd166', '#06d6a0', '#118ab2', '#8338ec', '#ff9f1c', '#e5e5e5', '#7f5539'];
 function colorControl(f, value, set) {
   const input = h('input', { type: 'color', value });
   input.addEventListener('input', () => set(input.value));

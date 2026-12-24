@@ -138,10 +138,14 @@ function solidAnchor(base, dir, e, R, t) {
 
 /**
  * Adiciona argola (externa) ou furo (interno) à base.
- * @returns {{base, hole}} – `hole` deve ser subtraído também de outras peças.
+ * `o.anchor` (opcional): forma usada para posicionar a argola no lugar da base inteira, para que
+ * ela não mude de lugar quando outras partes (ex.: o nome) se movem.
+ * @returns {{base, hole, bore, cut}} – `hole` deve ser subtraído também de outras peças;
+ *   `bore` é o furo sem a folga do arredondamento.
  */
 export function addLoop(base, o) {
-  if (!o.enabled || isEmpty(base)) return { base, hole: [] };
+  if (!o.enabled || isEmpty(base)) return { base, hole: [], bore: [] };
+  const ref = o.anchor && !isEmpty(o.anchor) ? o.anchor : base;
   const r = Math.max(0.5, o.diameter / 2);
   const wall = Math.max(0.6, o.wall);
   const R = r + wall;
@@ -151,11 +155,11 @@ export function addLoop(base, o) {
   const dx = o.dx || 0, dy = o.dy || 0;
   const v = { left: [-1, 0], right: [1, 0], top: [0, 1] }[dir];
   // deslocamento ao longo da borda: a argola acompanha o contorno da base
-  let e = edgePoint(base, dir, undefined, t);
-  if (!inner) e = solidAnchor(base, dir, e, R, t);
+  let e = edgePoint(ref, dir, undefined, t);
+  if (!inner) e = solidAnchor(ref, dir, e, R, t);
   const e0 = e;
-  if (v[0] && dy) e = edgePoint(base, dir, e.y + dy, t);
-  if (v[1] && dx) e = edgePoint(base, dir, e.x + dx, t);
+  if (v[0] && dy) e = edgePoint(ref, dir, e.y + dy, t);
+  if (v[1] && dx) e = edgePoint(ref, dir, e.x + dx, t);
   // centro do furo: dentro da base (interno) ou fora (argola externa) + deslocamento perpendicular
   const simple = o.mode === 'simple';
   if (simple) e = e0; // argola simples: deslocamento livre, sem seguir a borda
@@ -197,9 +201,59 @@ export function addLoop(base, o) {
     out = union(base, ...components(difference(added, base)).filter((c) => area(c) > 0.01));
   }
   // furo arredondado: a área livre nas outras peças cresce junto com o arredondamento
-  const fillet = o.edge === 'round' ? Math.max(0, o.fillet ?? 0.8) : 0;
-  const cut = fillet > 0 ? { cx, cy, r, fillet } : null;
-  return { base: difference(out, hole), hole: fillet > 0 ? offset(hole, fillet) : hole, cut };
+  const edge = edgeMode(o.edge);
+  const fillet = edge !== 'none' ? Math.max(0, o.fillet ?? 0.8) : 0;
+  let cut = fillet > 0 ? { cx, cy, r, fillet } : null;
+  if (cut && edge === 'both' && !inner) {
+    // borda externa da argola: arredonda o anel inteiro, até encostar no resto da peça (que não é tocado)
+    // "resto da peça" = a peça original (mesmo sob o disco da argola) + aba/junção fora do anel
+    const others = union(base, difference(out, circle(cx, cy, R)));
+    cut.outer = { R, mask: difference(circle(cx, cy, R + 1), offset(others, 0.02)) };
+    if (isEmpty(cut.outer.mask)) delete cut.outer;
+  }
+  return { base: difference(out, hole), hole: fillet > 0 ? offset(hole, fillet) : hole, bore: hole, cut };
+}
+
+/** 'none' | 'inner' | 'both' (aceita os valores antigos 'flat' e 'round'). */
+export const edgeMode = (v) => (v === 'round' ? 'inner' : v === 'inner' || v === 'both' ? v : 'none');
+
+/** Polígono no sentido anti-horário (o CrossSection do manifold espera área positiva). */
+function ccw(pts) {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; }
+  return a < 0 ? pts.reverse() : pts;
+}
+
+/**
+ * Sólido que arredonda a borda externa da argola (em cima e embaixo), limitado à parte livre do anel.
+ * Deve ser subtraído da peça entre z0 e z1.
+ */
+async function outerFilletSolid(M, cut, z0, z1) {
+  const H = z1 - z0;
+  const f = Math.min(cut.fillet, H / 2 - 0.05);
+  if (f <= 0.05 || !cut.outer) return null;
+  const { R } = cut.outer, e = 0.05, n = 10;
+  const bottom = [[R - f, -e], [R + e, -e], [R + e, f]];
+  for (let i = 0; i <= n; i++) { const a = -(i / n) * (Math.PI / 2); bottom.push([R - f + f * Math.cos(a), f + f * Math.sin(a)]); }
+  const top = bottom.map(([x, y]) => [x, H - y]);
+  const cs = new M.CrossSection([ccw(bottom), ccw(top)], 'NonZero');
+  const ring = M.Manifold.revolve(cs, 64).translate([cut.cx, cut.cy, z0]);
+  cs.delete();
+  const mask = await layeredManifold([{ region: cut.outer.mask, z0: z0 - 1, z1: z1 + 1 }]);
+  if (!mask) { ring.delete(); return null; }
+  const solid = ring.intersect(mask);
+  ring.delete();
+  mask.delete();
+  return solid;
+}
+
+/** Tudo o que o arredondamento do furo/argola remove da peça entre z0 e z1 (ou null). */
+export async function holeCutters(M, cut, z0, z1) {
+  if (!cut) return null;
+  const inner = holeFilletSolid(M, cut, z0, z1);
+  const outer = await outerFilletSolid(M, cut, z0, z1);
+  if (inner && outer) { const u = inner.add(outer); inner.delete(); outer.delete(); return u; }
+  return inner || outer;
 }
 
 /**
@@ -226,7 +280,7 @@ export async function layeredWithHole(layers, cut, z0, z1) {
   if (!cut) return layered(layers);
   const M = await getManifold();
   let m = await layeredManifold(layers);
-  const solid = m && holeFilletSolid(M, cut, z0, z1);
+  const solid = m && await holeCutters(M, cut, z0, z1);
   if (solid) m = m.subtract(solid);
   return toGeometry(m);
 }
@@ -267,7 +321,7 @@ export async function styledParts(baseRegion, topRegion, { style = 'raised', bas
 export const textFields = (o = {}) => [
   { key: o.textKey || 'text', label: o.textLabel || 'Texto', type: o.multiline === false ? 'text' : 'textarea', default: o.text ?? 'Maria' },
   { key: o.fontKey || 'font', label: 'Fonte', type: 'font', options: fontOptions, default: o.font || 'pacifico' },
-  { key: o.sizeKey || 'size', label: 'Altura da letra', type: 'range', min: 3, max: 40, step: 0.5, unit: 'mm', default: o.size ?? 12 },
+  { key: o.sizeKey || 'size', label: 'Tamanho da letra', type: 'range', min: 3, max: 40, step: 0.5, unit: 'mm', default: o.size ?? 12 },
   { key: o.spacingKey || 'spacing', label: 'Espaçamento da letra', type: 'range', min: -3, max: 6, step: 0.1, unit: 'mm', default: o.spacing ?? 0 },
   ...(o.lineHeight === false ? [] : [
     { key: 'lineHeight', label: 'Espaçamento entre linhas', type: 'range', min: 0.6, max: 2, step: 0.05, unit: '×', default: 1 },
@@ -295,8 +349,8 @@ export const rotateIcon = (icon, deg) => (deg ? rotate(icon, (-deg * Math.PI) / 
 export const holeFields = (o = {}) => [
   { key: 'hole', label: 'Adicionar furo', type: 'toggle', default: o.enabled ?? true },
   { key: 'holeMode', label: 'Tipo', type: 'segmented', options: [
-    { value: 'ring', label: 'Argola externa' }, { value: 'simple', label: 'Argola simples' }, { value: 'inner', label: 'Furo interno' },
-  ], default: o.mode || 'ring', show: (p) => p.hole },
+    { value: 'simple', label: 'Argola simples' }, { value: 'ring', label: 'Argola unida' }, { value: 'inner', label: 'Furo interno' },
+  ], default: o.mode || 'simple', show: (p) => p.hole },
   { key: 'holeHint', type: 'note', text: 'Argola simples: só um anel, sem alterar a forma da peça. Use Posição X/Z para levá-la a qualquer lugar.',
     show: (p) => p.hole && p.holeMode === 'simple' },
   ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
@@ -307,11 +361,11 @@ export const holeFields = (o = {}) => [
 ];
 
 export const holeEdgeFields = () => [
-  { key: 'holeEdge', label: 'Borda do furo', type: 'segmented', options: [
-    { value: 'flat', label: 'Lisa' }, { value: 'round', label: 'Arredondada' },
-  ], default: 'flat', show: (p) => p.hole },
+  { key: 'holeEdge', label: 'Arredondamento', type: 'segmented', options: [
+    { value: 'none', label: 'Nenhum' }, { value: 'inner', label: 'Interno' }, { value: 'both', label: 'Ambos' },
+  ], default: 'none', show: (p) => p.hole },
   { key: 'holeFillet', label: 'Raio do arredondamento', type: 'range', min: 0.2, max: 2, step: 0.05, unit: 'mm', default: 0.8,
-    show: (p) => p.hole && p.holeEdge === 'round' },
+    show: (p) => p.hole && edgeMode(p.holeEdge) !== 'none' },
 ];
 
 export const holeMoveFields = () => [

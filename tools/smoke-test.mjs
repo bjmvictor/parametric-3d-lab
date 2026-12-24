@@ -33,7 +33,7 @@ const variants = {
   name: [{}, { baseType: 'outline', text: 'Ana Júlia' }, { baseType: 'tag', icon: 'heart', iconPos: 'left', holePos: 'top' },
     { baseType: 'badge', icon: 'star' }, { baseType: 'heart', text: 'Love', font: 'lobster' }, { baseType: 'wave', icon: 'paw', iconPos: 'top', holePos: 'right' },
     { baseType: 'circle', text: 'Bia', style: 'flush' }, { style: 'engraved', text: 'Linha 1\nLinha 2', holeMode: 'inner', holeEdge: 'round', holeFillet: 1.5 }, { holeEdge: 'round' }, { holeMode: 'simple', holeX: -3, holeZ: 6 }, { baseType: 'heart', holeMode: 'simple', holePos: 'top' }],
-  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }, { useBorder: false }, { border: 0, holeMode: 'ring' }, { text: 'Victor', useBorder: false }, { initial: 'W', useBorder: false, holeMode: 'simple' }, { useBorder: false, holeMode: 'simple', holeEdge: 'round', holeX: 5, holeZ: -8 }],
+  initial: [{}, { baseType: 'bubble' }, { baseType: 'circle', initial: 'K' }, { useBorder: false }, { border: 0, holeMode: 'ring' }, { text: 'Victor', useBorder: false }, { initial: 'W', useBorder: false, holeMode: 'simple' }, { useBorder: false, holeMode: 'simple', holeEdge: 'round', holeX: 5, holeZ: -8 }, { useBorder: false, holeEdge: 'round', holeFillet: 1 }, { text: 'Victor', useBorder: false, holeEdge: 'round', nameRot: -12, nameY: 0.7 }, { useBorder: false, nameLift: 1.2, holeEdge: 'round' }, { text: 'Victor', useBorder: false, nameLift: 2.4 }, { nameRot: 20, nameY: 0.9, holePos: 'left' }],
   flower: [{}, { petals: 12, petalShape: 'pointed', centerT: 0 }, { text: 'Gabriela', fit: false, holeMode: 'ring' }],
   cheese: [{}, { shape: 'block', through: true, bites: 6 }, { shape: 'outline', text: 'Ana\nBia', holeMode: 'simple' }, { holes: 0, bites: 0 }],
   pet: [{}, { holeEdge: 'round' }, { shape: 'circle' }, { shape: 'heart', icon: 'paw' }, { shape: 'hexagon' }, { shape: 'shield', holeMode: 'inner' }],
@@ -42,6 +42,12 @@ const variants = {
   paint: [{}, { regions: 1 }, { regions: 2, radius: 8, hole: true, aspect: 'square', zoom: 1.5, panX: 0.5 }, { regions: 1, mapping: 'luma', invert: true, pixel: 0.3 },
     { regions: 1, autoHeights: false, filaments: [{ color: '#000000', td: 0.6, z: 0 }, { color: '#ffffff', td: 2.6, z: 1.2 }] }],
 };
+// arredondamento externo, profundidade do contorno, encaixe do nome e posição do texto
+variants.name.push({ holeEdge: 'both' }, { holeMode: 'ring', holeEdge: 'both', holeFillet: 1.2 }, { holeMode: 'inner', holeEdge: 'both' });
+variants.initial.push({ holeEdge: 'both' }, { useBorder: false, holeEdge: 'both', nameLift: 1.5 },
+  { outlineDepth: 1, nameDepth: 2.5, nameInset: 0.6 }, { outlineDepth: 3, nameDepth: 1.5, nameInset: 2 }, { nameInset: 0 }, { nameOutline: 0, nameRot: 90 });
+variants.pet.push({ shape: 'shield', textZ: 6, textX: -1, holeEdge: 'both' });
+variants.spinner.push({ holeEdge: 'both' });
 let fail = 0;
 for (const m of MODELS) {
   for (const v of variants[m.id] || [{}]) {

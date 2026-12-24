@@ -1,6 +1,6 @@
 import { circle, difference, bbox, scale, translate, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
-import { addLoop, textFields, iconFields, holeMoveFields, holeEdgeFields, holeFilletSolid } from '../core/features.js';
+import { addLoop, textFields, iconFields, holeMoveFields, holeEdgeFields, holeCutters } from '../core/features.js';
 import { layered, getManifold, extrude, toGeometry } from '../core/mesh.js';
 import { withIcon, fileSafe } from './common.js';
 
@@ -100,7 +100,7 @@ export default {
     // moldura + pinos
     let frameM = extrude(M, frame, 0, T);
     for (const s of [1, -1]) frameM = frameM.add(axialPin(M, aIn - rp, rp, Ri + 0.8, s, T / 2));
-    const fillet = cut && holeFilletSolid(M, cut, 0, T);
+    const fillet = await holeCutters(M, cut, 0, T);
     if (fillet) frameM = frameM.subtract(fillet);
 
     // disco − encaixes (− texto gravado no verso, espelhado)

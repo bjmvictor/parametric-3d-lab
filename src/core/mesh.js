@@ -51,6 +51,14 @@ export function extrude(M, region, z0, z1) {
 }
 
 /** Manifold → BufferGeometry não indexada (só posição). */
+/**
+ * Topologia original do manifold (vértices + índices) de cada geometria gerada por toGeometry.
+ * A exportação usa essa malha em vez de juntar vértices por posição: onde duas partes de uma peça só se
+ * tocam num ponto, o manifold mantém vértices separados (malha válida), e juntá-los criaria uma aresta
+ * com 4 faces.
+ */
+const topology = new WeakMap();
+
 export function toGeometry(manifold) {
   if (!manifold || manifold.isEmpty()) return null;
   const { vertProperties: vp, triVerts: tv, numProp } = manifold.getMesh();
@@ -61,6 +69,10 @@ export function toGeometry(manifold) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const nv = vp.length / numProp;
+  const verts = new Float32Array(nv * 3);
+  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) verts[i * 3 + k] = vp[i * numProp + k];
+  topology.set(g, { verts, tris: new Uint32Array(tv) });
   return g;
 }
 
@@ -91,6 +103,14 @@ export function merge(geoms) {
   return list.length === 1 ? list[0] : mergeGeometries(list, false);
 }
 
+/** Geometria indexada: a malha do manifold quando existe, senão juntando vértices por posição. */
 export function indexed(g) {
+  const t = topology.get(g);
+  if (t) {
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(t.verts, 3));
+    out.setIndex(new THREE.BufferAttribute(t.tris, 1));
+    return out;
+  }
   return mergeVertices(clean(g.clone()), 1e-4);
 }

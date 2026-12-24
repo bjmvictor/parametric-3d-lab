@@ -14,6 +14,14 @@ export const MODELS = [nameKeychain, initialName, flowerKeychain, cheeseKeychain
 export const getModel = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
 
 /** Valores padrão de todos os campos de um modelo. */
+/** Atualiza valores salvos por versões antigas (projetos, links, presets). */
+export function upgrade(p) {
+  const out = { ...p };
+  if (out.holeEdge === 'round') out.holeEdge = 'inner';
+  else if (out.holeEdge === 'flat') out.holeEdge = 'none';
+  return out;
+}
+
 export function defaults(model) {
   const p = {};
   for (const g of model.groups) for (const f of g.fields) if (f.type !== 'note') p[f.key] = f.default;

@@ -24,16 +24,16 @@ export default {
       title: 'Base',
       fields: [
         { key: 'baseType', label: 'Formato', type: 'chips', options: BASE_OPTIONS, default: 'outline' },
-        { key: 'border', label: 'Largura da borda', type: 'range', min: 0.5, max: 12, step: 0.1, unit: 'mm', default: 3 },
+        { key: 'border', label: 'Largura da borda', type: 'range', min: 0.5, max: 12, step: 0.1, unit: 'mm', default: 2 },
         { key: 'bubble', label: 'Tamanho das bolhas', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'bubble' },
         { key: 'radius', label: 'Raio dos cantos', type: 'range', min: 0, max: 15, step: 0.1, unit: 'mm', default: 3, show: (p) => p.baseType === 'tag' || p.baseType === 'badge' },
-        { key: 'waveAmp', label: 'Altura da onda', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 1.2, show: (p) => p.baseType === 'wave' },
-        { key: 'waveCount', label: 'Número de ondas', type: 'range', min: 1, max: 12, step: 1, default: 4, show: (p) => p.baseType === 'wave' },
+        { key: 'waveAmp', label: 'Altura da onda', type: 'range', min: 0.2, max: 5, step: 0.1, unit: 'mm', default: 0.5, show: (p) => p.baseType === 'wave' },
+        { key: 'waveCount', label: 'Número de ondas', type: 'range', min: 1, max: 12, step: 1, default: 2, show: (p) => p.baseType === 'wave' },
         { key: 'baseT', label: 'Espessura da base', type: 'range', min: 0.8, max: 8, step: 0.1, unit: 'mm', default: 2.4 },
       ],
     },
     { title: 'Ícone', fields: iconFields({ icon: 'none' }) },
-    { title: 'Furo', fields: holeFields({ position: 'left' }) },
+    { title: 'Furo', fields: holeFields({ position: 'left', mode: 'ring' }) },
     {
       title: 'Cores',
       fields: [

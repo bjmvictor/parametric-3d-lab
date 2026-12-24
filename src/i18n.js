@@ -14,8 +14,15 @@ const store = (() => { try { return globalThis.localStorage || null; } catch { r
 function initial() {
   const saved = store?.getItem(KEY);
   if (LANGS.some((l) => l.id === saved)) return saved;
-  const nav = (globalThis.navigator?.language || 'pt').slice(0, 2).toLowerCase();
-  return LANGS.some((l) => l.id === nav) ? nav : 'pt';
+  // Idiomas preferidos do navegador/sistema, em ordem (ex.: ['pt-BR', 'en-US']); o primeiro suportado vence.
+  const nav = globalThis.navigator;
+  const prefs = [...(nav?.languages || []), nav?.language, nav?.userLanguage]
+    .concat((() => { try { return Intl.DateTimeFormat().resolvedOptions().locale; } catch { return null; } })());
+  for (const p of prefs) {
+    const id = String(p || '').slice(0, 2).toLowerCase();
+    if (LANGS.some((l) => l.id === id)) return id;
+  }
+  return 'en';
 }
 
 let lang = initial();

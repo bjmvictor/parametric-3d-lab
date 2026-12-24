@@ -70,11 +70,13 @@ export default {
         { key: 'line2', label: 'Linha 2 (telefone)', type: 'text', default: '(81) 99999-0000' },
         { key: 'font', label: 'Fonte do nome', type: 'font', options: fontOptions, default: 'luckiest-guy' },
         { key: 'font2', label: 'Fonte da linha 2', type: 'font', options: fontOptions, default: 'roboto' },
-        { key: 'size', label: 'Altura do nome', type: 'range', min: 3, max: 25, step: 0.5, unit: 'mm', default: 9 },
-        { key: 'size2', label: 'Altura da linha 2', type: 'range', min: 2, max: 12, step: 0.25, unit: 'mm', default: 3.5 },
+        { key: 'size', label: 'Tamanho do nome', type: 'range', min: 3, max: 25, step: 0.5, unit: 'mm', default: 9 },
+        { key: 'size2', label: 'Tamanho da linha 2', type: 'range', min: 2, max: 12, step: 0.25, unit: 'mm', default: 3.5 },
         { key: 'spacing', label: 'Espaçamento da letra', type: 'range', min: -2, max: 4, step: 0.1, unit: 'mm', default: 0.2 },
         { key: 'gap', label: 'Espaço entre linhas', type: 'range', min: 0, max: 10, step: 0.1, unit: 'mm', default: 2 },
         { key: 'fit', label: 'Ajustar texto ao formato', type: 'toggle', default: true },
+        { key: 'textX', label: 'Posição X (horizontal)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0 },
+        { key: 'textZ', label: 'Posição Z (vertical)', type: 'range', min: -30, max: 30, step: 0.1, unit: 'mm', default: 0 },
         { key: 'textDepth', label: 'Profundidade do texto', type: 'range', min: 0.2, max: 3, step: 0.1, unit: 'mm', default: 0.8 },
         { key: 'style', label: 'Estilo', type: 'segmented', options: STYLE_OPTIONS, default: 'raised' },
       ],
@@ -116,7 +118,8 @@ export default {
     }
     let content = union(...parts);
     content = p.fit ? fitInto(content, ...shape.area) : translate(content, -bbox(content).cx, -bbox(content).cy);
-    content = translate(content, 0, shape.cy || 0);
+    // deslocamento livre do texto (ex.: subir o nome para a parte larga do escudo)
+    content = translate(content, p.textX || 0, (shape.cy || 0) + (p.textZ || 0));
 
     const loop = addLoop(shape.region, loopFromParams(p, 'top'));
     const out = await styledParts(loop.base, difference(content, loop.hole), { style: p.style, baseT: p.baseT, topT: p.textDepth, cut: loop.cut });

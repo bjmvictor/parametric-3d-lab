@@ -146,7 +146,7 @@ export default {
       ],
     },
   ],
-  filename: () => 'pintura-filamento',
+  filename: () => t('pintura-filamento'),
 
   async build(p) {
     const M = await getManifold();

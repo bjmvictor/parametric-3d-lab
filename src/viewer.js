@@ -43,17 +43,8 @@ export class Viewer {
 
     // mesa
     this.grid = new THREE.Group();
-    const grid = new THREE.GridHelper(260, 26, 0x8a94a6, 0xc9d0db);
-    grid.rotation.x = Math.PI / 2;
-    grid.material.transparent = true;
-    grid.material.opacity = 0.55;
-    const fine = new THREE.GridHelper(260, 130, 0xdde2ea, 0xdde2ea);
-    fine.rotation.x = Math.PI / 2;
-    fine.position.z = -0.02;
-    fine.material.transparent = true;
-    fine.material.opacity = 0.5;
-    this.grid.add(fine, grid);
     scene.add(this.grid);
+    this.setTheme(document.documentElement.dataset.theme === 'dark');
 
     this.model = new THREE.Group();
     scene.add(this.model);
@@ -143,6 +134,22 @@ export class Viewer {
   boundingBox() { return new THREE.Box3().setFromObject(this.model); }
 
   /** Substitui as peças exibidas. parts: [{name, color, geometry}] */
+  /** Cores da mesa (grade) para o tema claro ou escuro. */
+  setTheme(dark) {
+    for (const c of [...this.grid.children]) { this.grid.remove(c); c.geometry.dispose(); c.material.dispose(); }
+    const [major, minor, fineC] = dark ? [0x5b6678, 0x323b4a, 0x232a36] : [0x8a94a6, 0xc9d0db, 0xdde2ea];
+    const grid = new THREE.GridHelper(260, 26, major, minor);
+    grid.rotation.x = Math.PI / 2;
+    grid.material.transparent = true;
+    grid.material.opacity = dark ? 0.8 : 0.55;
+    const fine = new THREE.GridHelper(260, 130, fineC, fineC);
+    fine.rotation.x = Math.PI / 2;
+    fine.position.z = -0.02;
+    fine.material.transparent = true;
+    fine.material.opacity = dark ? 0.7 : 0.5;
+    this.grid.add(fine, grid);
+  }
+
   setParts(parts, { fit = false } = {}) {
     for (const c of [...this.model.children]) {
       if (c.userData.edges) { c.userData.edges.geometry.dispose(); c.userData.edges.material.dispose(); }

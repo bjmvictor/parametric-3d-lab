@@ -7,6 +7,14 @@
   <meta name="description" content="Parametric 3D Lab: create personalized parametric 3D objects (keychains, tags, filament paintings) and export STL, 3MF or OBJ, free, right in the browser." />
   <link rel="icon" type="image/png" href="./favicon.png" />
   <link rel="apple-touch-icon" href="./logo-192.png" />
+  <script>
+    // tema antes de desenhar a página (evita piscar claro): escolha salva ou o modo do sistema
+    try {
+      var th = localStorage.getItem('p3dlab.theme');
+      if (th !== 'dark' && th !== 'light') th = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = th;
+    } catch (e) { /* sem armazenamento */ }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -21,6 +29,7 @@
       <span id="save-state" class="save-state"></span>
     </div>
     <div class="top-info">
+      <button id="theme" class="lang-btn theme-btn"></button>
       <button id="lang" class="lang-btn" title="Idioma" data-i18n-title="Idioma"></button>
     </div>
   </header>

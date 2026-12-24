@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Chaveiro flor: pétalas ao redor de um miolo, com o nome no centro (3 cores).
 import { union, difference, circle, ellipse, polygon, closing, fitInto, translate, bbox, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
@@ -63,7 +64,7 @@ export default {
     },
   ],
 
-  filename: (p) => fileSafe('flor_' + p.text),
+  filename: (p) => fileSafe(t('flor') + '_' + p.text),
 
   async build(p) {
     const font = await loadFont(p.font);

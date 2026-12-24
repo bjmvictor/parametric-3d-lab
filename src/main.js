@@ -1,5 +1,5 @@
 import './styles.css';
-import { getModel, defaults } from './models/index.js';
+import { getModel, defaults, upgrade } from './models/index.js';
 import { TOOLS, getTool, toolOfModel } from './tools/index.js';
 import { renderPanel, dropdown, modal, h } from './ui.js';
 import { Viewer } from './viewer.js';
@@ -101,7 +101,7 @@ function loadProject(data, { keepId }) {
   for (const [mid, p] of Object.entries(data.params || {})) {
     const m = getModel(mid);
     if (m.id !== mid) continue; // modelo desconhecido
-    const merged = { ...defaults(m), ...p };
+    const merged = { ...defaults(m), ...upgrade(p) };
     state.baseline[mid] = { ...merged };
     state.params[mid] = { ...merged };
   }
@@ -203,7 +203,7 @@ function decodeState() {
   if (data) {
     try {
       const json = new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(data)), (c) => c.charCodeAt(0)));
-      state.params[m.id] = { ...baselineOf(m), ...JSON.parse(json) };
+      state.params[m.id] = { ...baselineOf(m), ...upgrade(JSON.parse(json)) };
     } catch { /* link inválido: usa padrões */ }
   }
   return true;
@@ -235,7 +235,7 @@ function renderToolPanel() {
   const mine = tl.presets.filter((p) => p.model === state.model.id);
   const card = (pr) => {
     const m = getModel(pr.model);
-    const vals = { ...defaults(m), ...pr.params };
+    const vals = { ...defaults(m), ...upgrade(pr.params) };
     const colors = m.groups.flatMap((g) => g.fields).flatMap((f) =>
       f.type === 'color' ? [vals[f.key]] : f.type === 'filaments' ? vals[f.key].map((x) => x.color) : []);
     const b = h('button', { type: 'button', class: 'preset', title: t('Aplicar preset em "{name}"', { name: t(m.name) }) },
@@ -254,7 +254,7 @@ function applyPreset(pr) {
   const cur = state.params[m.id] || {};
   const keep = Object.fromEntries(m.groups.flatMap((g) => g.fields)
     .filter((f) => f.type === 'image' && cur[f.key]).map((f) => [f.key, cur[f.key]]));
-  state.params[m.id] = { ...defaults(m), ...keep, ...pr.params };
+  state.params[m.id] = { ...defaults(m), ...upgrade(keep), ...upgrade(pr.params) };
   selectModel(m);
   toast(t('Preset "{name}" aplicado.', { name: t(pr.name) }));
 }
@@ -281,7 +281,7 @@ function renderParams() {
     onChange: (key, value, field) => {
       if (field.type === 'color') {
         const part = state.parts.find((pt) => pt.colorKey === key);
-        if (part) { part.color = value; viewer.setColor(part.name, value); renderLegend(); }
+        if (part) { part.color = value; viewer.setColor(part.name, value); refreshLegendColors(); }
       } else rebuild();
       syncHash();
       updateHeader();
@@ -330,11 +330,83 @@ async function doBuild() {
   }
 }
 
+// cores comuns de filamento para a troca rápida
+const QUICK_COLORS = [
+  '#ffffff', '#e5e5e5', '#9ca3af', '#4b5563', '#1b1b1f', '#7f5539', '#c69c6d', '#ffd166',
+  '#ff9f1c', '#f97316', '#e63946', '#ef476f', '#ff8fab', '#ffafcc', '#c77dff', '#8338ec',
+  '#3a0ca3', '#073b4c', '#118ab2', '#4cc9f0', '#06d6a0', '#2a9d8f', '#80b918', '#2d6a4f',
+];
+let closePalette = null;
+
+/** Legenda de cores sobre o visualizador: clicar numa cor abre a paleta para trocá-la na hora. */
 function renderLegend() {
+  closePalette?.();
   const el = $('#legend');
   el.innerHTML = '';
-  for (const pt of state.extra?.legend || state.parts)
-    el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), t(pt.name)));
+  const m = state.model;
+  const colorFields = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'color').map((f) => f.key));
+  for (const pt of state.extra?.legend || state.parts) {
+    const editable = pt.colorKey && colorFields.has(pt.colorKey);
+    if (!editable) {
+      el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), t(pt.name)));
+      continue;
+    }
+    const chip = h('button', { type: 'button', class: 'chip chip-btn', title: t('Trocar a cor'), 'data-key': pt.colorKey },
+      h('i', { style: `background:${pt.color}` }), t(pt.name));
+    const wrap = h('span', { class: 'chip-wrap' }, chip);
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const wasOpen = chip.classList.contains('active');
+      closePalette?.();
+      if (!wasOpen) openPalette(wrap, chip, pt.colorKey);
+    });
+    el.append(wrap);
+  }
+}
+
+/** Atualiza só as bolinhas de cor da legenda (sem fechar a paleta aberta). */
+function refreshLegendColors() {
+  if (state.extra?.legend) return renderLegend();
+  const params = paramsOf(state.model);
+  for (const chip of document.querySelectorAll('#legend .chip-btn')) {
+    const c = params[chip.dataset.key];
+    if (c) chip.querySelector('i').style.background = c;
+  }
+  const pop = document.querySelector('#legend .palette-pop');
+  if (pop) {
+    const key = pop.closest('.chip-wrap').querySelector('.chip-btn').dataset.key;
+    const cur = String(params[key] || '').toLowerCase();
+    for (const b of pop.querySelectorAll('.sw')) b.classList.toggle('on', b.title === cur);
+  }
+}
+
+function openPalette(wrap, chip, key) {
+  const params = paramsOf(state.model);
+  const current = String(params[key] || '').toLowerCase();
+  const set = (c) => state.panel.setField(key, c);
+  const custom = h('input', { type: 'color', value: current || '#ffffff', title: t('Outra cor') });
+  custom.addEventListener('input', () => set(custom.value));
+  const grid = h('div', { class: 'palette-grid' }, QUICK_COLORS.map((c) => {
+    const b = h('button', { type: 'button', class: 'sw' + (c === current ? ' on' : ''), style: `background:${c}`, title: c });
+    b.addEventListener('click', () => { set(c); closePalette?.(); });
+    return b;
+  }));
+  const pop = h('div', { class: 'palette-pop', role: 'dialog' }, grid,
+    h('label', { class: 'palette-custom' }, custom, h('span', {}, t('Outra cor'))));
+  pop.addEventListener('click', (e) => e.stopPropagation());
+  wrap.append(pop);
+  chip.classList.add('active');
+  const onDoc = () => closePalette?.();
+  const onKey = (e) => { if (e.key === 'Escape') closePalette?.(); };
+  setTimeout(() => document.addEventListener('click', onDoc), 0);
+  document.addEventListener('keydown', onKey);
+  closePalette = () => {
+    pop.remove();
+    chip.classList.remove('active');
+    document.removeEventListener('click', onDoc);
+    document.removeEventListener('keydown', onKey);
+    closePalette = null;
+  };
 }
 
 /** Ordem de impressão / dicas que o modelo devolve (ex.: trocas de filamento). */
@@ -362,7 +434,7 @@ const exportAs = {
     showFilamentGuide();
   },
   stl: () => download(toSTL(state.parts), `${fname()}.stl`),
-  txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${fname()}-trocas.txt`),
+  txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${fname()}-${t('trocas')}.txt`),
   obj: () => download(toOBJ(named(state.parts), fname()), `${fname()}.obj`),
   png: () => {
     const a = document.createElement('a');
@@ -407,10 +479,10 @@ function separateDialog() {
         viewer.setParts(parts, { fit: true });
         toast(t('Pré-visualização das peças separadas. Altere qualquer campo para voltar ao modelo montado.'));
       } else if (kind === '3mf') {
-        download(to3MF(parts, fname(), { separate: true }), `${fname()}-pecas.3mf`);
+        download(to3MF(parts, fname(), { separate: true }), `${fname()}-${t('pecas')}.3mf`);
         toast(t('3MF exportado: uma peça por cor, cada uma no seu filamento.'));
       } else {
-        download(await toSTLZip(parts, fname()), `${fname()}-pecas.zip`);
+        download(await toSTLZip(parts, fname()), `${fname()}-${t('pecas')}.zip`);
         toast(t('ZIP exportado: um STL por peça.'));
       }
     } catch (e) {
@@ -443,7 +515,7 @@ function showFilamentGuide() {
   });
   const dont = h('input', { type: 'checkbox' });
   modal(t('3MF exportado'), h('div', { class: 'prose' },
-    h('p', {}, t('Cada cor já vai separada como peça e atribuída a um filamento. No Bambu Studio ou no OrcaSlicer, ajuste as cores dos filamentos para estas:')),
+    h('p', {}, t('Cada cor já vai separada como peça, no seu filamento e com a cor definida. Se o fatiador não mostrar as cores, ajuste os filamentos para estas:')),
     h('table', { class: 'kbd-table' }, rows),
     h('p', { class: 'muted' }, t('O fatiador não recebe a cor em si, só a posição do filamento. Se o projeto tiver menos filamentos do que cores, adicione os que faltam no painel de filamentos.')),
     h('label', { class: 'check-line' }, dont, ' ' + t('Não mostrar novamente'))),
@@ -477,6 +549,32 @@ dropdown($('#menu-help'), () => [
   { icon: 'info', label: t('Sobre o Parametric 3D Lab'), action: helpAbout },
 ]);
 
+/* ======================= TEMA (claro/escuro) ======================= */
+// Sem escolha salva, segue o modo do sistema (e acompanha quando ele muda). A lua liga o modo escuro; o sol, o claro.
+const THEME_KEY = 'p3dlab.theme';
+const themeBtn = $('#theme');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const savedTheme = () => { try { const v = localStorage.getItem(THEME_KEY); return v === 'dark' || v === 'light' ? v : null; } catch { return null; } };
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  viewer.setTheme(theme === 'dark');
+  renderThemeButton();
+}
+function renderThemeButton() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const label = t(dark ? 'Modo claro' : 'Modo escuro');
+  themeBtn.replaceChildren(icon(dark ? 'sun' : 'moon', { size: 16 }));
+  themeBtn.title = label;
+  themeBtn.setAttribute('aria-label', label);
+}
+themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* sem armazenamento */ }
+  applyTheme(next);
+});
+systemDark.addEventListener('change', (e) => { if (!savedTheme()) applyTheme(e.matches ? 'dark' : 'light'); });
+applyTheme(savedTheme() || (systemDark.matches ? 'dark' : 'light'));
+
 /* ======================= IDIOMA ======================= */
 function renderLangButton() {
   const cur = LANGS.find((l) => l.id === getLang());
@@ -489,6 +587,7 @@ renderLangButton();
 onLangChange(() => {
   applyStatic();
   renderLangButton();
+  renderThemeButton();
   renderToolPanel();
   renderParams();
   renderLegend();

@@ -55,11 +55,13 @@
 
 - **3D and 2D views:** the **2D** button shows the part from above, with outlines and width, height and thickness dimensions in mm. Drag to pan and scroll to zoom.
 - **Fonts:** 18 bundled fonts, plus any **Google Fonts** family (searched by name, via the Fontsource CDN) or your own **TTF, OTF or WOFF** file. Google Fonts work in shared links; uploaded fonts are saved in your browser.
-- **Ring:** external (with a rounded tab), **simple** (just a ring, without deforming the part, freely placed with X/Z; if it ends up floating, it snaps to the part on its own) or an internal hole, with a flat or rounded edge.
+- **Ring:** **simple** (the default: just a ring, without deforming the part, freely placed with X/Z; if it ends up floating, it snaps to the part on its own), **attached** (joined to the part with a rounded tab) or an internal hole. Rounding: none, inner (the hole) or both (the hole and the ring's outer edge).
 - **Separate parts for press-fit:** each color becomes its own part. The lower part gets a pocket with clearance and the upper one a plug with the same outline. Clearance and plug depth are adjustable; output as 3MF (one object per part, each on its own filament) or a ZIP of STLs.
-- **Export:** multicolor 3MF, STL, OBJ or PNG. In the 3MF, each color is a part with its filament already assigned (`Metadata/model_settings.config`, read by Bambu Studio and OrcaSlicer). The app shows which color goes on each filament.
-- **Languages:** English, Portuguese and Spanish, chosen in the header selector (the browser language is used on the first visit).
+- **Export:** multicolor 3MF, STL, OBJ or PNG. In the 3MF, each color is a part with its filament already assigned and its color set. Works in Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer and Anycubic Slicer (the file carries both `model_settings.config` and `Slic3r_PE_model.config`; in the Prusa-based ones, answer *Yes* when asked whether the parts are a single object). The app shows which color goes on each filament.
+- **Languages:** English, Portuguese and Spanish, chosen in the header selector. On the first visit the app follows your browser/system language, and falls back to English.
+- **Dark mode:** the moon/sun button next to the language selector switches between dark and light; until you pick one, the app follows the system theme.
 - **Projects:** save in the browser (Ctrl+S) and open later (Ctrl+O). To move to another computer, use Export and Import in the `.p3dlab.json` format (`.u3dm.json` files from older versions also open). When you import or open a project, its values become the fields' defaults.
+- **Quick colors:** click a color chip above the viewer to open a palette and swap that part's color instantly.
 - **Shareable link:** the Share button copies a link with all parameters.
 - **Panels:** on the left, the parameters (changed fields turn orange, with a ↺ arrow that resets just that field); on the right, the models and presets.
 

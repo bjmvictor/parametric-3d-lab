@@ -14,7 +14,7 @@ export default {
       fields: [
         { key: 'text', label: 'Texto (uma linha por linha)', type: 'textarea', default: 'JOÃO SILVA\n(81) 99999-0000\nRecife - PE' },
         { key: 'font', label: 'Fonte', type: 'font', options: fontOptions, default: 'roboto' },
-        { key: 'size', label: 'Altura da letra', type: 'range', min: 2, max: 15, step: 0.25, unit: 'mm', default: 5 },
+        { key: 'size', label: 'Tamanho da letra', type: 'range', min: 2, max: 15, step: 0.25, unit: 'mm', default: 5 },
         { key: 'spacing', label: 'Espaçamento da letra', type: 'range', min: -2, max: 4, step: 0.1, unit: 'mm', default: 0.2 },
         { key: 'lineHeight', label: 'Espaçamento entre linhas', type: 'range', min: 0.6, max: 2, step: 0.05, unit: '×', default: 1 },
         { key: 'align', label: 'Alinhamento', type: 'segmented', options: [
