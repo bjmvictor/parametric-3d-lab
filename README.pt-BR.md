@@ -21,7 +21,7 @@
   <a href="https://github.com/bjmvictor/parametric-3d-lab/stargazers"><img alt="Estrelas" src="https://img.shields.io/github/stars/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Último commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab?label=%C3%BAltimo%20commit" /></a>
-  <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab?label=licen%C3%A7a" /></a>
+  <a href="LICENSE"><img alt="Licença GPL-3.0" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab?label=licen%C3%A7a" /></a>
   <img alt="Idiomas" src="https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-blue" />
 </p>
 
@@ -129,6 +129,11 @@ Para formas que não são extrusões (como os pinos do spinner), use `getManifol
 
 ## Licença
 
-O código do Parametric 3D Lab é distribuído sob a [licença MIT](LICENSE).
+Copyright © 2026 Benjamin Victor.
 
-As fontes em `public/fonts/` vêm do Google Fonts (via Fontsource) e usam a licença SIL Open Font License 1.1.
+O Parametric 3D Lab é software livre, distribuído sob a [Licença Pública Geral GNU (GPL)](LICENSE), versão 3 ou, a seu critério, qualquer versão posterior. Você pode usar, estudar, modificar e compartilhar, inclusive comercialmente, mas quem distribuir uma versão dele, modificada ou não, precisa oferecer o código-fonte sob a mesma licença. O programa não tem garantia.
+
+- **Os objetos que você cria são seus.** A licença vale para o app, não para os arquivos exportados.
+- As versões até a v1.0.1 foram publicadas sob a licença MIT e continuam disponíveis nela.
+
+As fontes em `public/fonts/` vêm do Google Fonts (via Fontsource) e usam a licença SIL Open Font License 1.1, exceto Luckiest Guy, Permanent Marker e Yellowtail, que usam a Apache License 2.0.

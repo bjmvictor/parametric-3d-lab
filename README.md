@@ -20,7 +20,7 @@
   <a href="https://github.com/bjmvictor/parametric-3d-lab/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Last commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab" /></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab" /></a>
+  <a href="LICENSE"><img alt="GPL-3.0 License" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab" /></a>
   <img alt="Languages" src="https://img.shields.io/badge/languages-EN%20%7C%20PT%20%7C%20ES-blue" />
 </p>
 
@@ -128,6 +128,11 @@ For shapes that are not extrusions (like the spinner's pins), use `getManifold()
 
 ## License
 
-Parametric 3D Lab's source code is released under the [MIT License](LICENSE).
+Copyright © 2026 Benjamin Victor.
 
-The fonts in `public/fonts/` come from Google Fonts (via Fontsource) and use the SIL Open Font License 1.1.
+Parametric 3D Lab is free software, released under the [GNU General Public License](LICENSE), version 3 or (at your option) any later version. You may use, study, change and share it, including commercially, but anyone who distributes a version of it, modified or not, must provide the source code under the same license. It comes with no warranty.
+
+- **The objects you create are yours.** The license covers the app, not the files it exports.
+- Releases up to v1.0.1 were published under the MIT License and remain available under it.
+
+The fonts in `public/fonts/` come from Google Fonts (via Fontsource) and use the SIL Open Font License 1.1, except Luckiest Guy, Permanent Marker and Yellowtail, which use the Apache License 2.0.

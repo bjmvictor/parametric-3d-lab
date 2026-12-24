@@ -35,7 +35,8 @@ const HELP = {
       </ul>`,
     about: `
       <p><b>Parametric 3D Lab</b>: ferramentas gratuitas e de código aberto para criar objetos 3D paramétricos, direto no navegador. Não precisa de conta, e seus modelos não são enviados para nenhum servidor.</p>
-      <p>Feito com Three.js, opentype.js, Clipper e manifold-3d. As fontes incluídas são do Google Fonts (licença SIL OFL); as fontes extras do Google Fonts vêm da CDN do Fontsource.</p>`,
+      <p>Feito com Three.js, opentype.js, Clipper e manifold-3d. As fontes incluídas são do Google Fonts (licenças SIL OFL e Apache 2.0); as fontes extras do Google Fonts vêm da CDN do Fontsource.</p>
+      <p>© 2026 Benjamin Victor. Software livre sob a licença <a href="https://github.com/bjmvictor/parametric-3d-lab/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> ou posterior, sem garantia. <a href="https://github.com/bjmvictor/parametric-3d-lab" target="_blank" rel="noopener">Ver o código-fonte</a>. Os objetos que você cria são seus.</p>`,
   },
   en: {
     usage: `
@@ -70,7 +71,8 @@ const HELP = {
       </ul>`,
     about: `
       <p><b>Parametric 3D Lab</b>: free, open-source tools to create parametric 3D objects right in the browser. No account needed, and your models are never sent to any server.</p>
-      <p>Built with Three.js, opentype.js, Clipper and manifold-3d. Bundled fonts come from Google Fonts (SIL OFL license); extra Google Fonts are loaded from the Fontsource CDN.</p>`,
+      <p>Built with Three.js, opentype.js, Clipper and manifold-3d. Bundled fonts come from Google Fonts (SIL OFL and Apache 2.0 licenses); extra Google Fonts are loaded from the Fontsource CDN.</p>
+      <p>© 2026 Benjamin Victor. Free software under the <a href="https://github.com/bjmvictor/parametric-3d-lab/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> license or later, with no warranty. <a href="https://github.com/bjmvictor/parametric-3d-lab" target="_blank" rel="noopener">View the source code</a>. The objects you create are yours.</p>`,
   },
   es: {
     usage: `
@@ -105,7 +107,8 @@ const HELP = {
       </ul>`,
     about: `
       <p><b>Parametric 3D Lab</b>: herramientas gratuitas y de código abierto para crear objetos 3D paramétricos directamente en el navegador. No necesitas cuenta y tus modelos nunca se envían a ningún servidor.</p>
-      <p>Hecho con Three.js, opentype.js, Clipper y manifold-3d. Las fuentes incluidas son de Google Fonts (licencia SIL OFL); las fuentes extra de Google Fonts se cargan desde la CDN de Fontsource.</p>`,
+      <p>Hecho con Three.js, opentype.js, Clipper y manifold-3d. Las fuentes incluidas son de Google Fonts (licencias SIL OFL y Apache 2.0); las fuentes extra de Google Fonts se cargan desde la CDN de Fontsource.</p>
+      <p>© 2026 Benjamin Victor. Software libre bajo la licencia <a href="https://github.com/bjmvictor/parametric-3d-lab/blob/master/LICENSE" target="_blank" rel="noopener">GPL-3.0</a> o posterior, sin garantía. <a href="https://github.com/bjmvictor/parametric-3d-lab" target="_blank" rel="noopener">Ver el código fuente</a>. Los objetos que creas son tuyos.</p>`,
   },
 };
 
