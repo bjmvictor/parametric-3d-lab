@@ -264,6 +264,7 @@ export class Viewer {
       this.fill(g, parts);
     }
     this.model.visible = !parts;
+    if (!parts) this.onPreviewEnd?.();
   }
   get previewing() { return this.preview.children.length > 0; }
 

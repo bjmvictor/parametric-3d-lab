@@ -71,6 +71,17 @@ for (const m of MODELS) {
       if (m.separable !== false && parts.filter((x) => x.geometry).length > 1) {
         const sep = await separateParts(parts, { clearance: 0.15, depth: 1 });
         to3MF(sep, 'x', { separate: true }); await toSTLZip(sep, 'x');
+        // cada combinação de cores que ficam juntas: malhas fechadas e a cor escolhida sozinha na peça dela
+        const names = parts.filter((x) => x.geometry).map((x) => x.name);
+        if (names.length > 2) for (const alone of names) {
+          const keep = names.filter((n) => n !== alone);
+          const g = await separateParts(parts, { keep });
+          const open = g.reduce((s, x) => s + check(x.geometry).open, 0);
+          if (g.length !== names.length || g.filter((x) => x.name === alone && g.some((y) => y !== x && y.piece === x.piece)).length || open) {
+            fail++; console.log(`ERR separar só ${alone}: ${open} arestas abertas`);
+          }
+          console.log(`    só ${alone}: ${[...new Set(g.map((x) => x.piece))].map((k) => g.filter((x) => x.piece === k).map((x) => x.name).join('+')).join(' | ')}`);
+        }
         console.log(`    separadas: ${sep.map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`).join(' ')}`);
       }
     } catch (e) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}`, e.stack); }

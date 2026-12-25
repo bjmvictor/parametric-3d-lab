@@ -15,7 +15,7 @@ import { helpHTML } from './help.js';
 import { t, num, LANGS, getLang, setLang, onLangChange, applyStatic, locale } from './i18n.js';
 import { canDonate, donateDialog } from './donate.js';
 import { separateParts } from './export/separate.js';
-import { renderCommunity } from './community/gallery.js';
+import { renderCommunity, openGallery } from './community/gallery.js';
 import { shareable } from './community/schema.js';
 
 const $ = (s) => document.querySelector(s);
@@ -345,7 +345,7 @@ function renderItems() {
       return b;
     };
     return h('div', { class: 'item' + (on ? ' on' : '') }, main, h('div', { class: 'item-acts' },
-      act('copy', t('Duplicar objeto'), () => duplicateItem(it)),
+      act('copy', `${t('Duplicar objeto')} (Ctrl+D)`, () => duplicateItem(it)),
       many ? act('x', t('Remover objeto'), () => removeItem(it)) : null));
   }), (() => {
     const add = h('button', { type: 'button', class: 'item-add', title: t('Adicionar outro objeto'), 'data-focus': 'add' }, icon('plus', { size: 20 }), h('span', {}, t('Adicionar')));
@@ -401,9 +401,10 @@ function insertItem(it, index) {
 const addItem = () => insertItem(newItem(state.model), state.items.length);
 const duplicateItem = (src) => insertItem(newItem(src.model, structuredClone({ params: src.params, baseline: src.baseline })), state.items.indexOf(src) + 1);
 
-function removeItem(it) {
-  if (state.items.length < 2) return;
-  if (Object.keys(itemDiff(it)).length && !confirm(t('Remover "{name}"? Os ajustes dele serão perdidos.', { name: itemLabel(it) }))) return;
+function removeItem(it, { ask = false } = {}) {
+  if (state.items.length < 2) { if (ask) toast(t('Este é o único objeto. Adicione outro antes de remover.')); return; }
+  const changed = Object.keys(itemDiff(it)).length > 0;
+  if ((ask || changed) && !confirm(t(changed ? 'Remover "{name}"? Os ajustes dele serão perdidos.' : 'Remover "{name}"?', { name: itemLabel(it) }))) return;
   const i = state.items.indexOf(it);
   state.items.splice(i, 1);
   viewer.setPreview(null);
@@ -736,66 +737,148 @@ dropdown($('#export'), exportItems, { align: 'right', up: true });
 
 /* ======================= PEÇAS SEPARADAS PARA ENCAIXE ======================= */
 const SEP_KEY = 'p3dlab.separate';
-/** Peças de encaixe de todos os objetos, uma coluna por objeto. Os que não podem ser separados vão montados. */
+const sepSaved = () => { try { return JSON.parse(localStorage.getItem(SEP_KEY)) || {}; } catch { return {}; } };
+/** Partes do objeto que ficam juntas numa peça só (o resto sai separado). Lembra a última escolha de cada modelo. */
+const keptParts = (it) => {
+  const names = it.parts.map((p) => p.name);
+  return (it.keep ?? sepSaved().keep?.[it.model.id] ?? []).filter((n) => names.includes(n));
+};
+const splits = (it, keep = keptParts(it)) => itemSeparable(it) && keep.length < it.parts.length;
+
+/** Peças de encaixe de todos os objetos, uma coluna por objeto. Os que não são separados vão montados. */
 async function separateAll(opts) {
-  if (state.items.length === 1) return named(await separateParts(state.parts, opts));
-  const names = objectNames(), columns = [];
+  const names = objectNames(), many = state.items.length > 1, columns = [];
   for (const [i, it] of state.items.entries()) {
-    columns.push(itemSeparable(it)
-      ? named(await separateParts(it.parts, opts)).map((p) => ({ ...p, name: `${names[i]} · ${p.name}` }))
-      : named(it.parts).map((p) => ({ ...p, name: `${names[i]} · ${p.name}`, object: it.id, objectName: names[i] })));
+    const label = (s) => (many ? `${names[i]} · ${s}` : s);
+    if (!splits(it)) {
+      columns.push(named(it.parts).map((p) => ({ ...p, name: label(p.name), object: it.id, objectName: names[i] })));
+      continue;
+    }
+    const parts = named(await separateParts(it.parts, { ...opts, keep: keptParts(it) }));
+    columns.push(parts.map((p) => ({
+      ...p, name: label(p.name), object: `${it.id}/${p.piece}`,
+      objectName: label(parts.filter((x) => x.piece === p.piece).map((x) => x.name).join(' + ')),
+    })));
   }
+  if (!many) return columns[0];
   const at = arrange(columns.map((c) => footprint(c.map((p) => p.geometry))));
   return columns.flatMap((c, i) => c.map((p) => ({ ...p, geometry: translated(p.geometry, ...at[i]) })));
 }
+
+const exportSeparated = {
+  '3mf': (parts) => {
+    download(to3MF(parts, fname(), { separate: true }), `${fname()}-${t('pecas')}.3mf`);
+    toast(t('3MF exportado: cada peça é um objeto, com as cores nos seus filamentos.'));
+  },
+  stl: async (parts) => {
+    download(await toSTLZip(parts, fname()), `${fname()}-${t('pecas')}.zip`);
+    toast(t('ZIP exportado: um STL por peça.'));
+  },
+};
+
 function separateDialog() {
-  const saved = { clearance: 0.15, depth: 1, flip: true, ...JSON.parse(localStorage.getItem(SEP_KEY) || '{}') };
+  const saved = { clearance: 0.15, depth: 1, flip: true, ...sepSaved() };
   const num = (v, min, max, step) => h('input', { type: 'number', value: v, min, max, step });
   const clearance = num(saved.clearance, 0, 1, 0.05);
   const depth = num(saved.depth, 0, 5, 0.1);
   const flip = h('input', { type: 'checkbox' });
   flip.checked = saved.flip;
+
+  // quais cores saem separadas; com um objeto de duas cores não há o que escolher
+  const single = state.items.length === 1;
+  const names = objectNames();
+  const choices = state.items.map((it, i) => ({ it, name: names[i] })).filter(({ it }) => itemSeparable(it) && !(single && it.parts.length < 3));
+  for (const c of choices) {
+    let keep = keptParts(c.it);
+    if (single && !splits(c.it, keep)) keep = []; // tudo junto não separa nada: volta ao padrão
+    c.boxes = c.it.parts.map((p) => {
+      const box = h('input', { type: 'checkbox' });
+      box.checked = !keep.includes(p.name);
+      box.addEventListener('change', () => { problem.hidden = true; });
+      return { p, box };
+    });
+  }
+  const problem = h('p', { class: 'com-error', role: 'alert', hidden: true }, t('Marque pelo menos uma cor para separar.'));
+  const choose = choices.length ? h('div', { class: 'sep-parts' },
+    h('b', {}, t('Quais cores separar?')),
+    choices.map((c) => h('div', { role: 'group', 'aria-label': c.name },
+      single ? null : h('small', { class: 'muted' }, c.name),
+      h('div', { class: 'sep-list' }, c.boxes.map(({ p, box }) => h('label', { class: 'sep-part' }, box,
+        h('span', { class: 'swatch-inline', style: `background:${p.color}` }), t(p.name)))))),
+    h('p', { class: 'muted' }, t('As desmarcadas ficam juntas numa peça só. Se não se encostarem, saem como peças diferentes.')),
+    problem) : null;
+
+  /** Guarda as escolhas; null se não sobrar nada para separar. */
   const read = () => {
+    const keeps = choices.map((c) => c.boxes.filter((b) => !b.box.checked).map((b) => b.p.name));
+    if (choices.length && !choices.some((c, i) => splits(c.it, keeps[i]))) { problem.hidden = false; return null; }
+    const keep = { ...sepSaved().keep };
+    choices.forEach((c, i) => { c.it.keep = keeps[i]; keep[c.it.model.id] = keeps[i]; });
+    if (single && !choices.length) state.active.keep = [];
     const o = { clearance: Math.max(0, +clearance.value || 0), depth: Math.max(0, +depth.value || 0), flip: flip.checked };
-    localStorage.setItem(SEP_KEY, JSON.stringify(o));
+    try { localStorage.setItem(SEP_KEY, JSON.stringify({ ...o, keep })); } catch { /* sem armazenamento */ }
     return o;
   };
-  const run = async (kind) => {
-    try {
-      toast(t('Separando as peças…'));
-      const parts = await separateAll(read());
-      if (kind === 'preview') {
-        showCompare(false);
-        set2D(false);
-        viewer.setPreview(parts);
-        viewer.setMarker(null);
-        viewer.fit();
-        toast(t('Pré-visualização das peças separadas. Altere qualquer campo para voltar ao modelo montado.'));
-      } else if (kind === '3mf') {
-        download(to3MF(parts, fname(), { separate: true }), `${fname()}-${t('pecas')}.3mf`);
-        toast(t('3MF exportado: uma peça por cor, cada uma no seu filamento.'));
-      } else {
-        download(await toSTLZip(parts, fname()), `${fname()}-${t('pecas')}.zip`);
-        toast(t('ZIP exportado: um STL por peça.'));
+  const revisions = () => state.items.map((it) => `${it.id}:${it.rev}`).join();
+  const run = (kind) => {
+    const opts = read();
+    if (!opts) return false; // mantém a janela aberta
+    (async () => {
+      try {
+        toast(t('Separando as peças…'));
+        const rev = revisions();
+        const parts = await separateAll(opts);
+        if (kind !== 'preview') await exportSeparated[kind](parts);
+        else if (rev === revisions()) { // o modelo pode ter mudado enquanto separava
+          showCompare(false);
+          set2D(false);
+          viewer.setPreview(parts);
+          viewer.setMarker(null);
+          viewer.fit();
+          showPreviewBar(parts);
+        }
+      } catch (e) {
+        console.error(e);
+        alert(t('Não foi possível separar as peças:') + ' ' + (e.message || e));
       }
-    } catch (e) {
-      console.error(e);
-      alert(t('Não foi possível separar as peças:') + ' ' + (e.message || e));
-    }
+    })();
+    return true;
   };
   modal(t('Peças separadas para encaixe'), h('div', { class: 'sep-form prose' },
-    h('p', {}, t('Cada cor vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima ganha um pino com o mesmo contorno, que encaixa nele. Imprima cada peça na sua cor e encaixe depois.')),
+    h('p', {}, t('Cada cor marcada vira uma peça própria. A peça de baixo ganha um rebaixo com folga e a de cima ganha um encaixe com o mesmo contorno, que entra nele. Imprima as peças e encaixe depois.')),
+    choose,
     h('div', { class: 'row' },
       h('label', { class: 'modal-field' }, t('Folga do encaixe (mm)'), clearance),
-      h('label', { class: 'modal-field' }, t('Profundidade do pino (mm)'), depth)),
+      h('label', { class: 'modal-field' }, t('Profundidade do encaixe (mm)'), depth)),
     h('label', { class: 'check-line' }, flip, ' ' + t('Virar as peças coloridas (face de cima apoiada na mesa)')),
     h('p', { class: 'muted' }, t('Folga de 0,1 a 0,2 mm dá um encaixe justo na maioria das impressoras. Se ficar apertado, aumente a folga.'))),
   [
-    { label: t('Pré-visualizar'), action: () => { run('preview'); } },
-    { label: 'STL (ZIP)', action: () => { run('stl'); } },
-    { label: t('Baixar 3MF'), primary: true, action: () => { run('3mf'); } },
+    { label: t('Pré-visualizar'), action: () => run('preview') },
+    { label: 'STL (ZIP)', action: () => run('stl') },
+    { label: t('Baixar 3MF'), primary: true, action: () => run('3mf') },
   ]);
 }
+
+/** Barra da pré-visualização: exporta exatamente o que está na tela, sem abrir a janela de novo. */
+function showPreviewBar(parts) {
+  const pieces = [...new Map(parts.map((p) => [p.object, p.objectName])).values()];
+  const btn = (cls, ic, label, fn) => {
+    const b = h('button', { type: 'button', class: cls }, icon(ic, { size: 15 }), label);
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const close = h('button', { type: 'button', class: 'modal-x', title: t('Voltar ao modelo montado'), 'aria-label': t('Voltar ao modelo montado') }, icon('x', { size: 16 }));
+  close.addEventListener('click', () => { restoreView(); viewer.fit(); });
+  $('#toast').hidden = true;
+  $('#preview-bar').replaceChildren(
+    h('div', { class: 'pv-info' }, h('b', {}, t('Pré-visualização: {n} peças', { n: pieces.length })), h('small', { title: pieces.join(' | ') }, pieces.join(' | '))),
+    btn('ghost', 'sliders-horizontal', t('Ajustar'), whenReady(separateDialog)),
+    btn('ghost', 'download', 'STL (ZIP)', whenReady(() => exportSeparated.stl(parts))),
+    btn('primary', 'download', t('Exportar 3MF'), whenReady(() => exportSeparated['3mf'](parts))),
+    close);
+  $('#preview-bar').hidden = false;
+}
+viewer.onPreviewEnd = () => { $('#preview-bar').hidden = true; };
 
 /** Depois de exportar o 3MF: mostra qual cor vai em cada filamento do fatiador. */
 function showFilamentGuide(parts) {
@@ -1009,9 +1092,24 @@ function drawCompare() {
   new ResizeObserver(drawCompare).observe(wrap);
 }
 
+/** O foco está num campo em que Delete apaga texto? */
+const typing = (el) => el.isContentEditable || el.matches?.('textarea, select, input:not([type=range], [type=checkbox], [type=radio], [type=color], [type=button])');
 document.addEventListener('keydown', (e) => {
+  const inDialog = !!document.querySelector('dialog[open]');
+  if (e.key === 'Delete' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+    if (e.repeat || inDialog || typing(e.target)) return;
+    e.preventDefault();
+    removeItem(state.active, { ask: true });
+    return;
+  }
   if (!(e.ctrlKey || e.metaKey)) return;
   const k = e.key.toLowerCase();
+  if (!e.shiftKey && !e.altKey && ['d', 'k', 'l'].includes(k)) {
+    e.preventDefault(); // no navegador: favoritos, busca e barra de endereço
+    if (e.repeat || inDialog) return;
+    k === 'd' ? duplicateItem(state.active) : openGallery(community);
+    return;
+  }
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }
   else if (k === 'o') { e.preventDefault(); openSaved(); }
   else if (k === 'e') { e.preventDefault(); exportAs['3mf'](); }

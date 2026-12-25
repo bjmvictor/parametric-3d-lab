@@ -431,6 +431,24 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .sep-form { display: grid; gap: 12px; }
 .sep-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sep-form .modal-field input { width: 100%; }
+.sep-parts { display: grid; gap: 8px; font-size: 13px; }
+.sep-parts p { margin: 0; }
+.sep-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sep-part { display: flex; align-items: center; gap: 7px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+.sep-part:hover { border-color: var(--line-strong); }
+.sep-part:has(input:checked) { border-color: var(--accent); }
+
+/* ---------- pré-visualização das peças separadas ---------- */
+.preview-bar { position: absolute; z-index: 4; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100% - 24px); padding: 8px 8px 8px 14px; background: var(--card); border: 1px solid var(--accent); border-radius: 12px; box-shadow: var(--shadow); font-size: 13px; }
+.preview-bar[hidden] { display: none; }
+.preview-bar button { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pv-info { display: grid; min-width: 0; }
+.pv-info small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .preview-bar { flex-wrap: wrap; }
+  .pv-info { flex: 1 1 100%; }
+}
 
 /* ---------- fontes personalizadas ---------- */
 .font-list .font-sep { height: 1px; background: var(--line); margin: 4px 0; }
@@ -486,7 +504,7 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .com-form { display: grid; gap: 12px; }
 .com-form p { margin: 0; line-height: 1.45; }
 .com-form input, .com-form select { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 14px; color: var(--ink); width: 100%; background: var(--card); }
-.com-form .com-error { color: var(--changed); font-size: 13px; }
+.com-form .com-error, .sep-form .com-error { color: var(--changed); font-size: 13px; }
 
 /* ---------- tema escuro ---------- */
 :root[data-theme='dark'] {

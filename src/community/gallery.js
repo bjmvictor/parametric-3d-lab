@@ -70,7 +70,7 @@ export async function renderCommunity(root, ctx) {
     const all = await load();
     const mine = all.filter((e) => e.model === ctx.modelId()).slice(0, 4);
     if (all.length) {
-      const b = h('button', { type: 'button', class: 'ghost small' }, icon('globe', { size: 14 }), t('Ver todos ({n})', { n: all.length }));
+      const b = h('button', { type: 'button', class: 'ghost small', title: 'Ctrl+K' }, icon('globe', { size: 14 }), t('Ver todos ({n})', { n: all.length }));
       b.addEventListener('click', () => galleryDialog(all, ctx));
       actions.unshift(b);
     }
@@ -80,6 +80,13 @@ export async function renderCommunity(root, ctx) {
     body = h('p', { class: 'muted' }, t('A biblioteca da comunidade está indisponível agora.'));
   }
   if (run === root._run) root.replaceChildren(body, h('div', { class: 'com-actions' }, actions));
+}
+
+/** Abre a galeria direto (atalho do teclado), de qualquer modelo. */
+export async function openGallery(ctx) {
+  let all;
+  try { all = await load(); } catch { ctx.toast(t('A biblioteca da comunidade está indisponível agora.')); return; }
+  if (!document.querySelector('dialog[open]')) galleryDialog(all, ctx);
 }
 
 const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -94,7 +101,7 @@ function galleryDialog(all, ctx) {
     const words = fold(q.value).split(/\s+/).filter(Boolean);
     const found = all.filter((e) => (!cat || e.category === cat)
       && words.every((w) => fold([...Object.values(e.name), ...Object.values(e.description), e.author.name, ...e.tags].join(' ')).includes(w)));
-    grid.replaceChildren(...(found.length ? found.map((e) => card(e, ctx, () => m.close())) : [h('p', { class: 'muted' }, t('Nenhum modelo encontrado.'))]));
+    grid.replaceChildren(...(found.length ? found.map((e) => card(e, ctx, () => m.close())) : [h('p', { class: 'muted' }, t(all.length ? 'Nenhum modelo encontrado.' : 'Ainda não há modelos da comunidade. O primeiro pode ser o seu!'))]));
     [...chips.children].forEach((b, i) => { b.classList.toggle('on', used[i].value === cat); b.setAttribute('aria-pressed', String(used[i].value === cat)); });
   };
   for (const c of used) {
@@ -108,6 +115,7 @@ function galleryDialog(all, ctx) {
       h('a', { href: `${REPO}/issues/new?template=denuncia.yml`, target: '_blank', rel: 'noopener noreferrer' }, t('Denunciar um modelo')))));
   m.el.classList.add('com-modal');
   update();
+  q.focus();
 }
 
 const savedAuthor = () => { try { return JSON.parse(localStorage.getItem(AUTHOR_KEY)) || {}; } catch { return {}; } };

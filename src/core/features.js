@@ -361,8 +361,6 @@ export const holeFields = (o = {}) => [
   { key: 'holeMode', label: 'Tipo', type: 'segmented', options: [
     { value: 'simple', label: 'Argola simples' }, { value: 'ring', label: 'Argola unida' }, { value: 'inner', label: 'Furo interno' },
   ], default: o.mode || 'simple', show: (p) => p.hole },
-  { key: 'holeHint', type: 'note', text: 'Argola simples: só um anel, sem alterar a forma da peça. Use Posição X/Z para levá-la a qualquer lugar.',
-    show: (p) => p.hole && p.holeMode === 'simple' },
   ...(o.fixedPos ? [] : [{ key: 'holePos', label: 'Posição', type: 'segmented', options: HOLE_POS_OPTIONS, default: o.position || 'left', show: (p) => p.hole }]),
   { key: 'holeD', label: 'Diâmetro', type: 'range', min: 2, max: 12, step: 0.1, unit: 'mm', default: o.diameter ?? 4.5, show: (p) => p.hole },
   { key: 'holeWall', label: 'Parede', type: 'range', min: 1, max: 6, step: 0.1, unit: 'mm', default: o.wall ?? 2, show: (p) => p.hole },

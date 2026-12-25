@@ -11,7 +11,7 @@ const HELP = {
         <li>Ligue <b>Explodir cores</b> para ver cada cor separada. Isso muda só a visualização, não o arquivo exportado.</li>
         <li>Campos alterados ficam <span class="hl">destacados</span>. Clique na seta de voltar ao lado para voltar só aquele campo ao padrão.</li>
         <li>Use o botão <b>2D</b> para ver a peça de cima com as medidas em mm.</li>
-        <li>Clique em <b>Exportar</b> e escolha o formato. O <b>3MF</b> já separa as cores em peças; <b>Peças separadas</b> gera peças de encaixe para imprimir cada cor à parte.</li>
+        <li>Clique em <b>Exportar</b> e escolha o formato. O <b>3MF</b> já separa as cores em peças; <b>Peças separadas</b> gera peças de encaixe, e você escolhe quais cores saem à parte.</li>
         <li>Use <b>Arquivo → Salvar</b> para guardar o projeto neste navegador, ou <b>Exportar projeto</b> para levá-lo a outro computador.</li>
       </ol>
       <p>No seletor de fonte você pode adicionar fontes do <b>Google Fonts</b> ou enviar um arquivo seu (TTF, OTF ou WOFF).</p>
@@ -22,6 +22,9 @@ const HELP = {
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Salvar como…</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Abrir projeto salvo</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Exportar 3MF</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicar o objeto selecionado</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Remover o objeto selecionado (pede confirmação)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Abrir os modelos da comunidade</td></tr>
         <tr><td>Arrastar / roda do mouse</td><td>Girar / zoom na visualização (na vista 2D, arrastar move)</td></tr>
         <tr><td>Botão direito + arrastar</td><td>Mover a visualização</td></tr>
       </table>`,
@@ -47,7 +50,7 @@ const HELP = {
         <li>Turn on <b>Explode colors</b> to see each color separately. This only changes the preview, not the exported file.</li>
         <li>Changed fields are <span class="hl">highlighted</span>. Click the reset arrow next to one to restore just that field.</li>
         <li>Use the <b>2D</b> button to see the part from above with its dimensions in mm.</li>
-        <li>Click <b>Export</b> and choose a format. <b>3MF</b> already splits colors into parts; <b>Separate parts</b> creates press-fit pieces so each color can be printed on its own.</li>
+        <li>Click <b>Export</b> and choose a format. <b>3MF</b> already splits colors into parts; <b>Separate parts</b> creates press-fit pieces, and you choose which colors are split off.</li>
         <li>Use <b>File → Save</b> to keep the project in this browser, or <b>Export project</b> to take it to another computer.</li>
       </ol>
       <p>In the font picker you can add fonts from <b>Google Fonts</b> or upload your own file (TTF, OTF or WOFF).</p>
@@ -58,6 +61,9 @@ const HELP = {
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save as…</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open saved project</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Export 3MF</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicate the selected object</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Remove the selected object (asks first)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Open the community models</td></tr>
         <tr><td>Drag / mouse wheel</td><td>Rotate / zoom the view (in 2D view, dragging pans)</td></tr>
         <tr><td>Right button + drag</td><td>Pan the view</td></tr>
       </table>`,
@@ -83,7 +89,7 @@ const HELP = {
         <li>Activa <b>Separar colores</b> para ver cada color por separado. Solo cambia la vista, no el archivo exportado.</li>
         <li>Los campos modificados quedan <span class="hl">resaltados</span>. Haz clic en la flecha de al lado para restaurar solo ese campo.</li>
         <li>Usa el botón <b>2D</b> para ver la pieza desde arriba con sus medidas en mm.</li>
-        <li>Haz clic en <b>Exportar</b> y elige el formato. El <b>3MF</b> ya separa los colores en piezas; <b>Piezas separadas</b> genera piezas de encaje para imprimir cada color por separado.</li>
+        <li>Haz clic en <b>Exportar</b> y elige el formato. El <b>3MF</b> ya separa los colores en piezas; <b>Piezas separadas</b> genera piezas de encaje, y tú eliges qué colores salen aparte.</li>
         <li>Usa <b>Archivo → Guardar</b> para guardar el proyecto en este navegador, o <b>Exportar proyecto</b> para llevarlo a otro equipo.</li>
       </ol>
       <p>En el selector de fuente puedes añadir fuentes de <b>Google Fonts</b> o subir un archivo propio (TTF, OTF o WOFF).</p>
@@ -94,6 +100,9 @@ const HELP = {
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Guardar como…</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Abrir proyecto guardado</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Exportar 3MF</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicar el objeto seleccionado</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Quitar el objeto seleccionado (pide confirmación)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Abrir los modelos de la comunidad</td></tr>
         <tr><td>Arrastrar / rueda del ratón</td><td>Girar / zoom en la vista (en la vista 2D, arrastrar mueve)</td></tr>
         <tr><td>Botón derecho + arrastrar</td><td>Mover la vista</td></tr>
       </table>`,
