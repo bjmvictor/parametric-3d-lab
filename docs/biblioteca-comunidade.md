@@ -65,7 +65,7 @@ O nome da pasta é o `id`: letras minúsculas sem acento, números e hífen, de 
 | `schema` | sim | Versão deste formato. Hoje, `1` |
 | `id` | sim | Igual ao nome da pasta |
 | `type` | sim | `preset` ou `shape` |
-| `name` | sim | Ao menos um idioma (`pt`, `en` ou `es`), até 40 caracteres |
+| `name` | sim | Ao menos um idioma (`pt`, `en`, `es`, `fr`, `de`, `zh`, `ja` ou `ko`), até 40 caracteres |
 | `description` | sim | Ao menos um idioma, até 160 caracteres |
 | `category` | sim | `nomes`, `animais`, `esportes`, `datas`, `escola`, `casa` ou `outros` |
 | `tags` | não | Até 6 |

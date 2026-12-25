@@ -5,6 +5,7 @@ import { t, num } from './i18n.js';
 import { SCALE } from './core/geom2d.js';
 import { icon } from './icons.js';
 import { fileToDataURL } from './core/image.js';
+import { fileToShapes, decodeShapes } from './core/trace.js';
 import { snapZ, layerAt, stackColor } from './core/layers.js';
 
 const h = (tag, attrs = {}, ...children) => {
@@ -86,6 +87,32 @@ function optionsControl(f, value, set, cls, params = {}) {
       }
     };
   }
+  return wrap;
+}
+
+/** Botões em que dá para marcar mais de uma opção; o valor é a lista separada por vírgulas, na ordem das opções. */
+function multiControl(f, value, set, params) {
+  const wrap = h('div', { class: 'chips' });
+  const picked = new Set(String(value).split(',').filter(Boolean));
+  const buttons = f.options.map((o) => {
+    const mark = h('span', { class: 'multi-mark' });
+    const b = h('button', { type: 'button' }, mark, t(o.label));
+    const paint = () => {
+      const yes = picked.has(o.value);
+      b.classList.toggle('on', yes);
+      b.setAttribute('aria-pressed', String(yes));
+      mark.replaceChildren(icon(yes ? 'check' : 'plus', { size: 12, stroke: 2.6 }));
+    };
+    b.addEventListener('click', () => {
+      picked.has(o.value) ? picked.delete(o.value) : picked.add(o.value);
+      paint();
+      set(f.options.filter((x) => picked.has(x.value)).map((x) => x.value).join(','));
+    });
+    paint();
+    wrap.append(b);
+    return { o, b };
+  });
+  wrap._refresh = () => { for (const { o, b } of buttons) b.hidden = o.show ? !o.show(params) : false; };
   return wrap;
 }
 
@@ -312,6 +339,53 @@ function imageControl(f, value, set) {
   });
   show(value);
   return h('div', { class: 'img-pick' }, thumb, h('div', { class: 'img-actions' }, pick, clear), file);
+}
+
+/* ---------- textura de um arquivo e desenho na peça ---------- */
+function shapesControl(f, value, set) {
+  const file = h('input', { type: 'file', accept: '.svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp', hidden: true });
+  const thumb = h('div', { class: 'img-thumb shapes-thumb' });
+  const pick = h('button', { type: 'button', class: 'ghost small' }, icon('upload', { size: 14 }), ' ' + t('Escolher SVG ou imagem'));
+  const clear = h('button', { type: 'button', class: 'ghost small', title: t('Remover arquivo'), 'aria-label': t('Remover arquivo') }, icon('x', { size: 14 }));
+  const show = (v) => {
+    const d = decodeShapes(v);
+    // só números entram aqui: o arquivo original não vai para a página
+    if (d) thumb.innerHTML = `<svg viewBox="0 0 ${d.w} ${d.h}"><path fill-rule="evenodd" d="${d.rings.map((r) => `M${r.map((p) => p.join(' ')).join('L')}Z`).join('')}"/></svg>`;
+    else thumb.replaceChildren(h('span', { class: 'muted' }, t('O preto vira o desenho e o branco fica vazio.')));
+    clear.hidden = !d;
+  };
+  pick.addEventListener('click', () => file.click());
+  clear.addEventListener('click', () => { show(''); set(''); });
+  file.addEventListener('change', async () => {
+    const fl = file.files[0];
+    file.value = '';
+    if (!fl) return;
+    let v;
+    try { v = await fileToShapes(fl); } catch (e) { console.error(e); alert(t('Não foi possível ler este arquivo. Use um SVG, PNG ou JPG em preto e branco, sem detalhes demais.')); return; }
+    if (!v) { alert(t('Não achei nenhuma parte preta neste arquivo.')); return; }
+    show(v);
+    set(v);
+  });
+  show(value);
+  return h('div', { class: 'img-pick' }, thumb, h('div', { class: 'img-actions' }, pick, clear), file);
+}
+
+function drawingControl(f, value, set, api) {
+  const draw = h('button', { type: 'button', class: 'ghost small' });
+  // o mesmo botão abre e fecha o modo de desenho
+  const label = () => {
+    const on = !!api.isDrawing?.();
+    draw.classList.toggle('on', on);
+    draw.setAttribute('aria-pressed', String(on));
+    draw.replaceChildren(icon(on ? 'x' : 'pencil', { size: 14 }), ' ' + t(on ? 'Parar de desenhar' : value ? 'Continuar o desenho' : 'Desenhar na peça'));
+  };
+  label();
+  draw.addEventListener('click', () => api.draw?.(f.key));
+  const clear = h('button', { type: 'button', class: 'ghost small', title: t('Apagar o desenho'), 'aria-label': t('Apagar o desenho'), hidden: !value }, icon('trash-2', { size: 14 }));
+  clear.addEventListener('click', () => api.setField(f.key, ''));
+  const root = h('div', { class: 'img-actions' }, draw, clear);
+  root._drawing = label;
+  return root;
 }
 
 /* ---------- lista de filamentos (pintura com filamento) ---------- */
@@ -563,6 +637,8 @@ function filamentsControl(f, value, set, params, api) {
 function control(f, value, set, params, api) {
   switch (f.type) {
     case 'image': return imageControl(f, value, set);
+    case 'shapes': return shapesControl(f, value, set);
+    case 'drawing': return drawingControl(f, value, set, api);
     case 'filaments': return filamentsControl(f, value, set, params, api);
     case 'text': {
       const i = h('input', { type: 'text', value: value ?? '', maxlength: f.maxLength });
@@ -584,6 +660,7 @@ function control(f, value, set, params, api) {
     }
     case 'segmented': return optionsControl(f, value, set, 'seg', params);
     case 'chips': return optionsControl(f, value, set, 'chips', params);
+    case 'multi': return multiControl(f, value, set, params);
     case 'icon': return iconControl(f, value, set);
     case 'font': return fontControl(f, value, set, params);
     case 'color': return colorControl(f, value, set);
@@ -596,7 +673,7 @@ const same = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number
 
 /** Ícone da aba de cada grupo (um grupo pode definir o seu com `icon`). */
 const GROUP_ICONS = {
-  Texto: 'type', Nome: 'type', Inicial: 'case-upper', Base: 'shapes', Formato: 'shapes', 'Ícone': 'smile', Furo: 'circle-dot',
+  Texto: 'type', Nome: 'type', Inicial: 'case-upper', Base: 'shapes', Formato: 'shapes', 'Ícone': 'smile', Furo: 'circle-dot', Estilizar: 'wand-sparkles',
   Cores: 'palette', Flor: 'flower-2', Queijo: 'cheese', 'Furos do queijo': 'circle-dashed', Etiqueta: 'tag', Fenda: 'rectangle-horizontal',
   'Disco e moldura': 'disc-3', Imagem: 'image', 'Ajustes de cor': 'sliders-horizontal', Filamentos: 'droplets', Camadas: 'layers',
 };
@@ -604,9 +681,9 @@ const GROUP_ICONS = {
 /**
  * Renderiza o painel do modelo: uma barra com as abas (grupos) e, ao lado, os campos da aba escolhida.
  * Campos diferentes de `baseline` ficam destacados com uma seta que restaura só aquele campo.
- * @param opts {baseline, onChange(key, value, field), openState}
+ * @param opts {baseline, onChange(key, value, field), openState, onDraw(key): abre ou fecha o desenho na peça, isDrawing()}
  */
-export function renderPanel(root, model, params, { baseline, onChange, openState = {} }) {
+export function renderPanel(root, model, params, { baseline, onChange, openState = {}, onDraw, isDrawing }) {
   root.innerHTML = '';
   const rows = [];
   // api para controles e para quem chamou: mudar outro campo e repassar resultados da geração
@@ -619,6 +696,10 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       refresh();
       onChange(key, v, r.f);
     },
+    draw: onDraw,
+    isDrawing,
+    /** O modo de desenho abriu ou fechou. */
+    drawingChanged() { for (const r of rows) r.ctl()._drawing?.(); },
     notify(extra) { for (const r of rows) r.ctl()._extra?.(extra); },
   };
   const groups = [];
@@ -662,6 +743,8 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
         continue;
       }
       const set = (v) => {
+        // `also`: outros campos que mudam junto
+        for (const [k, x] of Object.entries(f.also?.(v, params) || {})) { params[k] = x; rows.find((r) => r.f.key === k)?.replace(x); }
         params[f.key] = v;
         refresh();
         onChange(f.key, v, f);
@@ -679,7 +762,7 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       const row = f.type === 'toggle'
         ? h('div', { class: 'field field-toggle' }, ctl, label, reset)
         : h('div', { class: `field field-${f.type}` }, h('div', { class: 'field-head' }, label, reset), ctl);
-      rows.push({ f, row, ctl: () => ctl, replace: (v) => { const fresh = control(f, v, set, params, api); ctl.replaceWith(fresh); ctl = fresh; } });
+      rows.push({ f, row, label, ctl: () => ctl, replace: (v) => { const fresh = control(f, v, set, params, api); ctl.replaceWith(fresh); ctl = fresh; } });
       body.append(row);
     }
     groups.push({ g, badge, tab, body });
@@ -688,7 +771,8 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
   showTab(openState.current);
   const refresh = () => {
     const count = {};
-    for (const { f, row, ctl } of rows) {
+    for (const { f, row, ctl, label } of rows) {
+      if (f.part) label.textContent = t(f.label) + (f.part(params) ? ` (${t(f.part(params))})` : '');
       row.hidden = f.show ? !f.show(params) : false;
       ctl()._refresh?.();
       const changed = !same(params[f.key], baseline[f.key]);
@@ -735,7 +819,12 @@ export function dropdown(button, items, { align = 'left', up = false } = {}) {
         b.addEventListener('click', (e) => { e.stopPropagation(); api.close(); it.action?.(); });
         menu.append(b);
       }
+      menu.style.translate = '';
       menu.hidden = false;
+      // em telas estreitas, puxa o menu para dentro da janela
+      const { left, right } = menu.getBoundingClientRect(), W = document.documentElement.clientWidth;
+      const dx = left < 8 ? 8 - left : Math.min(0, W - 8 - right);
+      if (dx) menu.style.translate = `${dx}px 0`;
       button.classList.add('active');
       openMenu = api;
     },

@@ -38,6 +38,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .brand { font-size: 17px; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
 .brand b { color: var(--accent); }
+.version { font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--muted); text-decoration: none; background: var(--soft);
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; }
+.version:hover { color: var(--ink); border-color: var(--line-strong); }
 .logo { width: 32px; height: 32px; display: block; }
 .lc { flex: none; vertical-align: middle; }
 button .lc { pointer-events: none; }
@@ -213,6 +216,7 @@ input[type=text]:focus, textarea:focus, input[type=number]:focus { outline: 2px 
 .seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { border: 1px solid var(--line); background: var(--card); padding: 6px 11px; border-radius: 999px; font-size: 12.5px; }
+.chips .multi-mark { display: inline-grid; place-items: center; vertical-align: -1px; margin-right: 5px; }
 .chips button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); font-weight: 600; }
 
 /* ícones */
@@ -336,9 +340,7 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
   .preset-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 980px) {
-  .save-state { display: none; }
-  .lang-btn .lang-name { display: none; }
-}
+  .save-state { display: none; }}
 @media (max-width: 820px) {
   .topbar { height: auto; flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
   .project { order: 3; flex-basis: 100%; }
@@ -362,6 +364,7 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .img-thumb img { display: block; max-width: 100%; max-height: 150px; }
 .img-actions { display: flex; gap: 6px; }
 .img-actions .ghost.small:first-child { flex: 1; justify-content: center; }
+.img-actions .ghost.on { border-color: var(--accent); background: var(--accent-soft); }
 .filaments { display: grid; gap: 8px; }
 .fil-ruler { position: relative; height: 66px; margin: 4px 11px 0; }
 .fil-mix { position: absolute; left: 0; right: 0; top: 0; height: 24px; border-radius: 6px 6px 0 0; border: 1px solid var(--line); border-bottom: 0; }
@@ -442,6 +445,17 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .preview-bar { position: absolute; z-index: 4; left: 50%; top: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
   width: max-content; max-width: calc(100% - 24px); padding: 8px 8px 8px 14px; background: var(--card); border: 1px solid var(--accent); border-radius: 12px; box-shadow: var(--shadow); font-size: 13px; }
 .preview-bar[hidden] { display: none; }
+.draw-canvas { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.stage.drawing .viewport { cursor: crosshair; touch-action: none; }
+.stage.drawing #legend { visibility: hidden; }
+.draw-bar { flex-wrap: wrap; justify-content: center; padding: 8px; }
+.draw-bar .seg button { justify-content: center; padding: 6px 10px; }
+.draw-bar small { flex: 1 1 100%; text-align: center; color: var(--muted); font-size: 12px; }
+.dw-brush { display: flex; align-items: center; gap: 8px; }
+.dw-brush input { width: 110px; accent-color: var(--accent); }
+.dw-size { min-width: 52px; font-variant-numeric: tabular-nums; }
+.shapes-thumb { padding: 8px; background: #fff; }
+.shapes-thumb svg { display: block; max-width: 100%; max-height: 130px; fill: #111; }
 .preview-bar button { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pv-info { display: grid; min-width: 0; }
 .pv-info small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

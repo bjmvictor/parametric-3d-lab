@@ -303,6 +303,15 @@ export class Viewer {
     return hit ? hit.object.parent.userData.id : null;
   }
 
+  /** Ponto [x, y] da mesa sob o ponteiro, no plano de altura `z` (ou null). */
+  planePoint(clientX, clientY, z) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.activeCamera);
+    const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), new THREE.Vector3());
+    return p && [p.x, p.y];
+  }
+
   setColor(id, name, color) {
     for (const m of this.group(id)?.children || []) {
       if (m.userData.part !== name) continue;
@@ -345,13 +354,13 @@ export class Viewer {
     return out;
   }
 
-  fit(box = this.boundingBox(null, { lifted: true })) {
+  fit(box = this.boundingBox(null, { lifted: true }), from = [0, -0.85, 1]) {
     if (box.isEmpty()) return;
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const r = Math.max(size.x, size.y, size.z * 2, 20) * 0.5;
     const dist = (r / Math.tan((this.camera.fov * Math.PI) / 360)) * 1.45;
-    const dir = new THREE.Vector3(0, -0.85, 1).normalize();
+    const dir = new THREE.Vector3(...from).normalize();
     this.controls.target.copy(center);
     this.camera.position.copy(center).addScaledVector(dir, dist);
     this.controls.update();

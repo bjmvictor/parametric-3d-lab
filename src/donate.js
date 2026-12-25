@@ -64,7 +64,7 @@ function pixSection() {
 
 export function donateDialog() {
   const pages = links();
-  const m = modal(t('Me pague um café'), h('div', { class: 'donate' },
+  const m = modal(t('Apoiar'), h('div', { class: 'donate' },
     h('p', {}, t('O Parametric 3D Lab é gratuito e de código aberto. Se ele foi útil, uma doação de qualquer valor ajuda a manter o projeto.')),
     hasPix() ? pixSection() : null,
     pages.length ? h('div', { class: 'donate-links' }, pages.map((l) =>

@@ -2,8 +2,9 @@ import {
   union, circle, rect, polygon, heartShape, regularPolygon, opening, bbox, translate, fitInto, difference,
 } from '../core/geom2d.js';
 import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
-import { addLoop, styledParts, STYLE_OPTIONS, holeFields, loopFromParams, iconTransformFields, rotateIcon } from '../core/features.js';
+import { addLoop, styledParts, topFace, STYLE_OPTIONS, holeFields, loopFromParams, iconTransformFields, rotateIcon } from '../core/features.js';
 import { iconRegion, ICON_OPTIONS } from '../core/icons.js';
+import { textureFields, textureColors, decorator } from '../core/texture.js';
 import { fileSafe } from './common.js';
 
 const SHAPES = [
@@ -49,6 +50,9 @@ function tagShape(type, w) {
   }
 }
 
+/** Partes que a aba Estilizar alcança (texto gravado não tem face própria). */
+const STYLED = [{ id: 'base', label: 'Base' }, { id: 'text', label: 'Texto', show: (p) => p.style !== 'engraved' }];
+
 export default {
   id: 'pet',
   name: 'Pet tag',
@@ -89,11 +93,13 @@ export default {
         ...iconTransformFields(),
       ],
     },
+    { title: 'Estilizar', fields: textureFields(STYLED) },
     { title: 'Furo', fields: holeFields({ fixedPos: true, diameter: 4, wall: 2 }) },
     {
       title: 'Cores',
       fields: [
         { key: 'colorBase', label: 'Base', type: 'color', default: '#118ab2' },
+        ...textureColors(STYLED),
         { key: 'colorText', label: 'Texto', type: 'color', default: '#ffffff' },
       ],
     },
@@ -122,10 +128,20 @@ export default {
     content = translate(content, p.textX || 0, (shape.cy || 0) + (p.textZ || 0));
 
     const loop = addLoop(shape.region, loopFromParams(p, 'top'));
-    const out = await styledParts(loop.base, difference(content, loop.hole), { style: p.style, baseT: p.baseT, topT: p.textDepth, cut: loop.cut });
-    return [
-      { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: out.base },
-      { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: out.top },
-    ];
+    const top = difference(content, loop.hole);
+    const height = { style: p.style, baseT: p.baseT, topT: p.textDepth };
+    const deco = decorator(p, STYLED, { center: bbox(shape.region), loop });
+    const onBase = deco.apply('base', { face: difference(shape.region, top), top: p.baseT, deepest: p.baseT - 0.6 });
+    const onText = deco.apply('text', topFace(loop.base, top, height));
+    const out = await styledParts(loop.base, top, { ...height, cut: loop.cut, finish: onBase.style, finishTop: onText.style });
+    const { parts: texture, draw } = await deco.finish();
+    return {
+      draw,
+      parts: [
+        { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: out.base },
+        { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: out.top },
+        ...texture,
+      ],
+    };
   },
 };

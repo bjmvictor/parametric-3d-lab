@@ -1,7 +1,8 @@
-import { circle, difference, bbox, scale, translate, isEmpty } from '../core/geom2d.js';
+import { circle, rect, union, difference, bbox, scale, translate, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
 import { addLoop, textFields, iconFields, holeMoveFields, holeEdgeFields, holeCutters } from '../core/features.js';
 import { layered, getManifold, extrude, toGeometry } from '../core/mesh.js';
+import { textureFields, textureColors, decorator } from '../core/texture.js';
 import { withIcon, fileSafe } from './common.js';
 
 /** Pino: cone (ponta) + cilindro ao longo de X, no lado `side` (±1), centrado em z. */
@@ -10,6 +11,9 @@ function axialPin(M, tipA, coneR, endA, side, z) {
   const cyl = M.Manifold.cylinder(endA - tipA - coneR, coneR, coneR, 40).translate([0, 0, tipA + coneR]);
   return cone.add(cyl).rotate([0, side > 0 ? 90 : -90, 0]).translate([0, 0, z]);
 }
+
+/** Partes que a aba Estilizar alcança. */
+const STYLED = [{ id: 'disc', label: 'Disco' }, { id: 'frame', label: 'Moldura' }, { id: 'text', label: 'Texto / ícone' }];
 
 export default {
   id: 'spinner',
@@ -39,6 +43,7 @@ export default {
         { key: 'clear', label: 'Folga do pino', type: 'range', min: 0.15, max: 0.8, step: 0.05, unit: 'mm', default: 0.35 },
       ],
     },
+    { title: 'Estilizar', fields: textureFields(STYLED) },
     {
       title: 'Furo',
       fields: [
@@ -54,6 +59,7 @@ export default {
       fields: [
         { key: 'colorFrame', label: 'Moldura', type: 'color', default: '#3a86ff' },
         { key: 'colorDisc', label: 'Disco', type: 'color', default: '#ffffff' },
+        ...textureColors(STYLED),
         { key: 'colorText', label: 'Texto / ícone', type: 'color', default: '#ff006e' },
       ],
     },
@@ -74,35 +80,55 @@ export default {
       const maxR = Math.hypot(b.w / 2, b.h / 2);
       if (p.fit && maxR > R - 2) content = scale(content, (R - 2) / maxR);
     }
-    const cb = bbox(content);
-    const textReach = isEmpty(content) ? 0 : Math.max(Math.abs(cb.y0), Math.abs(cb.y1));
+    /** Maior distância ao eixo de giro (X), para um relevo de altura `up` sobre o disco. */
+    const reach = (region, up) => {
+      if (isEmpty(region)) return 0;
+      const b = bbox(region);
+      return Math.hypot(Math.max(Math.abs(b.y0), Math.abs(b.y1)), T / 2 + up);
+    };
 
-    // folga mínima para o disco girar sem tocar a moldura
-    const sweep = Math.max(Math.hypot(R, T / 2), Math.hypot(textReach, T / 2 + th));
-    const gap = sweep - R + p.gap;
-    const Ri = R + gap, Ro = Ri + p.frameW;
-
-    // moldura + argola
-    let frame = difference(circle(0, 0, Ro), circle(0, 0, Ri));
-    let cut = null;
-    if (p.hole) {
-      const loop = addLoop(frame, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall,
-        dx: p.holeX, dy: p.holeZ, edge: p.holeEdge, fillet: p.holeFillet });
-      // a argola só encosta por fora: nada dela (nem da junção) entra na área de giro do disco
-      frame = difference(loop.base, circle(0, 0, Ri));
-      cut = loop.cut;
-    }
-
-    const M = await getManifold();
     const rp = Math.min(p.pinR, T / 2 - 0.8);
     const c = p.clear;
     const aIn = R - 0.8; // onde o cilindro do pino termina dentro do disco
 
+    /** Textura gravada ou nivelada desvia dos pinos e dos encaixes deles (sobra 0,6 mm acima). */
+    const clearOfPins = (face) => (q) => {
+      const h = T / 2 - q.texDepth - 0.6; // altura do fundo permitido, a partir do eixo
+      if (q.texMode === 'raised' || h >= rp + c) return face;
+      const w = (h > 0 ? Math.sqrt((rp + c) ** 2 - h * h) : rp + c) + 0.3, x = aIn - rp - c * 1.5 - 0.3, far = R * 3;
+      return difference(face, union(rect(x, -w, far, w), rect(-far, -w, -x, w)));
+    };
+    const backDepth = Math.min(0.8, T / 3);
+    const deco = decorator(p, STYLED, { center: { cx: 0, cy: 0 } });
+    const onDisc = deco.apply('disc', { face: clearOfPins(difference(circle(0, 0, R), content)), top: T, deepest: T - 0.6 - (p.back ? backDepth : 0) });
+    const onText = deco.apply('text', { face: content, top: T + th, deepest: th });
+    const sink = (m, { region, up, sunk }) => (isEmpty(region) || up ? m : m.subtract(extrude(M, region, sunk, T + 1)));
+
+    // folga mínima para o disco girar sem tocar a moldura
+    const sweep = Math.max(Math.hypot(R, T / 2), reach(content, th), reach(onDisc.region, onDisc.up), reach(onText.region, th + onText.up));
+    const gap = sweep - R + p.gap;
+    const Ri = R + gap, Ro = Ri + p.frameW;
+
+    // moldura + argola
+    const rim = difference(circle(0, 0, Ro), circle(0, 0, Ri));
+    let frame = rim, loop = null;
+    if (p.hole) {
+      loop = addLoop(rim, { enabled: true, mode: 'ring', position: 'top', diameter: p.holeD, wall: p.holeWall,
+        dx: p.holeX, dy: p.holeZ, edge: p.holeEdge, fillet: p.holeFillet });
+      // a argola só encosta por fora: nada dela (nem da junção) entra na área de giro do disco
+      frame = difference(loop.base, circle(0, 0, Ri));
+    }
+    const onFrame = deco.apply('frame', { face: clearOfPins(rim), top: T, deepest: T - 0.6, loop });
+    const { parts: texture, draw } = await deco.finish();
+
+    const M = await getManifold();
+
     // moldura + pinos
     let frameM = extrude(M, frame, 0, T);
     for (const s of [1, -1]) frameM = frameM.add(axialPin(M, aIn - rp, rp, Ri + 0.8, s, T / 2));
-    const fillet = await holeCutters(M, cut, 0, T);
+    const fillet = await holeCutters(M, loop?.cut, 0, T);
     if (fillet) frameM = frameM.subtract(fillet);
+    frameM = sink(frameM, onFrame);
 
     // disco − encaixes (− texto gravado no verso, espelhado)
     let discM = extrude(M, circle(0, 0, R), 0, T);
@@ -113,13 +139,18 @@ export default {
       const m = Math.hypot(bb.w / 2, bb.h / 2);
       if (m > R - 2) bk = scale(bk, (R - 2) / m);
       bk = scale(translate(bk, -bb.cx, -bb.cy), -1, 1);
-      discM = discM.subtract(extrude(M, bk, -1, Math.min(0.8, T / 3)));
+      discM = discM.subtract(extrude(M, bk, -1, backDepth));
     }
+    discM = sink(discM, onDisc);
 
-    return [
-      { name: 'Moldura', colorKey: 'colorFrame', color: p.colorFrame, geometry: toGeometry(frameM) },
-      { name: 'Disco', colorKey: 'colorDisc', color: p.colorDisc, geometry: toGeometry(discM) },
-      { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: await layered([{ region: content, z0: T, z1: T + th }]) },
-    ];
+    return {
+      draw,
+      parts: [
+        { name: 'Moldura', colorKey: 'colorFrame', color: p.colorFrame, geometry: toGeometry(frameM) },
+        { name: 'Disco', colorKey: 'colorDisc', color: p.colorDisc, geometry: toGeometry(discM) },
+        { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: await layered(onText.style([{ region: content, z0: T, z1: T + th }])) },
+        ...texture,
+      ],
+    };
   },
 };

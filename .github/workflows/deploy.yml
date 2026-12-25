@@ -26,7 +26,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node tools/smoke-test.mjs
+      - run: node tools/check-locales.mjs
+      - name: Testa os modelos (4 partes em paralelo)
+        run: |
+          pids=""
+          for i in 1 2 3 4; do node tools/smoke-test.mjs $i/4 & pids="$pids $!"; done
+          for p in $pids; do wait $p; done
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

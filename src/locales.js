@@ -1,5 +1,14 @@
-// Traduções: 'texto em português': ['English', 'Español'].
-// Para adicionar um texto novo, use t('…') no código e inclua a linha aqui.
+// Traduções: 'texto em português': ['English', 'Español']. Os outros idiomas têm um arquivo cada, em locales/.
+// Para adicionar um texto novo, use t('…') no código, inclua a linha aqui e em cada arquivo de locales/
+// (node tools/check-locales.mjs mostra o que falta).
+import * as fr from './locales/fr.js';
+import * as de from './locales/de.js';
+import * as zh from './locales/zh.js';
+import * as ja from './locales/ja.js';
+import * as ko from './locales/ko.js';
+
+export const EXTRA_LANGS = { fr, de, zh, ja, ko };
+
 const T = {
   /* ---------- cabeçalho e menus ---------- */
   'Menu principal': ['Main menu', 'Menú principal'],
@@ -28,7 +37,7 @@ const T = {
 
   /* ---------- painéis e visualização ---------- */
   'Restaurar todos os campos deste modelo': ['Reset all fields of this model', 'Restablecer todos los campos de este modelo'],
-  'Me pague um café': ['Buy me a coffee', 'Invítame un café'],
+  'Apoiar': ['Support', 'Apoyar'],
   'O Parametric 3D Lab é gratuito e de código aberto. Se ele foi útil, uma doação de qualquer valor ajuda a manter o projeto.': ['Parametric 3D Lab is free and open source. If it was useful to you, a donation of any amount helps keep the project going.', 'Parametric 3D Lab es gratuito y de código abierto. Si te fue útil, una donación de cualquier importe ayuda a mantener el proyecto.'],
   'QR Code do Pix': ['Pix QR code', 'Código QR de Pix'],
   'Pix copia e cola': ['Pix copy-and-paste code', 'Código Pix para copiar y pegar'],
@@ -50,7 +59,7 @@ const T = {
   'Aguarde: ainda gerando os objetos.': ['Please wait: objects are still being generated.', 'Espera: los objetos aún se están generando.'],
   '"{name}" está com erro. Corrija os parâmetros antes de exportar.': ['"{name}" has an error. Fix its parameters before exporting.', '"{name}" tiene un error. Corrige sus parámetros antes de exportar.'],
   'todos juntos': ['all together', 'todos juntos'],
-  'Explodir cores': ['Explode colors', 'Separar colores'],
+  'Separar cores': ['Separate colors', 'Separar colores'],
   'Mostra cada cor separada, uma acima da outra (só na visualização)': ['Shows each color separately, one above the other (preview only)', 'Muestra cada color por separado, uno encima del otro (solo en la vista)'],
   'Tudo': ['All', 'Todo'],
   'Modelos': ['Models', 'Modelos'],
@@ -65,7 +74,7 @@ const T = {
   'Vista frontal': ['Front view', 'Vista frontal'],
   'Frente': ['Front', 'Frente'],
   'Enquadrar': ['Fit to view', 'Encuadrar'],
-  'Copiar link com estes parâmetros': ['Copy a link with these parameters', 'Copiar enlace con estos parámetros'],
+  'Copiar link': ['Copy link', 'Copiar enlace'],
   'Compartilhar': ['Share', 'Compartir'],
   'Exportar': ['Export', 'Exportar'],
   'Espessura {v}': ['Thickness {v}', 'Grosor {v}'],
@@ -266,6 +275,44 @@ const T = {
   'Círculo': ['Circle', 'Círculo'],
 
   /* ---------- furo e argola ---------- */
+
+  /* ---------- estilizar ---------- */
+  'Estilizar': ['Style', 'Estilizar'],
+  'Textura': ['Texture', 'Textura'],
+  'Cookie': ['Cookie', 'Galleta'],
+  'Bolinhas': ['Dots', 'Puntos'],
+  'Listras': ['Stripes', 'Rayas'],
+  'Meu SVG': ['My SVG', 'Mi SVG'],
+  'Nenhuma': ['None', 'Ninguna'],
+  'Arquivo em preto e branco': ['Black and white file', 'Archivo en blanco y negro'],
+  'Desenho na peça': ['Drawing on the part', 'Dibujo en la pieza'],
+  'Efeito': ['Effect', 'Efecto'],
+  'Inverter (trocar cheio por vazio)': ['Invert (swap solid and empty)', 'Invertir (cambiar lleno por vacío)'],
+  'Largura do desenho': ['Pattern width', 'Ancho del dibujo'],
+  'Repetir lado a lado': ['Repeat side by side', 'Repetir lado a lado'],
+  'Espaço entre os desenhos': ['Space between shapes', 'Espacio entre los dibujos'],
+  'Posição Y (vertical)': ['Y position (vertical)', 'Posición Y (vertical)'],
+  'Margem até a borda': ['Margin to the edge', 'Margen hasta el borde'],
+  'Base (borda da inicial)': ['Base (initial border)', 'Base (borde de la inicial)'],
+  'Inicial cookie': ['Cookie initial', 'Inicial galleta'],
+  'Textura detalhada demais para esta peça. Aumente o tamanho ou o espaço entre os desenhos.': ['The texture is too detailed for this part. Increase the size or the space between shapes.', 'La textura es demasiado detallada para esta pieza. Aumenta el tamaño o el espacio entre los dibujos.'],
+  'Escolher SVG ou imagem': ['Choose SVG or image', 'Elegir SVG o imagen'],
+  'Remover arquivo': ['Remove file', 'Quitar archivo'],
+  'O preto vira o desenho e o branco fica vazio.': ['Black becomes the pattern and white stays empty.', 'El negro se convierte en el dibujo y el blanco queda vacío.'],
+  'Não foi possível ler este arquivo. Use um SVG, PNG ou JPG em preto e branco, sem detalhes demais.': ['Could not read this file. Use a black and white SVG, PNG or JPG without too much detail.', 'No se pudo leer este archivo. Usa un SVG, PNG o JPG en blanco y negro, sin demasiados detalles.'],
+  'Não achei nenhuma parte preta neste arquivo.': ['No black areas were found in this file.', 'No encontré ninguna parte negra en este archivo.'],
+  'Desenhar na peça': ['Draw on the part', 'Dibujar en la pieza'],
+  'Continuar o desenho': ['Continue drawing', 'Continuar el dibujo'],
+  'Apagar o desenho': ['Erase the drawing', 'Borrar el dibujo'],
+  'Pincel': ['Brush', 'Pincel'],
+  'Borracha': ['Eraser', 'Borrador'],
+  'Tamanho do pincel': ['Brush size', 'Tamaño del pincel'],
+  'Desfazer': ['Undo', 'Deshacer'],
+  'Limpar': ['Clear', 'Limpiar'],
+  'Concluir': ['Done', 'Listo'],
+  'Clique para fazer uma bolinha ou arraste para riscar. A roda do mouse dá zoom.': ['Click to add a dot or drag to draw. Use the mouse wheel to zoom.', 'Haz clic para poner un punto o arrastra para dibujar. La rueda del ratón hace zoom.'],
+  'O desenho chegou ao limite de detalhes. Apague ou desfaça alguma parte.': ['The drawing reached its detail limit. Erase or undo part of it.', 'El dibujo llegó al límite de detalles. Borra o deshaz alguna parte.'],
+
   'Furo': ['Hole', 'Agujero'],
   'Adicionar furo': ['Add hole', 'Añadir agujero'],
   'Adicionar argola': ['Add ring', 'Añadir argolla'],
@@ -555,9 +602,21 @@ const T = {
   'o link do autor deve começar com https://': ['the author link must start with https://', 'el enlace del autor debe empezar con https://'],
   'Dados copiados: cole no campo "Dados do modelo" do formulário.': ['Data copied: paste it into the "Dados do modelo" field of the form.', 'Datos copiados: pégalos en el campo "Dados do modelo" del formulario.'],
   'Continuar no GitHub': ['Continue on GitHub', 'Continuar en GitHub'],
+
+  /* ---------- compartilhar, versão e desenho ---------- */
+  'Enviar para a comunidade': ['Submit to the community', 'Enviar a la comunidad'],
+  'Compartilhar arquivo (.p3dlab.json)': ['Share file (.p3dlab.json)', 'Compartir archivo (.p3dlab.json)'],
+  'Arquivo baixado. Envie para quem quiser: ele abre em Arquivo → Importar projeto.': ['File downloaded. Send it to anyone: it opens in File → Import project.', 'Archivo descargado. Envíalo a quien quieras: se abre en Archivo → Importar proyecto.'],
+  'Versão {v}: ver o que mudou': ['Version {v}: see what changed', 'Versión {v}: ver qué cambió'],
+  'Onde aplicar': ['Where to apply', 'Dónde aplicar'],
+  'Escolha pelo menos uma parte da peça.': ['Choose at least one part of the object.', 'Elige al menos una parte de la pieza.'],
+  'Um estilo para cada parte': ['A different style for each part', 'Un estilo para cada parte'],
+  'Parte em edição': ['Editing part', 'Parte en edición'],
+  'Presets': ['Presets', 'Presets'],
+  'Parar de desenhar': ['Stop drawing', 'Dejar de dibujar'],
 };
 
-export const LOCALES = { en: {}, es: {} };
+export const LOCALES = { en: {}, es: {}, ...Object.fromEntries(Object.entries(EXTRA_LANGS).map(([id, l]) => [id, l.texts])) };
 for (const [pt, [en, es]] of Object.entries(T)) {
   LOCALES.en[pt] = en;
   LOCALES.es[pt] = es;

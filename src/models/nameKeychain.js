@@ -1,14 +1,18 @@
 import { difference, union, translate, rect, bbox, isEmpty } from '../core/geom2d.js';
 import { loadFont, textRegion } from '../core/fonts.js';
 import {
-  BASE_OPTIONS, STYLE_OPTIONS, buildBase, addLoop, styledParts, connectors,
+  BASE_OPTIONS, STYLE_OPTIONS, buildBase, addLoop, styledParts, topFace, connectors,
   textFields, iconFields, holeFields, loopFromParams,
 } from '../core/features.js';
+import { textureFields, textureColors, decorator } from '../core/texture.js';
 import { withIcon, fileSafe } from './common.js';
 
 /** Bases que seguem o contorno do conteúdo; as outras são molduras, dentro das quais o texto se move. */
 const follows = (p) => p.baseType === 'outline' || p.baseType === 'bubble';
 const canMove = (p) => p.icon !== 'none' || !follows(p);
+
+/** Partes que a aba Estilizar alcança (texto gravado não tem face própria). */
+const STYLED = [{ id: 'base', label: 'Base' }, { id: 'text', label: 'Texto / ícone', show: (p) => p.style !== 'engraved' }];
 
 export default {
   id: 'name',
@@ -39,11 +43,13 @@ export default {
       ],
     },
     { title: 'Ícone', fields: iconFields({ icon: 'none' }) },
+    { title: 'Estilizar', fields: textureFields(STYLED) },
     { title: 'Furo', fields: holeFields({ position: 'left', mode: 'ring', diameter: 3.5}) },
     {
       title: 'Cores',
       fields: [
         { key: 'colorBase', label: 'Base', type: 'color', default: '#2b2d42' },
+        ...textureColors(STYLED),
         { key: 'colorText', label: 'Texto / ícone', type: 'color', default: '#ffd166' },
       ],
     },
@@ -70,17 +76,25 @@ export default {
         rect(Math.min(tx, ib.cx) - h, ib.cy - h, Math.max(tx, ib.cx) + h, ib.cy + h),
         rect(tx - h, Math.min(ty, ib.cy) - h, tx + h, Math.max(ty, ib.cy) + h));
     }
-    let base = buildBase(follows(p) ? content : still, {
+    const body = buildBase(follows(p) ? content : still, {
       type: p.baseType, border: p.border, bubble: p.bubble, radius: p.radius,
       waveAmp: p.waveAmp, waveCount: p.waveCount, bars, center,
     });
-    const loop = addLoop(base, loopFromParams(p));
-    base = loop.base;
+    const loop = addLoop(body, loopFromParams(p));
     const top = difference(content, loop.hole);
-    const parts = await styledParts(base, top, { style: p.style, baseT: p.baseT, topT: p.textDepth, cut: loop.cut });
-    return [
-      { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: parts.base },
-      { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: parts.top },
-    ];
+    const height = { style: p.style, baseT: p.baseT, topT: p.textDepth };
+    const deco = decorator(p, STYLED, { center: bbox(body), loop });
+    const onBase = deco.apply('base', { face: difference(body, top), top: p.baseT, deepest: p.baseT - 0.6 });
+    const onText = deco.apply('text', topFace(loop.base, top, height));
+    const parts = await styledParts(loop.base, top, { ...height, cut: loop.cut, finish: onBase.style, finishTop: onText.style });
+    const { parts: texture, draw } = await deco.finish();
+    return {
+      draw,
+      parts: [
+        { name: 'Base', colorKey: 'colorBase', color: p.colorBase, geometry: parts.base },
+        { name: 'Texto', colorKey: 'colorText', color: p.colorText, geometry: parts.top },
+        ...texture,
+      ],
+    };
   },
 };

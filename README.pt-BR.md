@@ -22,7 +22,7 @@
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Último commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab?label=%C3%BAltimo%20commit" /></a>
   <a href="LICENSE"><img alt="Licença GPL-3.0" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab?label=licen%C3%A7a" /></a>
-  <img alt="Idiomas" src="https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES-blue" />
+  <img alt="Idiomas" src="https://img.shields.io/badge/idiomas-PT%20%7C%20EN%20%7C%20ES%20%7C%20FR%20%7C%20DE%20%7C%20ZH%20%7C%20JA%20%7C%20KO-blue" />
 </p>
 
 <p align="center">
@@ -58,15 +58,16 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 - **Fontes:** 27 fontes incluídas, mais qualquer família do **Google Fonts** (escolhida numa lista com busca e prévia, via CDN do Fontsource) ou um arquivo seu em **TTF, OTF ou WOFF**. Fontes do Google Fonts funcionam em links compartilhados; fontes enviadas ficam salvas no seu navegador.
 - **Argola:** **simples** (padrão: só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça), **unida** (ligada à peça por uma aba arredondada) ou furo interno. Arredondamento: nenhum, interno (o furo) ou ambos (o furo e a borda externa da argola).
 - **Peças separadas para encaixe:** você escolhe quais cores viram peças próprias; as outras ficam juntas numa peça só. A peça de baixo ganha um rebaixo com folga e a de cima um encaixe com o mesmo contorno. Folga e profundidade do encaixe são ajustáveis; sai em 3MF (um objeto por peça, com as cores nos seus filamentos) ou ZIP de STLs, também direto da pré-visualização.
+- **Estilizar (chaveiro de nome, nome com inicial, flor, pet tag e spinner):** escolha as partes que recebem (por exemplo, pétalas e miolo), com um estilo só ou um para cada. Texturas na face de cima, prontas (cookie, bolinhas, listras) ou de um arquivo seu em preto e branco (SVG, PNG ou JPG), com efeito em relevo, gravado ou nivelado, inversão, profundidade, posição e rotação. Também dá para desenhar direto na peça com pincel e borracha; clicar de novo no botão de desenhar fecha o modo de desenho.
 - **Atalhos:** Ctrl+D duplica o objeto, Delete remove (com confirmação) e Ctrl+K ou Ctrl+L abre os modelos da comunidade. A lista completa está em Ajuda → Atalhos do teclado.
 - **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído. Funciona no Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer (o arquivo leva tanto o `model_settings.config` quanto o `Slic3r_PE_model.config`; nos baseados no Prusa, responda *Sim* quando perguntar se as peças são um único objeto). O app mostra qual cor vai em cada filamento.
-- **Idiomas:** português, inglês e espanhol, escolhidos no seletor do cabeçalho. Na primeira visita, o app segue o idioma do navegador/sistema e, se não for um desses, abre em inglês.
+- **Idiomas:** português, inglês, espanhol, francês, alemão, chinês simplificado, japonês e coreano, escolhidos no botão de globo do cabeçalho. Na primeira visita, o app segue o idioma do navegador/sistema e, se não for um desses, abre em inglês.
 - **Modo escuro:** o botão de lua/sol ao lado do seletor de idioma alterna entre escuro e claro; até você escolher, o app segue o tema do sistema.
 - **Projetos:** salve no navegador (Ctrl+S) e abra depois (Ctrl+O). Para levar a outro computador, use Exportar e Importar no formato `.p3dlab.json` (arquivos `.u3dm.json` de versões antigas também abrem). Ao importar ou abrir um projeto, os valores dele passam a ser o padrão dos campos.
 - **Cores rápidas:** clique numa cor acima do visualizador para abrir uma paleta e trocar a cor daquela peça na hora.
-- **Link compartilhável:** o botão Compartilhar copia um link com todos os parâmetros.
+- **Compartilhar:** copie um link com todos os parâmetros, envie o modelo para a comunidade ou compartilhe o arquivo `.p3dlab.json`.
 - **Vários objetos de uma vez:** acima dos parâmetros, cada objeto tem um cartão; clique no espaço vazio para adicionar outro. Eles ficam lado a lado na mesa, cada um com o próprio modelo e parâmetros. Clique no cartão ou no objeto em 3D para editar só aquele. Exportação, projeto salvo e link levam todos; no 3MF, cada um é um objeto próprio.
-- **Explodir cores:** separa as cores na visualização, uma acima da outra, para conferir o corte de cada peça. Não altera a exportação.
+- **Separar cores:** separa as cores na visualização, uma acima da outra, para conferir o corte de cada peça. Não altera a exportação.
 - **Painéis:** à esquerda, os parâmetros em abas (campos alterados ficam em laranja, com uma seta ↺ que volta só aquele campo ao padrão); à direita, os modelos e presets.
 
 ## Como rodar
@@ -76,6 +77,7 @@ npm install
 npm run dev                  # http://localhost:5173
 npm run build                # gera a pasta dist/ (hospedagem estática)
 node tools/smoke-test.mjs    # gera todos os modelos e confere se as malhas estão fechadas
+node tools/check-locales.mjs # confere se todos os idiomas têm todos os textos
 ```
 
 ### GitHub Pages
@@ -95,7 +97,7 @@ src/
   models/*.js        um arquivo por modelo
   tools/index.js     ferramentas (grupos de modelos + presets) exibidas no menu
   i18n.js            t(), idioma atual e formatação de números
-  locales.js         traduções (inglês e espanhol)
+  locales.js         traduções (inglês e espanhol); os outros idiomas ficam em locales/
   help.js            textos da Ajuda em cada idioma
   project.js         salvar, abrir, exportar e importar projetos
   export/            STL, 3MF e OBJ; separate.js separa as peças com encaixe

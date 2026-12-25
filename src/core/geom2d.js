@@ -120,6 +120,18 @@ export function nearestPart(region, x, y) {
   return best;
 }
 
+/** Traços com pontas redondas: linhas [[x, y], …] com `width` mm de largura (um ponto só = um círculo). */
+export function strokes(lines, width) {
+  const co = new ClipperOffset(2, 0.015 * SCALE), dots = [];
+  for (const l of lines) {
+    if (l.length > 1) co.AddPath(l.map(([x, y]) => pt(x, y)), JoinType.jtRound, EndType.etOpenRound);
+    else dots.push(...circle(l[0][0], l[0][1], width / 2));
+  }
+  const out = [];
+  co.Execute(out, (width / 2) * SCALE);
+  return union(out, dots);
+}
+
 /* ---------- transformações ---------- */
 export function transform(region, fn) {
   return region.map((path) =>

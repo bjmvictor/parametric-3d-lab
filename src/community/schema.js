@@ -3,9 +3,11 @@
 // Regras completas em docs/biblioteca-comunidade.md.
 import { MODELS, defaults, upgrade } from '../models/index.js';
 import { FONTS } from '../core/fonts.js';
+import { isShapes } from '../core/trace.js';
+import { isDrawing } from '../core/texture.js';
 
 export const SCHEMA = 1;
-export const LANG_IDS = ['pt', 'en', 'es'];
+export const LANG_IDS = ['pt', 'en', 'es', 'fr', 'de', 'zh', 'ja', 'ko'];
 export const CATEGORIES = [
   { value: 'nomes', label: 'Nomes' }, { value: 'animais', label: 'Animais' }, { value: 'esportes', label: 'Esportes' },
   { value: 'datas', label: 'Datas especiais' }, { value: 'escola', label: 'Escola' }, { value: 'casa', label: 'Casa' },
@@ -45,7 +47,13 @@ function fieldProblem(f, v) {
     case 'font': return typeof v === 'string' && fontOk(v) ? null : 'deve ser uma fonte do app ou do Google Fonts';
     case 'text': return typeof v === 'string' && v.length <= (f.maxLength || 80) && !/\p{Cc}/u.test(v) ? null : `deve ter até ${f.maxLength || 80} caracteres`;
     case 'textarea': return typeof v === 'string' && v.length <= 200 && !/[^\P{Cc}\n]/u.test(v) ? null : 'deve ter até 200 caracteres';
+    case 'multi': {
+      const list = typeof v === 'string' ? v.split(',') : null;
+      return v === '' || (list && new Set(list).size === list.length && list.every((x) => f.options.some((o) => o.value === x))) ? null : 'opção desconhecida';
+    }
     case 'segmented': case 'chips': case 'icon': return f.options.some((o) => o.value === v) ? null : 'opção desconhecida';
+    case 'shapes': return isShapes(v) ? null : 'tem contornos inválidos ou grandes demais';
+    case 'drawing': return isDrawing(v) ? null : 'tem traços inválidos ou grandes demais';
     default: return 'tipo de campo não aceito';
   }
 }
@@ -58,7 +66,7 @@ export function checkPreset(preset) {
   const model = MODELS.find((m) => m.id === preset?.model);
   if (!model || !shareable(model)) return { model: null, params: {}, errors: ['modelo desconhecido ou que não aceita presets da comunidade'] };
   if (!isObj(preset.params)) return { model, params: defaults(model), errors: ['faltam os parâmetros'] };
-  const params = defaults(model), given = upgrade(preset.params), errors = [];
+  const params = defaults(model), given = upgrade(preset.params, { model }), errors = [];
   for (const f of model.groups.flatMap((g) => g.fields)) {
     if (f.type === 'note' || !own(given, f.key)) continue;
     const bad = fieldProblem(f, given[f.key]);

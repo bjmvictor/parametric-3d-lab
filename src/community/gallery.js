@@ -27,7 +27,7 @@ function load() {
 }
 
 /** Texto no idioma atual, ou no primeiro que existir. */
-const inLang = (o) => o[getLang()] || o.pt || o.en || o.es;
+const inLang = (o) => o[getLang()] || o.en || o.pt || Object.values(o)[0];
 const nonCommercial = (e) => e.license === 'CC-BY-NC-4.0';
 
 async function openEntry(e, open) {
@@ -120,7 +120,7 @@ function galleryDialog(all, ctx) {
 
 const savedAuthor = () => { try { return JSON.parse(localStorage.getItem(AUTHOR_KEY)) || {}; } catch { return {}; } };
 
-function submitDialog(ctx) {
+export function submitDialog(ctx) {
   const { model, params, link } = ctx.current();
   if (!shareable(model)) { ctx.toast(t('Este modelo usa uma imagem sua e ainda não pode ser enviado.')); return; }
   const preset = checkPreset({ model: model.id, params });
@@ -162,7 +162,7 @@ function submitDialog(ctx) {
     const lang = getLang();
     const { info, errors } = checkInfo({
       name: { [lang]: f.name.value }, description: { [lang]: f.description.value }, category: f.category.value,
-      tags: f.tags.value.split(','), author: { name: f.author.value, url: f.url.value.trim() }, license: f.license.value,
+      tags: f.tags.value.split(/[,，、]/), // vírgulas do chinês e do japonês também author: { name: f.author.value, url: f.url.value.trim() }, license: f.license.value,
     });
     if (errors.length) { say(t('Confira os campos: {list}.', { list: new Intl.ListFormat(locale()).format(errors.map((x) => t(x))) })); return false; }
     try { localStorage.setItem(AUTHOR_KEY, JSON.stringify(info.author)); } catch { /* sem armazenamento */ }

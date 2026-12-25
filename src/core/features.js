@@ -302,15 +302,21 @@ export const STYLE_OPTIONS = [
   { value: 'flush', label: 'Nivelado (multicor)' },
 ];
 
+/** Face de cima do texto: {face, top, deepest: espessura dele}. */
+export const topFace = (baseRegion, topRegion, { style, baseT, topT }) => (style === 'raised'
+  ? { face: topRegion, top: baseT + topT, deepest: topT }
+  : { face: intersection(topRegion, offset(baseRegion, -0.4)), top: baseT, deepest: Math.min(topT, baseT - 0.6) });
+
 /**
  * Gera as peças base + topo conforme o estilo.
+ * `finish` e `finishTop` (opcionais): recebem as camadas da base e do topo e devolvem as definitivas (ex.: recorte da textura).
  * @returns {Promise<{base: BufferGeometry, top: BufferGeometry|null}>}
  */
-export async function styledParts(baseRegion, topRegion, { style = 'raised', baseT, topT, cut = null }) {
+export async function styledParts(baseRegion, topRegion, { style = 'raised', baseT, topT, cut = null, finish = (layers) => layers, finishTop = (layers) => layers }) {
   if (style === 'raised' || isEmpty(topRegion)) {
     return {
-      base: await layeredWithHole([{ region: baseRegion, z0: 0, z1: baseT }], cut, 0, baseT),
-      top: await layered([{ region: topRegion, z0: baseT, z1: baseT + topT }]),
+      base: await layeredWithHole(finish([{ region: baseRegion, z0: 0, z1: baseT }]), cut, 0, baseT),
+      top: await layered(finishTop([{ region: topRegion, z0: baseT, z1: baseT + topT }])),
     };
   }
   const depth = Math.min(topT, baseT - 0.6);
@@ -318,11 +324,11 @@ export async function styledParts(baseRegion, topRegion, { style = 'raised', bas
   // o bolsão fica sempre 0,4 mm dentro da base: parede mínima e malha fechada
   const top = intersection(topRegion, offset(baseRegion, -0.4));
   return {
-    base: await layeredWithHole([
+    base: await layeredWithHole(finish([
       { region: baseRegion, z0: 0, z1: zc },
       { region: difference(baseRegion, top), z0: zc, z1: baseT },
-    ], cut, 0, baseT),
-    top: style === 'flush' ? await layered([{ region: top, z0: zc, z1: baseT }]) : null,
+    ]), cut, 0, baseT),
+    top: style === 'flush' ? await layered(finishTop([{ region: top, z0: zc, z1: baseT }])) : null,
   };
 }
 

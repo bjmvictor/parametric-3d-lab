@@ -21,7 +21,7 @@
   <a href="https://github.com/bjmvictor/parametric-3d-lab/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/bjmvictor/parametric-3d-lab?style=flat" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/commits"><img alt="Last commit" src="https://img.shields.io/github/last-commit/bjmvictor/parametric-3d-lab" /></a>
   <a href="LICENSE"><img alt="GPL-3.0 License" src="https://img.shields.io/github/license/bjmvictor/parametric-3d-lab" /></a>
-  <img alt="Languages" src="https://img.shields.io/badge/languages-EN%20%7C%20PT%20%7C%20ES-blue" />
+  <img alt="Languages" src="https://img.shields.io/badge/languages-EN%20%7C%20PT%20%7C%20ES%20%7C%20FR%20%7C%20DE%20%7C%20ZH%20%7C%20JA%20%7C%20KO-blue" />
 </p>
 
 <p align="center">
@@ -57,15 +57,16 @@
 - **Fonts:** 27 bundled fonts, plus any **Google Fonts** family (picked from a searchable list with previews, via the Fontsource CDN) or your own **TTF, OTF or WOFF** file. Google Fonts work in shared links; uploaded fonts are saved in your browser.
 - **Ring:** **simple** (the default: just a ring, without deforming the part, freely placed with X/Z; if it ends up floating, it snaps to the part on its own), **attached** (joined to the part with a rounded tab) or an internal hole. Rounding: none, inner (the hole) or both (the hole and the ring's outer edge).
 - **Separate parts for press-fit:** you choose which colors become their own parts; the others stay together as a single one. The lower part gets a pocket with clearance and the upper one a plug with the same outline. Clearance and fit depth are adjustable; output as 3MF (one object per part, with its colors on their filaments) or a ZIP of STLs, also straight from the preview.
+- **Style (name keychain, name with initial, flower, pet tag and spinner):** choose which parts get it (for example, petals and center), with one style for all or a different one for each. Textures on the top face, built in (cookie, dots, stripes) or from your own black and white file (SVG, PNG or JPG), raised, engraved or flush, with invert, depth, position and rotation. You can also draw right on the part with a brush and an eraser; clicking the draw button again closes the drawing mode.
 - **Shortcuts:** Ctrl+D duplicates the object, Delete removes it (after confirming) and Ctrl+K or Ctrl+L opens the community models. The full list is in Help → Keyboard shortcuts.
 - **Export:** multicolor 3MF, STL, OBJ or PNG. In the 3MF, each color is a part with its filament already assigned. Works in Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer and Anycubic Slicer (the file carries both `model_settings.config` and `Slic3r_PE_model.config`; in the Prusa-based ones, answer *Yes* when asked whether the parts are a single object). The app shows which color goes on each filament.
-- **Languages:** English, Portuguese and Spanish, chosen in the header selector. On the first visit the app follows your browser/system language, and falls back to English.
+- **Languages:** English, Portuguese, Spanish, French, German, Simplified Chinese, Japanese and Korean, chosen with the globe button in the header. On the first visit the app follows your browser/system language, and falls back to English.
 - **Dark mode:** the moon/sun button next to the language selector switches between dark and light; until you pick one, the app follows the system theme.
 - **Projects:** save in the browser (Ctrl+S) and open later (Ctrl+O). To move to another computer, use Export and Import in the `.p3dlab.json` format (`.u3dm.json` files from older versions also open). When you import or open a project, its values become the fields' defaults.
 - **Quick colors:** click a color chip above the viewer to open a palette and swap that part's color instantly.
-- **Shareable link:** the Share button copies a link with all parameters.
+- **Share:** copy a link with all parameters, submit the model to the community or share the `.p3dlab.json` file.
 - **Several objects at once:** each object has a card above the parameters; click the empty slot to add another. They sit side by side on the plate, each with its own model and parameters. Click a card, or the object in 3D, to edit only that one. Exports, saved projects and links include them all; in the 3MF, each one is its own object.
-- **Explode colors:** separates the colors in the preview, one above the other, so you can check how each part is cut. It does not change the export.
+- **Separate colors:** separates the colors in the preview, one above the other, so you can check how each part is cut. It does not change the export.
 - **Panels:** on the left, the parameters in tabs (changed fields turn orange, with a ↺ arrow that resets just that field); on the right, the models and presets.
 
 ## Getting started
@@ -75,6 +76,7 @@ npm install
 npm run dev                  # http://localhost:5173
 npm run build                # builds the dist/ folder (static hosting)
 node tools/smoke-test.mjs    # builds every model and checks that the meshes are closed
+node tools/check-locales.mjs # checks that every language has all the texts
 ```
 
 ### GitHub Pages
@@ -94,7 +96,7 @@ src/
   models/*.js        one file per model
   tools/index.js     tools (model groups + presets) shown in the menu
   i18n.js            t(), current language and number formatting
-  locales.js         translations (English and Spanish)
+  locales.js         translations (English and Spanish); the other languages are in locales/
   help.js            Help text in each language
   project.js         save, open, export and import projects
   export/            STL, 3MF and OBJ; separate.js splits parts for press-fit

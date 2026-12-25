@@ -39,7 +39,7 @@ function touching(a, b) {
  */
 function assignPieces(list, keep) {
   list.forEach((it, i) => { it.piece = i; });
-  const kept = list.filter((it) => keep.includes(it.p.name));
+  const kept = list.filter((it) => keep.includes(it.of));
   for (const [i, a] of kept.entries()) {
     for (const b of kept.slice(i + 1)) {
       if (a.piece === b.piece || !touching(a.m, b.m)) continue;
@@ -58,11 +58,13 @@ function assignPieces(list, keep) {
  */
 export async function separateParts(parts, { clearance = 0.15, depth = 1, floor = 0.6, flip = true, layout = true, keep = [] } = {}) {
   const M = await getManifold();
-  const list = parts.filter((p) => p.geometry && p.geometry.attributes.position.count > 0)
-    .map((p, i) => {
+  // uma parte com trechos em alturas diferentes (`split`) vira uma peça por trecho
+  const list = parts.flatMap((p) => (p.split ? p.split.map((s) => ({ p: { ...p, ...s }, of: p.name })) : [{ p, of: p.name }]))
+    .filter(({ p }) => p.geometry && p.geometry.attributes.position.count > 0)
+    .map(({ p, of }, i) => {
       const m = toManifold(M, p.geometry);
       const bb = m.boundingBox();
-      return { p, i, m, zb: bb.min[2], zt: bb.max[2] };
+      return { p, of, i, m, zb: bb.min[2], zt: bb.max[2] };
     });
   assignPieces(list, keep);
   // de baixo para cima: cada parte abre o rebaixo nas outras peças que já estão abaixo dela

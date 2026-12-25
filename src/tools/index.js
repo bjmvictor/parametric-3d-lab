@@ -34,6 +34,8 @@ const keychain = {
       text: 'Helena', baseType: 'bubble', initFont: 'luckiest-guy', font: 'dancing-script', colorInit: '#06d6a0', colorName: '#1b1b1f' } },
     { id: 'initial-border', name: 'Inicial com contorno', model: 'initial', params: {
       text: 'Laura', useBorder: true, initFont: 'bebas-neue', initSize: 40, colorInit: '#ffafcc', colorName: '#3a0ca3', holeMode: 'simple' } },
+    { id: 'initial-cookie', name: 'Inicial cookie', model: 'initial', params: {
+      text: 'Bruna', initBold: 1, initRound: 100, tex: 'cookie', colorInit: '#c68642', colorTex: '#4a2511', colorOutline: '#fff3e0', colorName: '#4a2511' } },
     { id: 'flower', name: 'Flor', model: 'flower', params: {} },
     { id: 'flower-daisy', name: 'Margarida', model: 'flower', params: {
       text: 'Ana', petals: 12, petalShape: 'pointed', petalW: 1.2, center: 0.42, colorPetals: '#ffffff', colorCenter: '#ffd166', colorText: '#5a3e00' } },

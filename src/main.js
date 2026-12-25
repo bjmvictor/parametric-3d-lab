@@ -15,8 +15,10 @@ import { helpHTML } from './help.js';
 import { t, num, LANGS, getLang, setLang, onLangChange, applyStatic, locale } from './i18n.js';
 import { canDonate, donateDialog } from './donate.js';
 import { separateParts } from './export/separate.js';
-import { renderCommunity, openGallery } from './community/gallery.js';
+import { renderCommunity, openGallery, submitDialog } from './community/gallery.js';
 import { shareable } from './community/schema.js';
+import { startDrawing, stopDrawing, isDrawingNow } from './draw.js';
+import { version } from '../package.json';
 
 const $ = (s) => document.querySelector(s);
 hydrateIcons();
@@ -128,7 +130,7 @@ function loadProject(data, { keepId }) {
     for (const [mid, p] of Object.entries(src.params || {})) {
       const m = getModel(mid);
       if (m.id !== mid) continue; // modelo desconhecido
-      const merged = { ...defaults(m), ...upgrade(p, { complete: true }) };
+      const merged = { ...defaults(m), ...upgrade(p, { complete: true, model: m }) };
       it.baseline[mid] = { ...merged };
       it.params[mid] = { ...merged };
     }
@@ -194,11 +196,23 @@ function openSaved() {
   const dlg = modal(t('Projetos salvos ({n})', { n: list.length }), body);
 }
 
+const projectFile = () => new File([JSON.stringify(projectData(), null, 2)],
+  `${projectName().replace(/[\\/:*?"<>|]+/g, '_')}.p3dlab.json`, { type: 'application/json' });
+
 function exportProject() {
-  const data = projectData();
-  const name = projectName().replace(/[\\/:*?"<>|]+/g, '_');
-  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `${name}.p3dlab.json`);
+  const file = projectFile();
+  download(file, file.name);
   toast(t('Projeto exportado. Use "Importar projeto" para abri-lo em qualquer navegador.'));
+}
+
+/** Manda o arquivo do projeto pela janela de compartilhar do sistema; onde ela não aceita esse tipo, baixa. */
+async function shareProject() {
+  const file = projectFile(), data = { files: [file], title: projectName() };
+  if (navigator.canShare?.(data)) {
+    try { await navigator.share(data); return; } catch (e) { if (e.name === 'AbortError') return; } // a pessoa desistiu
+  }
+  download(file, file.name);
+  toast(t('Arquivo baixado. Envie para quem quiser: ele abre em Arquivo → Importar projeto.'));
 }
 
 async function importProject() {
@@ -222,7 +236,9 @@ function linkParams(it) {
   const m = it.model, p = paramsOf(m, it), d = linkDefaults(m), diff = {};
   // imagens não vão no link (ficariam enormes)
   const skip = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'image').map((f) => f.key));
-  for (const k in p) if (!skip.has(k) && !sameVal(p[k], d[k])) diff[k] = p[k];
+  // campo herdado: ao abrir o link, a falta dele copia o valor do outro campo
+  const ref = (k) => (m.inherit?.[k] ? p[m.inherit[k]] : d[k]);
+  for (const k in p) if (!skip.has(k) && !sameVal(p[k], ref(k))) diff[k] = p[k];
   return diff;
 }
 const toB64 = (json) => encodeURIComponent(btoa(Array.from(new TextEncoder().encode(json), (c) => String.fromCharCode(c)).join('')));
@@ -246,7 +262,7 @@ function decodeState() {
   if (!id) return null;
   const make = (mid, params) => {
     const m = getModel(mid);
-    return newItem(m, params || m.linkBase ? { params: { [m.id]: { ...linkDefaults(m), ...upgrade(params || {}) } } } : {});
+    return newItem(m, params || m.linkBase ? { params: { [m.id]: { ...linkDefaults(m), ...upgrade(params || {}, { model: m }) } } } : {});
   };
   try {
     if (id === MULTI) {
@@ -285,9 +301,9 @@ function renderToolPanel() {
   const mine = tl.presets.filter((p) => p.model === state.model.id);
   const card = (pr) => {
     const m = getModel(pr.model);
-    const vals = { ...defaults(m), ...upgrade(pr.params) };
+    const vals = { ...defaults(m), ...upgrade(pr.params, { model: m }) };
     const colors = m.groups.flatMap((g) => g.fields).flatMap((f) =>
-      f.type === 'color' ? [vals[f.key]] : f.type === 'filaments' ? vals[f.key].map((x) => x.color) : []);
+      f.type === 'color' ? (!f.show || f.show(vals) ? [vals[f.key]] : []) : f.type === 'filaments' ? vals[f.key].map((x) => x.color) : []);
     const b = h('button', { type: 'button', class: 'preset', title: t('Aplicar preset em "{name}"', { name: t(m.name) }) },
       h('span', { class: 'dots' }, colors.map((c) => h('i', { style: `background:${c}` }))),
       h('span', { class: 'txt' }, h('b', {}, t(pr.name)), h('small', {}, t(m.name))));
@@ -320,7 +336,7 @@ function applyPreset(pr) {
   const cur = state.params[m.id] || {};
   const keep = Object.fromEntries(m.groups.flatMap((g) => g.fields)
     .filter((f) => f.type === 'image' && cur[f.key]).map((f) => [f.key, cur[f.key]]));
-  state.params[m.id] = { ...defaults(m), ...upgrade(keep), ...upgrade(pr.params) };
+  state.params[m.id] = { ...defaults(m), ...upgrade(keep), ...upgrade(pr.params, { model: m }) };
   selectModel(m);
   toast(t('Preset "{name}" aplicado.', { name: t(pr.name) }));
 }
@@ -454,11 +470,15 @@ function renderParams() {
   const m = state.model;
   $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${t(m.name)}`);
   $('#model-desc').textContent = t(m.description);
+  stopDrawing(); // outro objeto ou outro modelo
   state.panel = renderPanel($('#params'), m, paramsOf(m), {
     baseline: baselineOf(m),
     openState: state.open,
+    onDraw: drawOn,
+    isDrawing: isDrawingNow,
     onChange: (key, value, field) => {
       restoreView();
+      if (['texOn', 'texEach', 'texEdit'].includes(key)) stopDrawing(); // o desenho em curso é de outra parte
       if (field.type === 'color') {
         for (const part of state.parts.filter((pt) => pt.colorKey === key)) { part.color = value; viewer.setColor(state.active.id, part.name, value); }
         refreshLegendColors();
@@ -469,6 +489,26 @@ function renderParams() {
       updateHeader();
     },
   });
+}
+
+/** Desenho à mão livre na face de cima do objeto em edição, guardado no campo `key`. Se já estiver aberto, fecha. */
+function drawOn(key) {
+  if (isDrawingNow()) { stopDrawing(); return; }
+  const it = state.active, m = it.model;
+  if (it.error || !it.extra.draw?.[key]) { toast(t('Aguarde: ainda gerando os objetos.')); return; }
+  restoreView();
+  showCompare(false);
+  set2D(false);
+  if ($('#explode').checked) $('#explode').click(); // com as cores separadas, a face fica em outra altura
+  viewer.fit(viewer.boundingBox(it.id), [0, -0.001, 1]);
+  startDrawing({
+    viewer, stage: $('.stage'), bar: $('#draw-bar'), canvas: $('#draw'), toast,
+    surface: () => { const s = it.extra.draw?.[key]; return s && { x: s.x + it.offset[0], y: s.y + it.offset[1], z: s.z }; },
+    get: () => paramsOf(m, it)[key],
+    set: (v) => state.panel.setField(key, v),
+    onStop: () => { viewer.fit(); state.panel.drawingChanged(); },
+  });
+  state.panel.drawingChanged();
 }
 
 /* ======================= GERAÇÃO ======================= */
@@ -560,6 +600,7 @@ function showResult() {
 $('#explode').checked = false; // alguns navegadores lembram o valor ao recarregar
 $('#explode').addEventListener('change', (e) => {
   viewer.setPreview(null);
+  if (e.target.checked) stopDrawing();
   viewer.exploded = e.target.checked;
   // a pintura mostra uma peça única colorida: troca pelas peças de cada cor (e vice-versa)
   for (const it of state.items) if (it.extra.display) viewer.setItem(it.id, shownParts(it), { animate: true });
@@ -737,7 +778,14 @@ dropdown($('#export'), exportItems, { align: 'right', up: true });
 
 /* ======================= PEÇAS SEPARADAS PARA ENCAIXE ======================= */
 const SEP_KEY = 'p3dlab.separate';
-const sepSaved = () => { try { return JSON.parse(localStorage.getItem(SEP_KEY)) || {}; } catch { return {}; } };
+const sepSaved = () => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEP_KEY)) || {}, mine = s.keep?.initial;
+    // até a v1.2.0 o contorno do nome fazia parte da base: quem deixava a base junto continua com os dois
+    if (!s.v && mine?.includes('Base')) s.keep.initial = [...mine, 'Contorno'];
+    return s;
+  } catch { return {}; }
+};
 /** Partes do objeto que ficam juntas numa peça só (o resto sai separado). Lembra a última escolha de cada modelo. */
 const keptParts = (it) => {
   const names = it.parts.map((p) => p.name);
@@ -777,6 +825,7 @@ const exportSeparated = {
 };
 
 function separateDialog() {
+  stopDrawing();
   const saved = { clearance: 0.15, depth: 1, flip: true, ...sepSaved() };
   const num = (v, min, max, step) => h('input', { type: 'number', value: v, min, max, step });
   const clearance = num(saved.clearance, 0, 1, 0.05);
@@ -816,7 +865,7 @@ function separateDialog() {
     choices.forEach((c, i) => { c.it.keep = keeps[i]; keep[c.it.model.id] = keeps[i]; });
     if (single && !choices.length) state.active.keep = [];
     const o = { clearance: Math.max(0, +clearance.value || 0), depth: Math.max(0, +depth.value || 0), flip: flip.checked };
-    try { localStorage.setItem(SEP_KEY, JSON.stringify({ ...o, keep })); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(SEP_KEY, JSON.stringify({ ...o, keep, v: 2 })); } catch { /* sem armazenamento */ }
     return o;
   };
   const revisions = () => state.items.map((it) => `${it.id}:${it.rev}`).join();
@@ -952,17 +1001,15 @@ systemDark.addEventListener('change', (e) => { if (!savedTheme()) applyTheme(e.m
 applyTheme(savedTheme() || (systemDark.matches ? 'dark' : 'light'));
 
 /* ======================= IDIOMA ======================= */
-function renderLangButton() {
-  const cur = LANGS.find((l) => l.id === getLang());
-  langBtn.replaceChildren(icon('languages', { size: 15 }), h('span', { class: 'lang-name' }, cur.label), h('b', {}, cur.short),
-    icon('chevron-down', { size: 13 }));
+dropdown($('#lang'), () => LANGS.map((l) => ({ label: l.label, hint: l.short, checked: l.id === getLang(), action: () => setLang(l.id) })), { align: 'right' });
+function renderVersion() {
+  $('#version').textContent = `v${version}`;
+  $('#version').title = t('Versão {v}: ver o que mudou', { v: version });
 }
-const langBtn = $('#lang');
-dropdown(langBtn, () => LANGS.map((l) => ({ label: l.label, hint: l.short, checked: l.id === getLang(), action: () => setLang(l.id) })), { align: 'right' });
-renderLangButton();
+renderVersion();
 onLangChange(() => {
   applyStatic();
-  renderLangButton();
+  renderVersion();
   renderThemeButton();
   renderToolPanel();
   renderParams();
@@ -990,7 +1037,7 @@ $('#reset').addEventListener('click', () => {
   syncHash();
   updateHeader();
 });
-$('#share').addEventListener('click', async () => {
+async function copyLink() {
   history.replaceState(null, '', encodeState());
   try {
     await navigator.clipboard.writeText(location.href);
@@ -998,7 +1045,12 @@ $('#share').addEventListener('click', async () => {
   } catch {
     toast(t('Copie o endereço da barra do navegador para compartilhar.'));
   }
-});
+}
+dropdown($('#share'), () => [
+  { icon: 'copy', label: t('Copiar link'), action: copyLink },
+  { icon: 'upload', label: t('Enviar para a comunidade'), action: () => submitDialog(community) },
+  { icon: 'file-down', label: t('Compartilhar arquivo (.p3dlab.json)'), action: shareProject },
+], { align: 'right', up: true });
 for (const v of ['top', 'front', 'iso']) $(`#view-${v}`).addEventListener('click', () => { showCompare(false); set2D(false); viewer.view(v); });
 $('#view-fit').addEventListener('click', () => { showCompare(false); viewer.mode2d ? viewer.fit2d() : viewer.fit(); });
 $('#view-2d').addEventListener('click', () => { set2D(false); showCompare(true); });
@@ -1006,6 +1058,7 @@ $('#view-flat').addEventListener('click', () => { restoreView(); showCompare(fal
 
 /* ======================= VISTA 2D COM COTAS ======================= */
 function set2D(on) {
+  if (on) stopDrawing();
   viewer.set2D(on);
   $('#dims2d').hidden = !on;
   $('#view-flat').classList.toggle('on', on);

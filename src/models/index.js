@@ -15,10 +15,12 @@ export const getModel = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
 
 /**
  * Atualiza valores salvos por versões antigas (projetos, links, presets).
+ * model: aplica as heranças dele (`inherit`: campo novo que, se faltar, copia o valor de outro).
  * complete: `p` tem todos os campos (projeto salvo), então um campo ausente ainda não existia naquela versão.
  */
-export function upgrade(p, { complete = false } = {}) {
+export function upgrade(p, { complete = false, model } = {}) {
   const out = { ...p };
+  for (const [k, from] of Object.entries(model?.inherit || {})) if (out[k] === undefined && out[from] !== undefined) out[k] = out[from];
   // antes do ajuste das pontas, engrossar a letra sempre arredondava
   if (complete && out.initBold > 0 && out.initRound === undefined) out.initRound = 100;
   if (out.holeEdge === 'round') out.holeEdge = 'inner';

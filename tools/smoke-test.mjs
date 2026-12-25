@@ -1,5 +1,5 @@
 // Teste rápido: gera todos os modelos (com variações) no Node e verifica as malhas.
-// Uso: node tools/smoke-test.mjs
+// Uso: node tools/smoke-test.mjs [parte/total]   (ex.: 1/3, 2/3 e 3/3 em paralelo; sem nada, testa tudo)
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -56,9 +56,37 @@ variants.name.push({ baseType: 'circle', icon: 'star', iconPos: 'top', style: 'f
   { icon: 'star', iconPos: 'left', textX: 6, textZ: 10 }, { baseType: 'bubble', icon: 'heart', iconPos: 'top', textZ: -8 });
 variants.spinner.push({ holeZ: -4 }, { frameW: 2, holeWall: 5 });
 variants.luggage.push({ slotX: 110, slotZ: 75, radius: 20 }, { slotX: 20 }, { slotPos: 'top', slotX: -15, slotZ: -8 }, { slotPos: 'top', slotZ: -75 });
-let fail = 0;
+// contorno 0 com o nome fora da letra, texturas e desenhos
+const mark = '900x900;100 100 100 800 800 800 800 100;300 300 600 300 600 600 300 600';
+variants.initial.push({ nameOutline: 0, nameLift: 0.8, nameX: 1 }, { nameOutline: 0, useBorder: true }, { useBorder: true, tex: 'cookie', texMode: 'flush' },
+  ...['raised', 'engraved', 'flush'].flatMap((texMode) => [{ texMode, tex: 'cookie' }, { texMode, tex: 'dots', texInvert: true, texDepth: 4 }]),
+  { tex: 'stripes', texRot: 30, texMode: 'engraved', holeEdge: 'both' }, { tex: 'file', texFile: mark, texW: 6, texRepeat: true, texGap: 1, texX: 3 },
+  { tex: 'file', texFile: mark, texInvert: true, texMode: 'flush', useBorder: true, texDepth: 1 },
+  { texDraw: 'a30:-120 150 0 0;a40:100 160;e10:-60 90 -40 60', texMode: 'engraved' });
+const doodle = 'a30:-200 40 0 -60 200 40;a50:100 -160;e10:-60 0 -40 30';
+for (const id of ['name', 'pet', 'flower', 'spinner']) {
+  variants[id].push(...['raised', 'engraved', 'flush'].map((texMode) => ({ texMode, tex: 'cookie', texSize: 1.5, texDraw: doodle })),
+    { tex: 'stripes', texMode: 'flush', texDepth: 4, texMargin: 0, holeEdge: 'both' }, { tex: 'dots', texInvert: true, texMode: 'engraved', texMargin: 0 });
+}
+variants.name.push({ baseType: 'tag', border: 5, style: 'flush', tex: 'dots', texMode: 'flush', texDepth: 0.6 }, { baseType: 'heart', style: 'engraved', tex: 'stripes', texMode: 'engraved' });
+variants.pet.push({ shape: 'heart', style: 'flush', tex: 'dots', texMode: 'engraved', texDepth: 0.4 });
+variants.flower.push({ centerT: 0, tex: 'dots', texMode: 'flush' });
+variants.spinner.push({ thick: 4, back: 'Oi', tex: 'dots', texMode: 'engraved', texDepth: 4 }, { diameter: 60, tex: 'stripes', texDepth: 4, texMargin: 0 });
+// estilo em várias partes: o mesmo em todas e um diferente em cada
+const SURFACES = { name: ['base', 'text'], pet: ['base', 'text'], flower: ['petals', 'center', 'text'], spinner: ['disc', 'frame', 'text'], initial: ['init', 'base', 'outline', 'name'] };
+for (const [id, list] of Object.entries(SURFACES)) {
+  const texOn = list.join(), extra = id === 'initial' ? { useBorder: true, nameOutline: 2.5 } : {}, small = { texSize: 0.8, texGap: 0.6, texMargin: 0.2 };
+  variants[id].push(...['raised', 'engraved', 'flush'].map((texMode) => ({ ...extra, ...small, texOn, tex: 'dots', texMode, texDepth: texMode === 'flush' ? 4 : 0.6 })),
+    { ...extra, texOn, texEach: true, tex: 'cookie', texSize: 1.2, ...Object.fromEntries(list.slice(1).flatMap((s, i) => [[`tex_${s}`, ['dots', 'stripes'][i % 2]], [`texMode_${s}`, ['flush', 'engraved', 'raised'][i]], [`texSize_${s}`, 0.8], [`texMargin_${s}`, 0.2]])) });
+}
+variants.initial.push({ texOn: 'init,outline,name', tex: 'stripes', texSize: 0.8, texGap: 0.8, texMargin: 0, texMode: 'flush', nameLift: 1 }, { nameOutline: 0, texOn: 'name', tex: 'dots', texSize: 0.8, texMargin: 0.1, texMode: 'engraved', texDepth: 4 });
+variants.name.push({ style: 'flush', texOn: 'base,text', tex: 'stripes', texSize: 0.8, texGap: 0.8, texMargin: 0, texMode: 'flush' });
+variants.flower.push({ texOn: '' }, { centerT: 0, texOn: 'center,text', tex: 'dots', texSize: 0.8, texMargin: 0.1 });
+const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);
+let fail = 0, turn = 0;
 for (const m of MODELS) {
   for (const v of variants[m.id] || [{}]) {
+    if (turn++ % total !== part - 1) continue;
     const p = { ...defaults(m), ...v };
     const t0 = performance.now();
     try {
@@ -77,7 +105,8 @@ for (const m of MODELS) {
           const keep = names.filter((n) => n !== alone);
           const g = await separateParts(parts, { keep });
           const open = g.reduce((s, x) => s + check(x.geometry).open, 0);
-          if (g.length !== names.length || g.filter((x) => x.name === alone && g.some((y) => y !== x && y.piece === x.piece)).length || open) {
+          const count = parts.reduce((n, x) => n + (x.geometry ? x.split?.length ?? 1 : 0), 0);
+          if (g.length !== count || g.filter((x) => x.name === alone && g.some((y) => y !== x && y.piece === x.piece)).length || open) {
             fail++; console.log(`ERR separar só ${alone}: ${open} arestas abertas`);
           }
           console.log(`    só ${alone}: ${[...new Set(g.map((x) => x.piece))].map((k) => g.filter((x) => x.piece === k).map((x) => x.name).join('+')).join(' | ')}`);

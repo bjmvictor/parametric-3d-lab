@@ -7,6 +7,11 @@ export const LANGS = [
   { id: 'pt', label: 'Português', short: 'PT', locale: 'pt-BR' },
   { id: 'en', label: 'English', short: 'EN', locale: 'en-US' },
   { id: 'es', label: 'Español', short: 'ES', locale: 'es-ES' },
+  { id: 'fr', label: 'Français', short: 'FR', locale: 'fr-FR' },
+  { id: 'de', label: 'Deutsch', short: 'DE', locale: 'de-DE' },
+  { id: 'zh', label: '简体中文', short: 'ZH', locale: 'zh-CN' },
+  { id: 'ja', label: '日本語', short: 'JA', locale: 'ja-JP' },
+  { id: 'ko', label: '한국어', short: 'KO', locale: 'ko-KR' },
 ];
 const KEY = 'p3dlab.lang';
 const store = (() => { try { return globalThis.localStorage || null; } catch { return null; } })();

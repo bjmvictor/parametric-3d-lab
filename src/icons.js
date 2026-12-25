@@ -3,8 +3,8 @@ import {
   createElement, Key, Type, CaseUpper, PawPrint, Disc3, Luggage, FilePlus, FolderOpen, Save, FilePen, FileUp, FileDown,
   Palette, Triangle, Box, Image, Share2, Download, ChevronDown, ChevronRight, RotateCcw, Maximize, X, Trash2, CircleHelp,
   Keyboard, Printer, Info, Signpost, Package, Cookie, Check, CircleDot, Rotate3d, ArrowUpFromLine, Eye,
-  Layers, Plus, ImageUp, WandSparkles, FileText, ArrowDownUp, Flower2, Cheese, Puzzle, Ruler, File, Wrench, Languages, Upload, Globe, Moon, Sun,
-  Coffee, Shapes, Smile, SlidersHorizontal, Droplets, Tag, RectangleHorizontal, CircleDashed, Copy, UnfoldVertical,
+  Layers, Plus, ImageUp, WandSparkles, FileText, ArrowDownUp, Flower2, Cheese, Puzzle, Ruler, File, Wrench, Upload, Globe, Moon, Sun,
+  Pencil, Eraser, Undo2, Coffee, Shapes, Smile, SlidersHorizontal, Droplets, Tag, RectangleHorizontal, CircleDashed, Copy, UnfoldVertical,
 } from 'lucide';
 
 const ICONS = {
@@ -17,8 +17,8 @@ const ICONS = {
   'arrow-up-from-line': ArrowUpFromLine, eye: Eye,
   layers: Layers, plus: Plus, 'image-up': ImageUp, 'wand-sparkles': WandSparkles, 'file-text': FileText, 'arrow-down-up': ArrowDownUp,
   'flower-2': Flower2, cheese: Cheese, puzzle: Puzzle, ruler: Ruler,
-  file: File, wrench: Wrench, languages: Languages, upload: Upload, globe: Globe, moon: Moon, sun: Sun,
-  coffee: Coffee, shapes: Shapes, smile: Smile, 'sliders-horizontal': SlidersHorizontal, droplets: Droplets, tag: Tag,
+  file: File, wrench: Wrench,upload: Upload, globe: Globe, moon: Moon, sun: Sun,
+  pencil: Pencil, eraser: Eraser, 'undo-2': Undo2, coffee: Coffee, shapes: Shapes, smile: Smile, 'sliders-horizontal': SlidersHorizontal, droplets: Droplets, tag: Tag,
   'rectangle-horizontal': RectangleHorizontal, 'circle-dashed': CircleDashed, copy: Copy, 'unfold-vertical': UnfoldVertical,
 };
 
