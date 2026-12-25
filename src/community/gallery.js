@@ -162,7 +162,8 @@ export function submitDialog(ctx) {
     const lang = getLang();
     const { info, errors } = checkInfo({
       name: { [lang]: f.name.value }, description: { [lang]: f.description.value }, category: f.category.value,
-      tags: f.tags.value.split(/[,，、]/), // vírgulas do chinês e do japonês também author: { name: f.author.value, url: f.url.value.trim() }, license: f.license.value,
+      tags: f.tags.value.split(/[,，、]/), // vírgulas do chinês e do japonês também
+      author: { name: f.author.value, url: f.url.value.trim() }, license: f.license.value,
     });
     if (errors.length) { say(t('Confira os campos: {list}.', { list: new Intl.ListFormat(locale()).format(errors.map((x) => t(x))) })); return false; }
     try { localStorage.setItem(AUTHOR_KEY, JSON.stringify(info.author)); } catch { /* sem armazenamento */ }
