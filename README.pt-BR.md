@@ -50,7 +50,12 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 | Pet tag | Osso, círculo, coração, hexágono e escudo, com nome e telefone |
 | Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
 | Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
+| Clicker de texto | Um texto que clica de verdade: base para um switch de teclado MX (comprado à parte) e tampa com o texto. 6 formatos, ícone, argola opcional para chaveiro, de 1 a 4 switches |
+| Teclado de letras | Mini teclado com uma tecla e um switch por letra, em uma ou mais linhas, com as keycaps para imprimir |
+| Clicker personalizado | Cookie, bombom, bola de captura, botão de stop, piano, ícone ou um SVG seu em até 2 cores |
 | Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
+
+Os clickers saem prontos para imprimir sem suportes: tampas com a face para baixo e cada peça como um objeto no 3MF (ou um STL por peça). Imprima antes o preset *Teste de encaixe* para acertar as folgas da sua impressora.
 
 ## Recursos
 
@@ -129,6 +134,8 @@ Qualquer pessoa pode publicar um preset sem programar: monte a peça e clique em
    ```
 2. Registre-o em `src/models/index.js` e adicione-o a uma ferramenta em `src/tools/index.js`. Ali também ficam os presets (`{ id, name, model, params }`). Uma ferramenta nova é só mais uma entrada em `TOOLS`; tire o `soon: true` para ativá-la.
 3. Traduza os textos novos (nome, descrição, títulos, rótulos e opções) em `src/locales.js`. O código usa o texto em português como chave: `'Largura': ['Width', 'Ancho']`. Texto sem tradução aparece em português.
+
+Um **formato novo de clicker** é ainda mais curto: acrescente em `STYLES`, no arquivo `src/models/clickerCustom.js`, uma função que devolve o contorno 2D da tampa e os detalhes, e as cores dela em `LOOKS`. O `src/core/clicker.js` cuida do encaixe do switch, da haste, da argola e da disposição para impressão.
 
 Os tipos de campo disponíveis são `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` e `note` (texto explicativo, sem valor). Para esconder um campo conforme outro valor, use `show: (p) => ...`. Use `separable: false` no modelo quando as peças não puderem ser separadas para encaixe.
 

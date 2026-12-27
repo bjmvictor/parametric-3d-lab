@@ -11,6 +11,8 @@ globalThis.fetch = async (u) => {
 const { MODELS, defaults } = await import('../src/models/index.js');
 const { indexed } = await import('../src/core/mesh.js');
 const { toSTL, to3MF, toSTLZip } = await import('../src/export/exporters.js');
+const { lookOf } = await import('../src/models/clickerCustom.js');
+const { getManifold } = await import('../src/core/mesh.js');
 const { separateParts } = await import('../src/export/separate.js');
 
 function check(g) {
@@ -82,6 +84,15 @@ for (const [id, list] of Object.entries(SURFACES)) {
 variants.initial.push({ texOn: 'init,outline,name', tex: 'stripes', texSize: 0.8, texGap: 0.8, texMargin: 0, texMode: 'flush', nameLift: 1 }, { nameOutline: 0, texOn: 'name', tex: 'dots', texSize: 0.8, texMargin: 0.1, texMode: 'engraved', texDepth: 4 });
 variants.name.push({ style: 'flush', texOn: 'base,text', tex: 'stripes', texSize: 0.8, texGap: 0.8, texMargin: 0, texMode: 'flush' });
 variants.flower.push({ texOn: '' }, { centerT: 0, texOn: 'center,text', tex: 'dots', texSize: 0.8, texMargin: 0.1 });
+// clickers: base e tampas soltas, em todos os formatos e estilos de desenho
+const MODES = ['flush', 'engraved', 'insert'].map((artMode) => ({ artMode }));
+variants['clicker-text'] = [...MODES, { text: '' }, { text: 'João Ç\nBia', baseType: 'tag', lip: 0 }, { text: 'a b', border: 1.5 }, { text: 'Maximiliano', switches: 3, holeEdge: 'inner' },
+  ...['bubble', 'badge', 'heart', 'circle'].map((baseType, i) => ({ baseType, text: 'Oi', icon: 'heart', iconPos: ['left', 'right', 'top', 'left'][i] })),
+  { hole: false, view: 'parts' }, { holeMode: 'simple', holeEdge: 'both', holePos: 'top' }, { capT: 1.2, artDepth: 2, bevel: 2 }, { capT: 5, plateGap: 0.6, stemGap: 0.4 }];
+variants['clicker-keys'] = [...MODES, { text: '' }, { text: 'W\nASD', caseShape: 'rows' }, { text: 'Maximiliano ab', perRow: 6, margin: 0, radius: 10 }, { text: 'ÁÇ ?', bevel: 2, keyRadius: 2, capT: 1.2, gap: 5 }, { text: 'gW', size: 14, holeEdge: 'both', holeMode: 'simple' }];
+variants['clicker-custom'] = [...['cookie', 'bonbon', 'ball', 'stop', 'piano', 'icon', 'svg'].flatMap((kind) => MODES.map((m) => ({ ...lookOf(kind), ...m }))),
+  ...['cookie', 'bonbon', 'ball', 'stop', 'icon'].flatMap((kind) => [{ ...lookOf(kind), size: 24, text: 'João Ç' }, { ...lookOf(kind), size: 100, bevel: 0 }]),
+  { ...lookOf('piano'), keys: 8 }, { ...lookOf('piano'), keys: 2, capT: 1.2, bevel: 2.4 }, { ...lookOf('svg'), shape1: mark }, { ...lookOf('svg'), shape1: mark, shape2: '900x900;0 0 200 0 200 200 0 200', border: 1, text: 'Oi', artMode: 'insert' }];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);
 let fail = 0, turn = 0;
 for (const m of MODELS) {
@@ -95,6 +106,20 @@ for (const m of MODELS) {
       const ms = (performance.now() - t0).toFixed(0);
       const info = parts.filter((x) => x.geometry).map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`);
       toSTL(parts); to3MF(parts);
+      if (res.pieces) { // peças soltas: a quantidade prometida, todas apoiadas na mesa e sem se sobrepor
+        const M = await getManifold(), groups = new Map();
+        for (const x of parts) {
+          const g = indexed(x.geometry), mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(g.attributes.position.array), triVerts: new Uint32Array(g.index.array) });
+          mesh.merge();
+          groups.set(x.object, [...(groups.get(x.object) || []), new M.Manifold(mesh)]);
+        }
+        const solids = [...groups.values()].map((l) => M.Manifold.union(l));
+        const n = solids.reduce((s, m2) => s + m2.decompose().filter((d) => d.volume() > 0.01).length, 0);
+        const all = M.Manifold.union(solids), overlap = solids.reduce((s, m2) => s + m2.volume(), 0) - all.volume();
+        const high = solids.filter((m2) => Math.abs(m2.boundingBox().min[2]) > 0.001).length, open = parts.reduce((s, x) => s + check(x.geometry).open, 0);
+        console.log(`    peças: ${n}`);
+        if (n !== res.pieces || overlap > 0.01 || high || open) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: ${n} peças em vez de ${res.pieces}, sobreposição ${overlap.toFixed(2)}, ${high} fora da mesa, ${open} arestas abertas`); }
+      }
       console.log(`OK  ${m.id} ${JSON.stringify(v)} ${ms}ms\n    ${info.join('\n    ')}`);
       if (m.separable !== false && parts.filter((x) => x.geometry).length > 1) {
         const sep = await separateParts(parts, { clearance: 0.15, depth: 1 });

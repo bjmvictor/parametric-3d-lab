@@ -49,7 +49,12 @@
 | Pet tag | Bone, circle, heart, hexagon and shield, with name and phone number |
 | Spinner | Disc that spins inside its frame, printed already assembled (*print-in-place*) |
 | Luggage tag | Tag with a strap slot and several lines of text |
+| Text clicker | Text that really clicks: a base for an MX keyboard switch (bought separately) and a cap with the text. 6 shapes, icon, optional keychain ring, 1 to 4 switches |
+| Letter keyboard | Mini keyboard with one key and one switch per letter, in one or more rows, with printable keycaps |
+| Custom clicker | Cookie, bonbon, capture ball, stop button, piano, icon or your own SVG in up to 2 colors |
 | Filament painting | HueForge / Chroma Canvas style. Each pixel gets the height whose predicted color (translucent filaments stacked, using TD) is closest to the original. The filament order and swap layers are optimized automatically. Up to 3 color regions with their own stacks (AMS), filament library, color suggestions, crop/zoom, rounded corners and a hole. Shows a 2D comparison of the original and the predicted result, the fidelity (ΔE) and swap instructions as TXT |
+
+The clickers come out ready to print without supports: caps face down, each piece as its own object in the 3MF (or one STL per piece). Print the *Fit test* preset first to set the clearances for your printer.
 
 ## Features
 
@@ -128,6 +133,8 @@ Anyone can publish a preset without coding: build your piece and click **Submit 
    ```
 2. Register it in `src/models/index.js` and add it to a tool in `src/tools/index.js`. Presets live there too (`{ id, name, model, params }`). A new tool is just another entry in `TOOLS`; remove `soon: true` to enable it.
 3. Translate the new strings (name, description, titles, labels and options) in `src/locales.js`. The code uses the Portuguese text as the key: `'Largura': ['Width', 'Ancho']`. Untranslated text shows in Portuguese.
+
+A new **clicker shape** is even shorter: add a function to `STYLES` in `src/models/clickerCustom.js` that returns the 2D outline of the cap and its details, plus its colors in `LOOKS`. `src/core/clicker.js` takes care of the switch socket, the stem, the ring and the print layout.
 
 The available field types are `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` and `note` (explanatory text, no value). To hide a field depending on another value, use `show: (p) => ...`. Set `separable: false` on the model when its parts cannot be split for press-fit.
 

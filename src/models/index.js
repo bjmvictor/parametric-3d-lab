@@ -8,8 +8,11 @@ import luggageTag from './luggageTag.js';
 import filamentPainting from './filamentPainting.js';
 import flowerKeychain from './flowerKeychain.js';
 import cheeseKeychain from './cheeseKeychain.js';
+import clickerText from './clickerText.js';
+import clickerKeys from './clickerKeys.js';
+import clickerCustom from './clickerCustom.js';
 
-export const MODELS = [nameKeychain, initialName, flowerKeychain, cheeseKeychain, petTag, spinner, luggageTag, filamentPainting];
+export const MODELS = [nameKeychain, initialName, flowerKeychain, cheeseKeychain, petTag, spinner, luggageTag, filamentPainting, clickerText, clickerKeys, clickerCustom];
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
 

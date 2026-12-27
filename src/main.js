@@ -483,7 +483,10 @@ function renderParams() {
         for (const part of state.parts.filter((pt) => pt.colorKey === key)) { part.color = value; viewer.setColor(state.active.id, part.name, value); }
         refreshLegendColors();
         queueThumb(state.active);
-      } else rebuild();
+      } else {
+        if (key === 'view') state.fitNext = true; // montado ou espalhado na mesa: muda o enquadramento
+        rebuild();
+      }
       if (key === 'text') renderItems();
       syncHash();
       updateHeader();
@@ -555,7 +558,7 @@ async function buildItem(it) {
   if (it.rev !== rev || !state.items.includes(it)) return; // resultado obsoleto
   it.error = error;
   if (res) {
-    // o modelo pode devolver só as peças ou { parts, display, steps, tips, stepsText }
+    // o modelo pode devolver só as peças ou { parts, display, assembly, steps, tips, stepsText }
     it.extra = Array.isArray(res) ? {} : res;
     it.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
     it.ms = Math.round(performance.now() - t0);
@@ -568,8 +571,11 @@ async function buildItem(it) {
   if (it === state.active) showResult(); else showStatus();
 }
 
-/** Peças exibidas: com as cores separadas, as peças reais; senão a prévia do modelo, se houver (pintura). */
-const shownParts = (it) => (viewer.exploded ? it.parts : it.extra.display || it.parts);
+/**
+ * Peças exibidas: com as cores separadas, as peças reais; senão a prévia do modelo, se houver (pintura).
+ * `assembly`: a prévia é a peça montada (clicker), e é ela que se separa.
+ */
+const shownParts = (it) => (viewer.exploded && !it.extra.assembly ? it.parts : it.extra.display || it.parts);
 
 /** Medidas do objeto em edição, marca na mesa e aviso de erro. */
 function showStatus() {
@@ -603,7 +609,7 @@ $('#explode').addEventListener('change', (e) => {
   if (e.target.checked) stopDrawing();
   viewer.exploded = e.target.checked;
   // a pintura mostra uma peça única colorida: troca pelas peças de cada cor (e vice-versa)
-  for (const it of state.items) if (it.extra.display) viewer.setItem(it.id, shownParts(it), { animate: true });
+  for (const it of state.items) if (it.extra.display && !it.extra.assembly) viewer.setItem(it.id, shownParts(it), { animate: true });
   if (viewer.exploded) { showCompare(false); set2D(false); }
   showStatus();
 });
@@ -630,7 +636,8 @@ function renderLegend() {
   el.innerHTML = '';
   const m = state.model;
   const colorFields = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'color').map((f) => f.key));
-  for (const pt of state.extra?.legend || state.parts) {
+  // várias peças podem ter o mesmo nome (as teclas de um teclado): uma entrada para todas
+  for (const pt of state.extra?.legend || new Map(state.parts.map((x) => [x.name, x])).values()) {
     const editable = pt.colorKey && colorFields.has(pt.colorKey);
     if (!editable) {
       el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), t(pt.name)));
@@ -735,7 +742,9 @@ function plateParts() {
   if (state.items.length === 1) return named(state.parts);
   const names = objectNames();
   return state.items.flatMap((it, i) => named(it.parts).map((p) => ({
-    ...p, name: `${names[i]} · ${p.name}`, object: it.id, objectName: names[i], geometry: translated(p.geometry, ...it.offset),
+    ...p, name: `${names[i]} · ${p.name}`, geometry: translated(p.geometry, ...it.offset),
+    // peças soltas de um mesmo modelo (base e tampas de um clicker) continuam sendo objetos diferentes
+    object: p.object ? `${it.id}/${p.object}` : it.id, objectName: p.object ? `${names[i]} · ${p.objectName}` : names[i],
   })));
 }
 /** Só exporta com tudo gerado (senão faltaria objeto no arquivo). */
@@ -752,6 +761,7 @@ const exportAs = {
     showFilamentGuide(parts);
   }),
   stl: whenReady(() => download(toSTL(plateParts()), `${fname()}.stl`)),
+  stlZip: whenReady(async () => { download(await toSTLZip(plateParts(), fname()), `${fname()}-${t('pecas')}.zip`); toast(t('ZIP exportado: um STL por peça.')); }),
   txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${itemFile(state.active)}-${t('trocas')}.txt`),
   obj: whenReady(() => download(toOBJ(plateParts(), fname()), `${fname()}.obj`)),
   png: () => {
@@ -766,7 +776,8 @@ const canSeparate = () => state.items.some(itemSeparable);
 const exportItems = () => [
   { header: t('Modelo 3D') },
   { icon: 'palette', label: t('3MF (multicor)'), hint: t('recomendado'), action: exportAs['3mf'] },
-  { icon: 'triangle', label: 'STL', hint: state.items.length > 1 ? t('todos juntos') : t('peça única'), action: exportAs.stl },
+  { icon: 'triangle', label: 'STL', hint: state.items.length > 1 || state.parts.some((p) => p.object) ? t('todos juntos') : t('peça única'), action: exportAs.stl },
+  ...(state.parts.some((p) => p.object) ? [{ icon: 'puzzle', label: 'STL (ZIP)', hint: t('um por peça'), action: exportAs.stlZip }] : []),
   { icon: 'box', label: 'OBJ', action: exportAs.obj },
   ...(canSeparate() ? [{ icon: 'puzzle', label: t('Peças separadas (encaixe)…'), hint: '3MF / STL', action: whenReady(separateDialog) }] : []),
   'sep',

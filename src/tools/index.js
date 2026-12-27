@@ -1,6 +1,7 @@
 // Registro de ferramentas. Cada ferramenta agrupa modelos e presets;
 // as marcadas com `soon` aparecem no menu como "em breve".
 import { getModel } from '../models/index.js';
+import { lookOf } from '../models/clickerCustom.js';
 import { FILAMENT_LIBRARY } from '../core/filamentLibrary.js';
 
 /** Paleta da biblioteca de filamentos pelos nomes. */
@@ -72,8 +73,32 @@ const paint = {
   ],
 };
 
+const clicker = {
+  id: 'clicker',
+  name: 'Gerador de clickers',
+  icon: 'mouse-pointer-click',
+  description: 'Peças que clicam de verdade, com um switch de teclado mecânico dentro. Tampa e base saem prontas para encaixar.',
+  models: ['clicker-text', 'clicker-keys', 'clicker-custom'].map(getModel),
+  presets: [
+    { id: 'clicker-text', name: 'Texto que clica', model: 'clicker-text', params: {} },
+    { id: 'clicker-bubble', name: 'Clicker bolha', model: 'clicker-text', params: {
+      text: 'Bia', font: 'fredoka', size: 16, baseType: 'bubble', border: 4, icon: 'heart', iconPos: 'right', colorBase: '#8338ec', colorCap: '#ffafcc', colorText: '#8338ec' } },
+    { id: 'clicker-fit', name: 'Teste de encaixe', model: 'clicker-text', params: { text: '', hole: false, lip: 0, view: 'parts' } },
+    { id: 'clicker-keys', name: 'Teclado com nome', model: 'clicker-keys', params: {} },
+    { id: 'clicker-wasd', name: 'Teclas de jogo', model: 'clicker-keys', params: {
+      text: 'W\nASD', font: 'orbitron', caseShape: 'rows', holePos: 'right', colorBase: '#1b1b1f', colorCap: '#1b1b1f', colorText: '#06d6a0' } },
+    { id: 'clicker-cookie', name: 'Cookie que clica', model: 'clicker-custom', params: lookOf('cookie') },
+    { id: 'clicker-bonbon', name: 'Bombom que clica', model: 'clicker-custom', params: lookOf('bonbon') },
+    { id: 'clicker-ball', name: 'Bola de captura', model: 'clicker-custom', params: lookOf('ball') },
+    { id: 'clicker-stop', name: 'Botão de stop', model: 'clicker-custom', params: lookOf('stop') },
+    { id: 'clicker-piano', name: 'Piano que clica', model: 'clicker-custom', params: lookOf('piano') },
+    { id: 'clicker-paw', name: 'Pata que clica', model: 'clicker-custom', params: lookOf('icon') },
+  ],
+};
+
 export const TOOLS = [
   keychain,
+  clicker,
   paint,
   { id: 'signs', name: 'Placas e letreiros', icon: 'signpost', soon: true },
   { id: 'boxes', name: 'Caixas e organizadores', icon: 'package', soon: true },
