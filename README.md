@@ -54,7 +54,7 @@
 | Custom clicker | Cookie, bonbon, capture ball, stop button, piano, icon or your own SVG in up to 2 colors |
 | Filament painting | HueForge / Chroma Canvas style. Each pixel gets the height whose predicted color (translucent filaments stacked, using TD) is closest to the original. The filament order and swap layers are optimized automatically. Up to 3 color regions with their own stacks (AMS), filament library, color suggestions, crop/zoom, rounded corners and a hole. Shows a 2D comparison of the original and the predicted result, the fidelity (ΔE) and swap instructions as TXT |
 
-The clickers come out ready to print without supports: caps face down, each piece as its own object in the 3MF (or one STL per piece). Print the *Fit test* preset first to set the clearances for your printer.
+Two types: **recessed** (the default: the cap sinks into the base, which hides the switch) and **protruding**. Caps have a keycap-like taper and rounded edges, artwork can be raised, flush or engraved, the base wall can have a texture (waves, diamonds, bubbles, bricks), and letter keyboards can have a curved division between keys. Each piece is its own object in the 3MF (or one STL per piece). Raised artwork needs supports inside the cap; inset pieces or flush artwork print without them. Print the *Fit test* preset first to set the clearances for your printer.
 
 ## Features
 

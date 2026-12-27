@@ -83,10 +83,10 @@ const clicker = {
     { id: 'clicker-text', name: 'Texto que clica', model: 'clicker-text', params: {} },
     { id: 'clicker-bubble', name: 'Clicker bolha', model: 'clicker-text', params: {
       text: 'Bia', font: 'fredoka', size: 16, baseType: 'bubble', border: 4, icon: 'heart', iconPos: 'right', colorBase: '#8338ec', colorCap: '#ffafcc', colorText: '#8338ec' } },
-    { id: 'clicker-fit', name: 'Teste de encaixe', model: 'clicker-text', params: { text: '', hole: false, lip: 0, view: 'parts' } },
+    { id: 'clicker-fit', name: 'Teste de encaixe', model: 'clicker-text', params: { text: '', hole: false, view: 'parts' } },
     { id: 'clicker-keys', name: 'Teclado com nome', model: 'clicker-keys', params: {} },
     { id: 'clicker-wasd', name: 'Teclas de jogo', model: 'clicker-keys', params: {
-      text: 'W\nASD', font: 'orbitron', caseShape: 'rows', holePos: 'right', colorBase: '#1b1b1f', colorCap: '#1b1b1f', colorText: '#06d6a0' } },
+      text: 'W\nASD', font: 'orbitron', caseShape: 'rows', holePos: 'right', wall: 'diamond', wallSize: 4, wallDepth: 0.8, colorBase: '#1b1b1f', colorCap: '#1b1b1f', colorText: '#06d6a0' } },
     { id: 'clicker-cookie', name: 'Cookie que clica', model: 'clicker-custom', params: lookOf('cookie') },
     { id: 'clicker-bonbon', name: 'Bombom que clica', model: 'clicker-custom', params: lookOf('bonbon') },
     { id: 'clicker-ball', name: 'Bola de captura', model: 'clicker-custom', params: lookOf('ball') },

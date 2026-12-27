@@ -55,7 +55,7 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 | Clicker personalizado | Cookie, bombom, bola de captura, botão de stop, piano, ícone ou um SVG seu em até 2 cores |
 | Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
 
-Os clickers saem prontos para imprimir sem suportes: tampas com a face para baixo e cada peça como um objeto no 3MF (ou um STL por peça). Imprima antes o preset *Teste de encaixe* para acertar as folgas da sua impressora.
+São dois tipos: **embutido** (o padrão: a tampa entra na base, que esconde o switch) e **saltado**. As tampas têm afunilamento e bordas arredondadas como uma keycap, os desenhos podem ficar em relevo, nivelados ou gravados, a parede da base pode ter textura (ondas, losangos, bolhas, tijolos) e o teclado de letras pode ter uma divisão curva entre as teclas. Cada peça é um objeto no 3MF (ou um STL por peça). Desenhos em relevo pedem suportes dentro da tampa; peças encaixadas ou desenhos nivelados dispensam. Imprima antes o preset *Teste de encaixe* para acertar as folgas da sua impressora.
 
 ## Recursos
 

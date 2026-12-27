@@ -8,7 +8,7 @@ import { loadFont, textRegion, fontOptions } from '../core/fonts.js';
 import { iconRegion, ICON_OPTIONS } from '../core/icons.js';
 import { decodeShapes } from '../core/trace.js';
 import { rng } from '../core/random.js';
-import { buildClicker, coverSwitches, artFields, switchGroup, ringGroup, KEY } from '../core/clicker.js';
+import { buildClicker, coverSwitches, artFields, capFields, baseGroup, lipField, switchGroup, ringGroup, wallPad, KEY } from '../core/clicker.js';
 import { t } from '../i18n.js';
 import { fileSafe } from './common.js';
 
@@ -39,6 +39,9 @@ function shapeRegion(text, w) {
 
 /** Tampa única no centro. d1 e d2: regiões das cores Detalhe 1 e Detalhe 2. */
 const single = (outline, d1 = [], d2 = [], o = {}) => ({ outline, d1, d2, ...o });
+
+/** Borda em volta do desenho: cresce com o afunilamento, para ele caber no topo. */
+const rim = (p) => Math.max(p.border, p.taper + p.bevel + 0.4);
 
 // Cada estilo recebe os parâmetros e devolve single(contorno, detalhe1, detalhe2, {base?: contorno da base, bleed?: detalhes até a
 // borda, textArea?: [largura, altura] do texto}) ou {caps, base} para várias teclas.
@@ -73,7 +76,7 @@ const STYLES = {
     const r = p.size / 2, zig = [];
     for (let i = 0; i <= 8; i++) zig.push([(i / 4 - 1) * r * 0.62, (i % 2 ? 1 : -1) * r * 0.42]);
     const drizzle = intersection(strokes([zig], r * 0.11), circle(0, 0, r * 0.72));
-    return single(circle(0, 0, r), drizzle, [], { base: fluted(r + 2.6, 1, 26) });
+    return single(circle(0, 0, r), drizzle, [], { base: fluted(r + 1, 1, 24) });
   },
   piano(p) {
     const W = 24, H = 48, g = 0.5, n = p.keys, x0 = -(n * W) / 2, black = KEY;
@@ -83,34 +86,34 @@ const STYLES = {
     const holes = union(...blacks.map((x) => offset(rect(x - black / 2, H / 2 - 27, x + black / 2, H / 2 + 5), g)));
     const caps = Array.from({ length: n }, (_, i) => ({
       outline: difference(roundRect(x0 + i * W + g / 2, -H / 2, x0 + (i + 1) * W - g / 2, H / 2, 1.2), holes),
-      switches: [[x0 + (i + 0.5) * W, -H / 2 + 10.3]], name: 'Teclas brancas', colorKey: 'colorCap', bevel: p.bevel, art: [],
+      switches: [[x0 + (i + 0.5) * W, -H / 2 + 10.3]], name: 'Teclas brancas', colorKey: 'colorCap', taper: p.taper, bevel: p.bevel, art: [],
     }));
-    for (const x of blacks) caps.push({ outline: keyOf(x), switches: [[x, H / 2 - 15]], name: 'Teclas pretas', colorKey: 'color1', bevel: p.bevel, raise: 2.5, art: [] });
+    for (const x of blacks) caps.push({ outline: keyOf(x), switches: [[x, H / 2 - 15]], name: 'Teclas pretas', colorKey: 'color1', taper: p.taper, bevel: p.bevel, raise: 2.5, art: [] });
     return { caps, base: roundRect(x0, -H / 2, -x0, H / 2, 2) };
   },
   icon(p) {
-    const art = iconRegion(p.icon, p.size - p.border * 2);
-    return single(closing(fillHoles(offset(art, p.border)), 2), art);
+    const b = rim(p), art = iconRegion(p.icon, p.size - p.border * 2);
+    return single(closing(fillHoles(offset(art, b)), 2), art);
   },
   svg(p) {
     const a = shapeRegion(p.shape1, p.size), b = shapeRegion(p.shape2, p.size), all = union(a, b);
     if (isEmpty(all)) return single(circle(0, 0, p.size / 2)); // ainda sem arquivo
     const { cx, cy } = bbox(all), move = (r) => translate(r, -cx, -cy);
     const [d1, d2] = [move(difference(a, b)), move(b)];
-    return single(closing(fillHoles(offset(move(all), p.border)), 2), d1, d2);
+    return single(closing(fillHoles(offset(move(all), rim(p))), 2), d1, d2);
   },
 };
 
 const is = (...ids) => (p) => ids.includes(p.kind);
 /** O que muda junto ao trocar de estilo, para cada um começar com a cara dele. */
 const LOOKS = {
-  ball: { size: 38, text: '', bevel: 0.6, colorBase: '#1b1b1f', colorCap: '#ffffff', color1: '#e63946', color2: '#1b1b1f' },
-  stop: { size: 40, text: 'STOP', bevel: 0.6, colorBase: '#4b5563', colorCap: '#d62828', color1: '#ffffff', colorText: '#ffffff' },
-  cookie: { size: 42, text: '', bevel: 1.6, colorBase: '#7f5539', colorCap: '#c69c6d', color1: '#4a2511' },
-  bonbon: { size: 32, text: '', bevel: 2.4, colorBase: '#ffd166', colorCap: '#4a2511', color1: '#fff3e0' },
-  piano: { text: '', bevel: 0.4, colorBase: '#7f5539', colorCap: '#ffffff', color1: '#1b1b1f' },
-  icon: { size: 40, text: '', bevel: 1, colorBase: '#3a0ca3', colorCap: '#ffafcc', color1: '#ef476f' },
-  svg: { size: 40, text: '', bevel: 0.6, colorBase: '#1b1b1f', colorCap: '#ffffff', color1: '#1b1b1f', color2: '#ef476f' },
+  ball: { size: 38, text: '', taper: 0, bevel: 1.2, artRaise: 0, colorBase: '#1b1b1f', colorCap: '#ffffff', color1: '#e63946', color2: '#1b1b1f' },
+  stop: { size: 40, text: 'STOP', taper: 0.8, bevel: 0.8, artRaise: 1, colorBase: '#4b5563', colorCap: '#d62828', color1: '#ffffff', colorText: '#ffffff' },
+  cookie: { size: 42, text: '', taper: 0, bevel: 2.2, artRaise: 1, colorBase: '#7f5539', colorCap: '#c69c6d', color1: '#4a2511' },
+  bonbon: { size: 32, text: '', taper: 2, bevel: 2.4, artRaise: 1, colorBase: '#ffd166', colorCap: '#4a2511', color1: '#fff3e0' },
+  piano: { text: '', taper: 0.3, bevel: 0.8, artRaise: 0, colorBase: '#7f5539', colorCap: '#ffffff', color1: '#1b1b1f' },
+  icon: { size: 40, text: '', taper: 0.8, bevel: 1.2, artRaise: 1, colorBase: '#3a0ca3', colorCap: '#ffafcc', color1: '#ef476f' },
+  svg: { size: 40, text: '', taper: 0.6, bevel: 1, artRaise: 1, colorBase: '#1b1b1f', colorCap: '#ffffff', color1: '#1b1b1f', color2: '#ef476f' },
 };
 /** Parâmetros de um estilo pronto, para os presets. */
 export const lookOf = (kind) => ({ kind, ...LOOKS[kind] });
@@ -140,8 +143,7 @@ export default {
         { key: 'bite', label: 'Mordida', type: 'toggle', default: true, show: is('cookie') },
         { key: 'seed', label: 'Variação (sorteio)', type: 'range', min: 1, max: 100, step: 1, default: 4, show: is('cookie') },
         { key: 'keys', label: 'Teclas brancas', type: 'range', min: 2, max: 8, step: 1, default: 5, show: is('piano') },
-        { key: 'lip', label: 'Aba da base', type: 'range', min: 0, max: 6, step: 0.1, unit: 'mm', default: 1 },
-        { key: 'bevel', label: 'Chanfro da tampa', type: 'range', min: 0, max: 2.4, step: 0.2, unit: 'mm', default: LOOKS.cookie.bevel },
+        ...capFields(LOOKS.cookie),
         ...artFields(),
       ],
     },
@@ -154,6 +156,7 @@ export default {
         { key: 'pianoNote', type: 'note', text: 'O piano não tem texto.', show: is('piano') },
       ],
     },
+    baseGroup({ size: [lipField()] }),
     ringGroup({ position: 'top' }),
     switchGroup(),
     {
@@ -172,15 +175,15 @@ export default {
 
   async build(p) {
     const s = STYLES[p.kind](p);
-    if (s.caps) return buildClicker(p, { caps: s.caps, base: offset(s.base, p.lip) });
+    if (s.caps) return buildClicker(p, { caps: s.caps, base: offset(s.base, p.lip + wallPad(p)) });
     const switches = [[0, 0]], outline = coverSwitches(s.outline, switches), b = bbox(s.outline);
     let text = [];
     if (p.text.trim()) text = fitInto(textRegion(await loadFont(p.font), p.text, { size: p.textSize }).region, ...(s.textArea || [b.w * 0.7, b.h * 0.45]));
     // em volta do texto, um respiro na cor da tampa
     const clear = (r) => (isEmpty(text) ? r : difference(r, offset(text, 0.8)));
     return buildClicker(p, {
-      base: s.base ? union(offset(s.base, p.lip), offset(outline, p.lip)) : offset(outline, p.lip),
-      caps: [{ outline, switches, name: 'Tampa', label: t('Tampa'), colorKey: 'colorCap', bevel: p.bevel, art: [
+      base: offset(union(s.base || [], outline), p.lip + wallPad(p)),
+      caps: [{ outline, switches, name: 'Tampa', label: t('Tampa'), colorKey: 'colorCap', taper: p.taper, bevel: p.bevel, art: [
         { name: 'Detalhe 1', colorKey: 'color1', region: clear(s.d1), bleed: s.bleed },
         { name: 'Detalhe 2', colorKey: 'color2', region: clear(s.d2), bleed: s.bleed },
         { name: 'Texto', colorKey: 'colorText', region: text },

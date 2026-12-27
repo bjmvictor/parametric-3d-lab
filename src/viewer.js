@@ -5,6 +5,38 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 const ACCENT = 0x16a36a;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Normais suaves nas superfícies curvas, mantendo as quinas: cada canto usa a média (pesada pela área) das faces vizinhas
+ * cujo ângulo com a dele tem cosseno maior que `minDot` (0,82 = 35°). Só muda o sombreamento, não a malha.
+ */
+function smoothNormals(g, minDot) {
+  const a = g.attributes.position.array, faces = a.length / 9, n = new Float32Array(faces * 3), len = new Float32Array(faces);
+  const at = new Map(), out = new Float32Array(a.length), ids = new Int32Array(faces * 3), lists = [];
+  for (let f = 0; f < faces; f++) {
+    const o = f * 9, ux = a[o + 3] - a[o], uy = a[o + 4] - a[o + 1], uz = a[o + 5] - a[o + 2], vx = a[o + 6] - a[o], vy = a[o + 7] - a[o + 1], vz = a[o + 8] - a[o + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = (len[f] = Math.hypot(x, y, z));
+    if (l) { n[f * 3] = x / l; n[f * 3 + 1] = y / l; n[f * 3 + 2] = z / l; }
+    for (let k = 0; k < 3; k++) {
+      const q = o + k * 3, key = `${Math.round(a[q] * 1e3)},${Math.round(a[q + 1] * 1e3)},${Math.round(a[q + 2] * 1e3)}`;
+      let id = at.get(key);
+      if (id === undefined) { at.set(key, (id = lists.length)); lists.push([]); }
+      lists[id].push(f);
+      ids[f * 3 + k] = id;
+    }
+  }
+  for (let f = 0; f < faces; f++) for (let k = 0; k < 3; k++) {
+    const x = n[f * 3], y = n[f * 3 + 1], z = n[f * 3 + 2];
+    let sx = 0, sy = 0, sz = 0;
+    for (const e of lists[ids[f * 3 + k]]) {
+      const p = n[e * 3], q = n[e * 3 + 1], r = n[e * 3 + 2];
+      if (p * x + q * y + r * z > minDot) { sx += p * len[e]; sy += q * len[e]; sz += r * len[e]; }
+    }
+    const l = Math.hypot(sx, sy, sz) || 1, o = f * 9 + k * 3;
+    out[o] = sx / l; out[o + 1] = sy / l; out[o + 2] = sz / l;
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+}
+
 export class Viewer {
   constructor(container) {
     this.container = container;
@@ -208,7 +240,8 @@ export class Viewer {
     for (const p of parts) {
       if (!p.geometry) continue;
       const g = p.geometry.clone();
-      if (!g.userData.keepNormals) g.computeVertexNormals();
+      if (p.smooth) smoothNormals(g, p.smooth);
+      else if (!g.userData.keepNormals) g.computeVertexNormals();
       const vc = !!g.attributes.color; // cores por vértice (pré-visualização de pintura)
       const mat = new THREE.MeshStandardMaterial({ color: vc ? 0xffffff : p.color, vertexColors: vc, roughness: 0.6, metalness: 0.02 });
       const mesh = new THREE.Mesh(g, mat);
