@@ -173,11 +173,12 @@ export function addLoop(base, o) {
   // centro do furo: dentro da base (interno) ou fora (argola externa) + deslocamento perpendicular
   const simple = o.mode === 'simple';
   if (simple) e = e0; // argola simples: deslocamento livre, sem seguir a borda
-  const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15;
+  const gap = o.gap || 0;
+  const dist = inner ? -(R + (o.inset ?? 0)) : r + wall * 0.15 + gap;
   let cx = e.x + v[0] * dist + (simple || v[0] ? dx : 0), cy = e.y + v[1] * dist + (simple || v[1] ? dy : 0);
   if (simple) {
     // se o anel ficou solto, aproxima-o da borda até ele encostar firme na peça (sobreposição ≥ parede/2)
-    const grip = offset(base, -wall / 2);
+    const grip = offset(base, gap - wall / 2);
     const ax = e.x - v[0] * wall, ay = e.y - v[1] * wall;
     const len = Math.hypot(cx - ax, cy - ay);
     for (let s = 0; s < len && isEmpty(intersection(circle(cx, cy, R, 32), grip)); s += 0.25) {

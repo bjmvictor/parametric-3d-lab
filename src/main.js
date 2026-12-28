@@ -8,6 +8,7 @@ import { getManifold, translated } from './core/mesh.js';
 import { arrange, footprint } from './core/plate.js';
 import { fileSafe } from './models/common.js';
 import * as project from './project.js';
+import { History, copy, equal } from './core/history.js';
 import { icon, hydrateIcons } from './icons.js';
 import logoUrl from './assets/logo-128.png';
 import { drawDims } from './dims2d.js';
@@ -275,10 +276,69 @@ function decodeState() {
   }
 }
 let hashTimer;
-const syncHash = () => {
+/** Depois de cada mudança: atualiza o link e o histórico (`key`: ajuste contínuo de um campo, ver History.record). */
+const syncHash = (key) => {
+  record(key);
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => history.replaceState(null, '', encodeState()), 400);
 };
+
+/* ======================= DESFAZER / REFAZER ======================= */
+const snapshot = () => ({
+  active: state.active,
+  items: state.items.map((it) => ({ it, model: it.model, params: copy(it.params), baseline: copy(it.baseline) })),
+});
+/** Mesmos objetos, modelos e valores (os de um modelo ainda não aberto não contam). */
+const sameState = (a, b) => a.items.length === b.items.length && a.items.every((x, i) => {
+  const y = b.items[i];
+  return x.it === y.it && x.model === y.model && Object.keys(x.params).every((m) => !(m in y.params) || equal(x.params[m], y.params[m]));
+});
+const timeline = new History(sameState);
+let held = false; // botão do mouse (ou dedo) apertado: arrastar um controle é um passo só
+document.addEventListener('pointerdown', () => { held = true; }, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { held = false; }, true);
+
+function record(key) {
+  timeline.record(snapshot(), key && `${state.active.id}:${key}`, held);
+  updateHistoryButtons();
+}
+function updateHistoryButtons() {
+  for (const [id, label, keys, list] of [['#undo', 'Desfazer', 'Ctrl+Z', timeline.past], ['#redo', 'Refazer', 'Ctrl+Y', timeline.future]]) {
+    $(id).disabled = !list.length;
+    $(id).title = `${t(label)} (${keys})`;
+    $(id).setAttribute('aria-label', t(label));
+  }
+}
+
+/** Volta a mesa ao estado guardado; só os objetos que mudaram são gerados de novo. */
+function restore(snap) {
+  if (!snap) return;
+  viewer.setPreview(null);
+  const before = new Map(state.items.map((it) => [it, { model: it.model, params: it.params }])), scroll = $('#params .tab-panels')?.scrollTop;
+  const changed = [];
+  let fit = snap.items.length !== state.items.length;
+  for (const it of state.items) if (!snap.items.some((x) => x.it === it)) viewer.removeItem(it.id);
+  for (const { it, model, params, baseline } of snap.items) {
+    const old = before.get(it), now = params[model.id], was = old?.params[model.id];
+    if (!old || old.model !== model || !equal(was, now)) changed.push(it);
+    if (!old || old.model !== model) { it.thumb = null; fit = true; } else if (was?.view !== now?.view) fit = true;
+    Object.assign(it, { model, params: copy(params), baseline: copy(baseline) });
+  }
+  const active = state.active;
+  state.items = snap.items.map((x) => x.it);
+  // mostra o objeto em que a mudança aconteceu
+  state.active = changed.length === 1 ? changed[0] : state.items.includes(snap.active) ? snap.active : state.items[0];
+  if (fit) state.fitNext = true;
+  placeItems();
+  showActive();
+  if (state.active === active && scroll) $('#params .tab-panels').scrollTop = scroll;
+  rebuild(0, changed);
+  syncHash();
+}
+const undo = () => restore(timeline.undo());
+const redo = () => restore(timeline.redo());
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
 
 /* ======================= PAINEL DIREITO (ferramenta) ======================= */
 function renderToolPanel() {
@@ -403,6 +463,8 @@ function setItems(items, active = 0) {
   rebuildAll();
   clearTimeout(hashTimer);
   history.replaceState(null, '', encodeState());
+  timeline.reset(snapshot()); // outro projeto: não há o que desfazer
+  updateHistoryButtons();
 }
 
 function insertItem(it, index) {
@@ -488,7 +550,7 @@ function renderParams() {
         rebuild();
       }
       if (key === 'text') renderItems();
-      syncHash();
+      syncHash(['range', 'text', 'textarea', 'color', 'filaments'].includes(field.type) ? key : null);
       updateHeader();
     },
   });
@@ -1022,6 +1084,7 @@ onLangChange(() => {
   applyStatic();
   renderVersion();
   renderThemeButton();
+  updateHistoryButtons();
   renderToolPanel();
   renderParams();
   renderItems();
@@ -1172,6 +1235,13 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); // no navegador: favoritos, busca e barra de endereço
     if (e.repeat || inDialog) return;
     k === 'd' ? duplicateItem(state.active) : openGallery(community);
+    return;
+  }
+  if (!e.altKey && (k === 'z' || (k === 'y' && !e.shiftKey))) {
+    // digitando, vale o desfazer do próprio campo; desenhando, o do desenho
+    if (inDialog || typing(e.target) || isDrawingNow()) return;
+    e.preventDefault();
+    k === 'y' || e.shiftKey ? redo() : undo();
     return;
   }
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }

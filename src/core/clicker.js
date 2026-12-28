@@ -6,7 +6,7 @@ import {
   union, difference, intersection, offset, opening, closing, circle, rect, roundRect, translate, components, area, strokes, isEmpty, fillHoles, SCALE,
 } from './geom2d.js';
 import { getManifold, layeredManifold, extrude, toGeometry, merge } from './mesh.js';
-import { loft, texturedBlock, WALL_OPTIONS } from './skin.js';
+import { loft, texturedBlock, texturedRing, wallOutline, WALL_OPTIONS } from './skin.js';
 import { addLoop, holeFields, holeCutters, loopFromParams } from './features.js';
 import { arrange } from './plate.js';
 import { t } from '../i18n.js';
@@ -54,8 +54,8 @@ export function connect(region, width = 5) {
 /** Contorno de tampa que cobre os switches, numa peça só. */
 export const coverSwitches = (region, switches, size = KEY + 0.8) => connect(union(region, ...switches.map((s) => square(s, size, 3))));
 
-/** Recuo de uma borda arredondada com raio r nas pontas de um bloco de altura H. */
-const rounded = (r, H) => (z) => { const d = Math.max(0, r - Math.min(z, H - z)); return r - Math.sqrt(Math.max(0, r * r - d * d)); };
+/** Recuo da borda de cima arredondada com raio r num bloco de altura H (embaixo ele é reto, para firmar na mesa). */
+const rounded = (r, H) => (z) => { const d = Math.max(0, r - (H - z)); return r - Math.sqrt(Math.max(0, r * r - d * d)); };
 
 /* ---------- sólidos ---------- */
 export const recessed = (p) => p.fit === 'recessed';
@@ -70,28 +70,34 @@ async function baseSolid(M, region, caps, switches, loop, p) {
   const locks = union(cavity, ...switches.flatMap(([x, y]) => [rect(x - reach, y - w, x + reach, y + w), rect(x - w, y - reach, x + w, y + reach)]));
   // paredes finas demais entre dois vãos somem, e eles viram um só
   const well = recessed(p) ? closing(wells(caps, p), 0.4) : [];
-  const edge = Math.min(p.baseEdge, H / 3, recessed(p) ? 1.6 : 3), inset = rounded(edge, H);
+  const edge = edgeOf(p), inset = rounded(edge, H);
   let m = null;
-  if (p.wall !== 'none') m = await texturedBlock(M, region, H, { type: p.wall, depth: p.wallDepth, size: p.wallSize, inset, edge });
+  const skin = { type: p.wall, depth: p.wallDepth, size: p.wallSize };
+  if (reliefOf(p)) m = texturedBlock(M, region, H, { ...skin, inset, edge });
   if (!m) {
     const n = edge > 0.05 ? 6 : 0, zs = [0, H];
-    for (let i = 1; i <= n; i++) { const z = edge * (1 - Math.cos((i / n) * Math.PI / 2)); zs.push(z, H - z); }
+    for (let i = 1; i <= n; i++) { const z = edge * (1 - Math.cos((i / n) * Math.PI / 2)); zs.push(H - z); }
     m = await loft(M, zs.sort((a, b) => a - b).map((z) => ({ z, region: offset(region, -inset(z)) })));
   }
   if (p.hole) {
-    // só a argola (mais baixa que a base) e a ligação dela, sem mexer na parede do outro lado
-    const relief = reliefOf(p), h = Math.min(p.ringT, H);
-    const out = components(difference(loop.base, offset(region, relief))).filter((c) => area(c) > 0.5);
-    let foot = intersection(loop.base, offset(union(...out), 1.5 + edge + relief));
-    if (relief) { // as pontas da ligação morrem suaves na parede, sem degrau
-      const soft = opening(closing(union(region, foot), relief + 1.5), relief * 0.45);
-      foot = difference(union(foot.length ? intersection(soft, offset(foot, relief + 2)) : [], union(...out)), loop.bore);
+    // só a argola, mais baixa que a base; o fundo dela também é reto (o arredondamento de baixo cairia sob a mesa)
+    const h = Math.min(p.ringT, H), cut = loop.cut && { ...loop.cut, fillet: Math.min(loop.cut.fillet, h * 0.6) };
+    let ring = null;
+    if (reliefOf(p)) {
+      const lip = cut?.outer ? cut.fillet : 0, back = rounded(lip, h);
+      ring = texturedRing(M, region, loop.base, h, { ...skin, inset: (z) => Math.max(back(z), inset(z)), edge: lip });
+      if (cut) cut.outer = null; // a malha já vem com a borda arredondada
     }
-    let ring = extrude(M, foot, 0, h);
-    // o furo é feito só na argola: a textura da parede continua inteira atrás dela
-    const cutter = ring && await holeCutters(M, loop.cut, 0, h);
-    if (cutter) ring = ring.subtract(cutter);
-    if (ring) m = m.add(ring);
+    if (!ring) {
+      const out = components(difference(loop.base, region)).filter((c) => area(c) > 0.5);
+      ring = extrude(M, intersection(loop.base, offset(union(...out), 1.5 + edge)), 0, h);
+    }
+    // o furo é feito só na argola: a parede continua inteira atrás dela
+    if (ring) {
+      ring = ring.subtract(extrude(M, loop.bore, -1, h + 1));
+      const cutter = await holeCutters(M, cut, -h - 5, h);
+      m = m.add(cutter ? ring.subtract(cutter) : ring);
+    }
     // argola movida para cima da base: aí o furo precisa atravessá-la
     if (area(intersection(loop.bore, region)) > 0.05) m = m.subtract(extrude(M, loop.bore, -1, H + 1));
   }
@@ -102,6 +108,8 @@ async function baseSolid(M, region, caps, switches, loop, p) {
   // lascas que a ligação da argola pode deixar
   return m.subtract(holes).decompose().reduce((a, b) => (b.volume() > a.volume() ? b : a));
 }
+/** Raio da borda de cima da base. */
+const edgeOf = (p) => Math.min(p.baseEdge, recessed(p) ? 1.6 : 3);
 /** Quanto a textura avança para fora da parede. */
 const reliefOf = (p) => (p.wall === 'none' ? 0 : p.wallDepth);
 const wells = (caps, p) => union(...caps.map((c) => offset(at(c, c.outline), p.wellGap)));
@@ -181,8 +189,9 @@ function switchGhost(M, [x, y]) {
 export async function buildClicker(p, { base, caps }) {
   const M = await getManifold();
   const switches = caps.flatMap((c) => c.switches.map(([x, y]) => [x + (c.at?.[0] || 0), y + (c.at?.[1] || 0)]));
-  const region = connect(fillHoles(union(base, ...switches.map((s) => square(s, MX.hole + p.plateGap + 2 * p.lock + 2.4, 1)), recessed(p) ? offset(wells(caps, p), 1.2) : [])));
-  const loop = addLoop(offset(region, reliefOf(p)), loopFromParams(p)); // a argola fica para fora do relevo da parede
+  let region = connect(fillHoles(union(base, ...switches.map((s) => square(s, MX.hole + p.plateGap + 2 * p.lock + 2.4, 1)), recessed(p) ? offset(wells(caps, p), 1.2) : [])));
+  if (reliefOf(p)) region = wallOutline(region, p.wallDepth, edgeOf(p));
+  const loop = addLoop(region, { ...loopFromParams(p), gap: reliefOf(p) }); // o furo da argola fica para fora do relevo da parede
   const pieces = [{ object: 'base', objectName: t('Base'), solids: [{ name: 'Base', colorKey: 'colorBase', m: await baseSolid(M, region, caps, switches, loop, p) }], up: 0 }];
   const bodies = new Map(); // teclas iguais são calculadas uma vez só
   const insert = p.artMode === 'insert', up = BASE_H + LIFT;
@@ -255,7 +264,7 @@ export const baseGroup = ({ also, size = [] } = {}) => ({
     { key: 'sink', label: 'Quanto a tampa entra na base', type: 'range', min: 0.5, max: 8, step: 0.1, unit: 'mm', default: 3, show: recessed },
     { key: 'wellGap', label: 'Folga entre a tampa e a base', type: 'range', min: 0.2, max: 1.5, step: 0.05, unit: 'mm', default: 0.5, show: recessed },
     ...size,
-    { key: 'baseEdge', label: 'Arredondamento das bordas', type: 'range', min: 0, max: 3, step: 0.1, unit: 'mm', default: 0.8 },
+    { key: 'baseEdge', label: 'Arredondamento da borda de cima', type: 'range', min: 0, max: 3, step: 0.1, unit: 'mm', default: 0.8 },
     { key: 'wall', label: 'Textura da parede', type: 'chips', options: WALL_OPTIONS, default: 'none' },
     { key: 'wallSize', label: 'Tamanho do desenho', type: 'range', min: 2, max: 20, step: 0.5, unit: 'mm', default: 6, show: textured },
     { key: 'wallDepth', label: 'Relevo da textura', type: 'range', min: 0.2, max: 2.5, step: 0.1, unit: 'mm', default: 1, show: textured },

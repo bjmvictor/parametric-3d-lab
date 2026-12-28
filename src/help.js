@@ -4,7 +4,7 @@
 import { getLang } from './i18n.js';
 import { EXTRA_LANGS } from './locales.js';
 
-const KEYS = ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+E', 'Ctrl+D', 'Delete', 'Ctrl+K / Ctrl+L'];
+const KEYS = ['Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+O', 'Ctrl+E', 'Ctrl+D', 'Delete', 'Ctrl+K / Ctrl+L', 'Ctrl+Z', 'Ctrl+Y / Ctrl+Shift+Z'];
 
 const HELP = {
   pt: {
@@ -31,6 +31,8 @@ const HELP = {
       'Duplicar o objeto selecionado',
       'Remover o objeto selecionado (pede confirmação)',
       'Abrir os modelos da comunidade',
+      'Desfazer a última mudança',
+      'Refazer a mudança desfeita',
       ['Arrastar / roda do mouse', 'Girar / zoom na visualização (na vista 2D, arrastar move)'],
       ['Botão direito + arrastar', 'Mover a visualização'],
     ],
@@ -72,6 +74,8 @@ const HELP = {
       'Duplicate the selected object',
       'Remove the selected object (asks first)',
       'Open the community models',
+      'Undo the last change',
+      'Redo the undone change',
       ['Drag / mouse wheel', 'Rotate / zoom the view (in 2D view, dragging pans)'],
       ['Right button + drag', 'Pan the view'],
     ],
@@ -113,6 +117,8 @@ const HELP = {
       'Duplicar el objeto seleccionado',
       'Quitar el objeto seleccionado (pide confirmación)',
       'Abrir los modelos de la comunidad',
+      'Deshacer el último cambio',
+      'Rehacer el cambio deshecho',
       ['Arrastrar / rueda del ratón', 'Girar / zoom en la vista (en la vista 2D, arrastrar mueve)'],
       ['Botón derecho + arrastrar', 'Mover la vista'],
     ],
