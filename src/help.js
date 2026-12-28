@@ -42,7 +42,7 @@ const HELP = {
       '<b>Uma cor só com troca de filamento:</b> use o estilo <i>Relevo</i> e pause na camada onde o texto começa (na altura da espessura da base).',
       '<b>Spinner:</b> imprima sem suportes. Se travar, aumente a "Folga do pino". Depois de imprimir, gire com firmeza para soltar o disco.',
       '<b>Argola:</b> uma parede de 2 mm ou mais deixa a argola resistente.',
-      '<b>Clicker:</b> precisa de um switch MX por tecla. Com desenho em relevo, a tampa sai em pé e precisa de suportes por dentro; com <i>Peça encaixada</i> ou altura 0, ela sai virada e não precisa. Comece pelo preset <i>Teste de encaixe</i>. Se o switch ou a haste não entrar, aumente a folga; se ficar solto, diminua.',
+      '<b>Clicker:</b> precisa de um switch MX por tecla. Com desenho em relevo, a tampa sai em pé e precisa de suportes por dentro; com altura 0, ou exportando em <i>Peças separadas</i>, ela sai virada e não precisa. Comece pelo preset <i>Teste de encaixe</i>. Se o switch ou a haste não entrar, aumente a folga; se ficar solto, diminua.',
     ],
     about: [
       '<b>Parametric 3D Lab</b>: ferramentas gratuitas e de código aberto para criar objetos 3D paramétricos, direto no navegador. Não precisa de conta, e seus modelos não são enviados para nenhum servidor.',
@@ -85,7 +85,7 @@ const HELP = {
       '<b>Single color with a filament swap:</b> use the <i>Raised</i> style and pause at the layer where the text starts (at the base thickness).',
       '<b>Spinner:</b> print without supports. If it sticks, increase the "Pin clearance". After printing, twist firmly to free the disc.',
       '<b>Ring:</b> a wall of 2 mm or more makes the ring sturdy.',
-      '<b>Clicker:</b> you need one MX switch per key. With raised artwork, the cap prints upright and needs supports inside; with <i>Inset piece</i> or height 0, it comes out upside down and needs none. Start with the <i>Fit test</i> preset. If the switch or the stem does not go in, increase the clearance; if it is loose, reduce it.',
+      '<b>Clicker:</b> you need one MX switch per key. With raised artwork, the cap prints upright and needs supports inside; with height 0, or exported as <i>Separate parts</i>, it comes out upside down and needs none. Start with the <i>Fit test</i> preset. If the switch or the stem does not go in, increase the clearance; if it is loose, reduce it.',
     ],
     about: [
       '<b>Parametric 3D Lab</b>: free, open-source tools to create parametric 3D objects right in the browser. No account needed, and your models are never sent to any server.',
@@ -128,7 +128,7 @@ const HELP = {
       '<b>Un solo color con cambio de filamento:</b> usa el estilo <i>Relieve</i> y pausa en la capa donde empieza el texto (a la altura del grosor de la base).',
       '<b>Spinner:</b> imprime sin soportes. Si se traba, aumenta la "Holgura del pasador". Después de imprimir, gira con firmeza para soltar el disco.',
       '<b>Argolla:</b> una pared de 2 mm o más hace la argolla resistente.',
-      '<b>Clicker:</b> necesitas un switch MX por tecla. Con dibujo en relieve, la tapa sale de pie y necesita soportes por dentro; con <i>Pieza encajada</i> o altura 0, sale boca abajo y no los necesita. Empieza por el preset <i>Prueba de encaje</i>. Si el switch o el vástago no entra, aumenta la holgura; si queda suelto, redúcela.',
+      '<b>Clicker:</b> necesitas un switch MX por tecla. Con dibujo en relieve, la tapa sale de pie y necesita soportes por dentro; con altura 0, o exportando en <i>Piezas separadas</i>, sale boca abajo y no los necesita. Empieza por el preset <i>Prueba de encaje</i>. Si el switch o el vástago no entra, aumenta la holgura; si queda suelto, redúcela.',
     ],
     about: [
       '<b>Parametric 3D Lab</b>: herramientas gratuitas y de código abierto para crear objetos 3D paramétricos directamente en el navegador. No necesitas cuenta y tus modelos nunca se envían a ningún servidor.',

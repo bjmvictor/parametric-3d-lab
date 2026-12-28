@@ -246,21 +246,24 @@ export class Viewer {
       const mat = new THREE.MeshStandardMaterial({ color: vc ? 0xffffff : p.color, vertexColors: vc, roughness: 0.6, metalness: 0.02 });
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.part = p.name;
+      mesh.userData.object = p.object;
       g.computeBoundingBox();
       box.union(g.boundingBox);
       group.add(mesh);
     }
-    // de baixo para cima: cada peça sobe até ficar toda acima da anterior, com um vão entre elas
+    // de baixo para cima: cada cor sobe até ficar toda acima da anterior, com um vão entre elas.
+    // Peças soltas (`object`) ficam na mesa, e as cores se separam dentro de cada uma
     const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
     const gap = Math.min(12, 80 / Math.max(1, group.children.length), Math.max(6, Math.max(size.x, size.y) * 0.2));
     const order = group.children.map((m, i) => ({ m, i, z0: m.geometry.boundingBox.min.z, z1: m.geometry.boundingBox.max.z }))
       .sort((p, q) => (Math.abs(p.z0 - q.z0) > 0.01 ? p.z0 - q.z0 : p.i - q.i));
-    let top = null, max = 0;
+    const tops = new Map();
+    let max = 0;
     for (const { m, z0, z1 } of order) {
-      const lift = top == null ? 0 : Math.max(0, top + gap - z0);
+      const o = m.userData.object, lift = tops.has(o) ? Math.max(0, tops.get(o) + gap - z0) : 0;
       m.userData.lift = lift;
-      top = z1 + lift;
-      max = Math.max(max, top);
+      tops.set(o, z1 + lift);
+      max = Math.max(max, z1 + lift);
     }
     group.userData.maxLift = Math.max(0, max - (box.isEmpty() ? 0 : box.max.z));
     this.updateEdges();

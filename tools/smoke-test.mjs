@@ -85,16 +85,16 @@ variants.initial.push({ texOn: 'init,outline,name', tex: 'stripes', texSize: 0.8
 variants.name.push({ style: 'flush', texOn: 'base,text', tex: 'stripes', texSize: 0.8, texGap: 0.8, texMargin: 0, texMode: 'flush' });
 variants.flower.push({ texOn: '' }, { centerT: 0, texOn: 'center,text', tex: 'dots', texSize: 0.8, texMargin: 0.1 });
 // clickers: base e tampas soltas, em todos os formatos e estilos de desenho
-const MODES = [{}, { artRaise: -1 }, { artMode: 'insert', fit: 'raised' }, { artMode: 'plain', artRaise: -3 }, { artRaise: 0, fit: 'raised', wall: 'waves' }];
+const MODES = [{}, { artRaise: -1 }, { artRaise: 2, fit: 'raised' }, { artMode: 'plain', artRaise: -3 }, { artRaise: 0, fit: 'raised', wall: 'waves' }];
 variants['clicker-text'] = [...MODES, { text: '' }, { text: 'João Ç\nBia', baseType: 'tag', lip: 0, fit: 'raised' }, { text: 'a b', border: 1.5 }, { text: 'Maximiliano', switches: 3, holeEdge: 'inner' },
   ...['bubble', 'badge', 'heart', 'circle'].map((baseType, i) => ({ baseType, text: 'Oi', icon: 'heart', iconPos: ['left', 'right', 'top', 'left'][i] })),
-  { hole: false, view: 'parts' }, { holeMode: 'simple', holeEdge: 'both', holePos: 'top' }, { capT: 1.2, artDepth: 2, bevel: 4, taper: 4 }, { capT: 6, plateGap: 0.6, stemGap: 0.4, artRaise: 5, artMode: 'plain' }, { sink: 8, wellGap: 1.5, baseEdge: 3, lip: 0 },
+  { hole: false }, { holeMode: 'simple', holeEdge: 'both', holePos: 'top' }, { capT: 1.2, artDepth: 2, bevel: 4, taper: 4 }, { capT: 6, plateGap: 0.6, stemGap: 0.4, artRaise: 5, artMode: 'plain' }, { sink: 8, wellGap: 1.5, baseEdge: 3, lip: 0 },
   ...['ribs', 'waves', 'sea', 'spiral', 'diamond', 'bubbles', 'bricks'].map((wall, i) => ({ wall, wallSize: [2, 6, 20][i % 3], wallDepth: [1, 2.5, 0.2][i % 3], text: 'Bia', holeMode: i % 2 ? 'simple' : 'ring', holeEdge: ['none', 'inner', 'both'][i % 3] })),
   { holeMode: 'simple', holeX: 6, wall: 'waves' }, { lock: 1.5, plateGap: 0.6 }];
 variants['clicker-keys'] = [...MODES, { text: '' }, { text: 'W\nASD', caseShape: 'rows' }, { text: 'Maximiliano ab', perRow: 6, margin: 0, radius: 10, split: false }, { text: 'ANA\nBO', splitDepth: 4, margin: 6, wall: 'ribs', gap: 0.6 }, { text: 'AB', taper: 4, bevel: 4, capT: 6, baseEdge: 3 }, { text: 'ÁÇ ?', bevel: 2, keyRadius: 2, capT: 1.2, gap: 8 }, { text: 'gW', size: 14, holeEdge: 'both', holeMode: 'simple' }];
 variants['clicker-custom'] = [...['cookie', 'bonbon', 'ball', 'stop', 'piano', 'icon', 'svg'].flatMap((kind) => MODES.map((m) => ({ ...lookOf(kind), ...m }))),
   ...['cookie', 'bonbon', 'ball', 'stop', 'icon'].flatMap((kind) => [{ ...lookOf(kind), size: 24, text: 'João Ç' }, { ...lookOf(kind), size: 100, bevel: 0 }]),
-  { ...lookOf('piano'), keys: 8 }, { ...lookOf('piano'), keys: 2, capT: 1.2, bevel: 2.4, taper: 4 }, { ...lookOf('svg'), shape1: mark }, { ...lookOf('svg'), shape1: mark, shape2: '900x900;0 0 200 0 200 200 0 200', border: 1, text: 'Oi', artMode: 'insert' }];
+  { ...lookOf('piano'), keys: 8 }, { ...lookOf('piano'), keys: 2, capT: 1.2, bevel: 2.4, taper: 4 }, { ...lookOf('svg'), shape1: mark }, { ...lookOf('svg'), shape1: mark, shape2: '900x900;0 0 200 0 200 200 0 200', border: 1, text: 'Oi'}];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);
 let fail = 0, turn = 0;
 for (const m of MODELS) {
@@ -108,7 +108,9 @@ for (const m of MODELS) {
       const ms = (performance.now() - t0).toFixed(0);
       const info = parts.filter((x) => x.geometry).map((x) => `${x.name}:${JSON.stringify(check(x.geometry))}`);
       toSTL(parts); to3MF(parts);
-      if (res.pieces) { // peças soltas: a quantidade prometida, todas apoiadas na mesa e sem se sobrepor
+      // clicker: também com as cores soltas da tampa
+      const layouts = res.loose?.length ? [res, await res.separate({ clearance: 0.15, depth: 1, flip: turn % 2 === 0 })] : [res];
+      if (res.pieces) for (const [k, { parts, pieces }] of layouts.entries()) { // peças soltas: a quantidade prometida, todas apoiadas na mesa e sem se sobrepor
         const M = await getManifold(), groups = new Map();
         for (const x of parts) {
           const g = indexed(x.geometry), mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(g.attributes.position.array), triVerts: new Uint32Array(g.index.array) });
@@ -120,13 +122,14 @@ for (const m of MODELS) {
         const all = M.Manifold.union(solids), overlap = solids.reduce((s, m2) => s + m2.volume(), 0) - all.volume();
         const high = solids.filter((m2) => Math.abs(m2.boundingBox().min[2]) > 0.001).length, open = parts.reduce((s, x) => s + check(x.geometry).open, 0);
         console.log(`    peças: ${n}`);
-        if (res.assembly) { // montado: a tampa não encosta na base, solta nem apertada (4 mm)
+        if (!k) { // montado: a tampa não encosta na base, solta nem apertada (4 mm)
           const solid = (x) => { const g = indexed(x.geometry), mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(g.attributes.position.array), triVerts: new Uint32Array(g.index.array) }); mesh.merge(); return new M.Manifold(mesh); };
-          const cap = M.Manifold.union(res.display.filter((x) => !['Base', 'Switch'].includes(x.name)).map(solid)), [body, sw] = ['Base', 'Switch'].map((k) => solid(res.display.find((x) => x.name === k)));
+          const shown = await res.assembled();
+          const cap = M.Manifold.union(shown.filter((x) => !['Base', 'Switch'].includes(x.name)).map(solid)), [body, sw] = ['Base', 'Switch'].map((k) => solid(shown.find((x) => x.name === k)));
           const hit = [cap, cap.translate([0, 0, -4]), sw].map((x) => x.intersect(body).volume());
           if (hit.some((x) => x > 0.05)) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: colisão com a base ${hit.map((x) => x.toFixed(2))}`); }
         }
-        if (n !== res.pieces || overlap > 0.01 || high || open) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: ${n} peças em vez de ${res.pieces}, sobreposição ${overlap.toFixed(2)}, ${high} fora da mesa, ${open} arestas abertas`); }
+        if (n !== pieces || (k && pieces <= res.pieces) || overlap > 0.01 || high || open) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: ${k ? 'cores soltas, ' : ''}${n} peças em vez de ${pieces}, sobreposição ${overlap.toFixed(2)}, ${high} fora da mesa, ${open} arestas abertas`); }
       }
       console.log(`OK  ${m.id} ${JSON.stringify(v)} ${ms}ms\n    ${info.join('\n    ')}`);
       if (m.separable !== false && parts.filter((x) => x.geometry).length > 1) {

@@ -1,11 +1,10 @@
 // Clickers: base com encaixe para switch de teclado (padrão MX) e tampas que se prendem na haste dele.
-// Cada modelo só descreve contornos (base, tampas e desenhos); aqui eles viram sólidos, na posição montada (para ver)
-// e espalhados na mesa (para imprimir). Dois tipos: embutido (a base sobe em volta e a tampa entra nela, escondendo o
+// Cada modelo só descreve contornos (base, tampas e desenhos); aqui eles viram sólidos, já espalhados na mesa para imprimir. Dois tipos: embutido (a base sobe em volta e a tampa entra nela, escondendo o
 // switch) e saltado (a tampa fica toda acima da base).
 import {
   union, difference, intersection, offset, opening, closing, circle, rect, roundRect, translate, components, area, strokes, isEmpty, fillHoles, SCALE,
 } from './geom2d.js';
-import { getManifold, layeredManifold, extrude, toGeometry, merge } from './mesh.js';
+import { getManifold, layeredManifold, extrude, toGeometry } from './mesh.js';
 import { loft, texturedBlock, texturedRing, wallOutline, WALL_OPTIONS } from './skin.js';
 import { addLoop, holeFields, holeCutters, loopFromParams } from './features.js';
 import { arrange } from './plate.js';
@@ -141,9 +140,9 @@ async function capBody(M, { outline, switches, raise = 0, taper = 0, bevel = 0 }
 }
 
 /** Desenhos da tampa: acima da face (artRaise > 0), nivelados (0) ou no fundo de um rebaixo (< 0). */
-function addArt(M, { outer, body, top, round, flat }, list, p) {
+function addArt(M, { outer, body, top, round, flat }, list, p, loose) {
   const raise = Math.max(p.artRaise, -(p.capT - 0.6)), room = p.capT - 0.4 + Math.min(0, raise);
-  const face = top + Math.min(0, raise), insert = p.artMode === 'insert', plain = p.artMode === 'plain';
+  const face = top + Math.min(0, raise), plain = p.artMode === 'plain';
   // um por cor, sem sobreposição (o último fica por cima)
   let taken = [], cap = body;
   const art = [];
@@ -160,7 +159,7 @@ function addArt(M, { outer, body, top, round, flat }, list, p) {
       continue;
     }
     cap = cap.subtract(extrude(M, region, low, top + 1));
-    const own = insert ? opening(offset(region, -p.artGap), 0.15) : region;
+    const insert = loose.includes(a.name), own = insert ? opening(offset(region, -p.artGap), 0.15) : region;
     let m = extrude(M, own, low, top + raise);
     if (m && wide) m = m.intersect(outer);
     if (m) art.unshift({ ...a, m, count: insert ? m.decompose().length : 0 });
@@ -185,8 +184,13 @@ function switchGhost(M, [x, y]) {
  *           label?: nome do objeto no arquivo, colorKey, taper?: quanto o topo recua, bevel?: raio da borda de cima, raise?: mm a mais de altura,
  *           art: [{name, colorKey, region, bleed?: vai até a borda}]}],
  * }
+ * @param o {
+ *   loose: nomes dos desenhos que saem como peças próprias, para encaixar na tampa (exportação "Peças separadas"),
+ *   flip: imprime essas peças com a face de cima na mesa,
+ *   assembled: devolve só as malhas na posição montada, com os switches (para conferir os encaixes nos testes),
+ * }
  */
-export async function buildClicker(p, { base, caps }) {
+export async function buildClicker(p, { base, caps }, { loose = [], flip: down = false, assembled = false } = {}) {
   const M = await getManifold();
   const switches = caps.flatMap((c) => c.switches.map(([x, y]) => [x + (c.at?.[0] || 0), y + (c.at?.[1] || 0)]));
   let region = connect(fillHoles(union(base, ...switches.map((s) => square(s, MX.hole + p.plateGap + 2 * p.lock + 2.4, 1)), recessed(p) ? offset(wells(caps, p), 1.2) : [])));
@@ -194,48 +198,53 @@ export async function buildClicker(p, { base, caps }) {
   const loop = addLoop(region, { ...loopFromParams(p), gap: reliefOf(p) }); // o furo da argola fica para fora do relevo da parede
   const pieces = [{ object: 'base', objectName: t('Base'), solids: [{ name: 'Base', colorKey: 'colorBase', m: await baseSolid(M, region, caps, switches, loop, p) }], up: 0 }];
   const bodies = new Map(); // teclas iguais são calculadas uma vez só
-  const insert = p.artMode === 'insert', up = BASE_H + LIFT;
+  const up = BASE_H + LIFT;
   let count = 1;
   for (const [i, c] of caps.entries()) {
     if (!bodies.has(c.outline)) bodies.set(c.outline, await capBody(M, c, p));
-    const { cap, art } = addArt(M, bodies.get(c.outline), c.art, p);
+    const { cap, art } = addArt(M, bodies.get(c.outline), c.art, p, loose);
     const put = (m) => (c.at ? m.translate([...c.at, 0]) : m);
-    const label = c.label || t(c.name), body = { name: c.name, colorKey: c.colorKey, m: put(cap) }, marks = art.map((a) => ({ ...a, m: put(a.m) }));
+    const label = c.label || t(c.name), marks = art.map((a) => ({ ...a, m: put(a.m) }));
     // com relevo na própria tampa, a face de cima não apoia na mesa: ela vai em pé
-    const flip = insert || !(p.artRaise > 0 && c.art.some((a) => !isEmpty(a.region)));
-    pieces.push({ object: `cap${i}`, objectName: label, flip, up, solids: insert ? [body] : [body, ...marks] });
-    // encaixadas: uma peça por cor, impressa em pé
-    if (insert) for (const a of marks) pieces.push({ object: `cap${i}-${a.colorKey}`, objectName: `${label} · ${t(a.name)}`, up, solids: [a] });
+    const flip = !(p.artRaise > 0 && c.art.some((a) => !loose.includes(a.name) && !isEmpty(a.region)));
+    pieces.push({ object: `cap${i}`, objectName: label, flip, up, solids: [{ name: c.name, colorKey: c.colorKey, m: put(cap) }, ...marks.filter((a) => !a.count)] });
+    for (const a of marks) if (a.count) pieces.push({ object: `cap${i}-${a.colorKey}`, objectName: `${label} · ${t(a.name)}`, flip: down, up, solids: [a] });
     count += 1 + marks.reduce((s, a) => s + a.count, 0);
   }
-
-  // na mesa: cada peça apoiada em z = 0, com a tampa virada
-  const laid = pieces.map(({ solids, flip }) => {
-    const ms = solids.map((s) => (flip ? s.m.rotate([180, 0, 0]) : s.m)), bs = ms.map((m) => m.boundingBox());
-    const lo = [0, 1, 2].map((k) => Math.min(...bs.map((b) => b.min[k]))), hi = [0, 1].map((k) => Math.max(...bs.map((b) => b.max[k])));
-    return { ms, z: -lo[2], box: { x0: lo[0], y0: lo[1], x1: hi[0], y1: hi[1] } };
-  });
-  const spots = arrange(laid.map((l) => l.box), { gap: 5, maxW: 170 });
   const style = (s) => ({ name: s.name, colorKey: s.colorKey, color: p[s.colorKey], smooth: s.name === 'Base' && p.wall !== 'none' ? 0.45 : 0.82 });
-  const parts = pieces.flatMap(({ object, objectName, solids }, i) => solids.map((s, k) => ({
-    ...style(s), object, objectName, geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
-  })));
-
-  // montado: uma malha por nome, mais os switches (que não são exportados)
-  const groups = new Map();
-  for (const { solids, up } of pieces) for (const s of solids) {
-    if (!groups.has(s.name)) groups.set(s.name, { ...style(s), list: [] });
-    groups.get(s.name).list.push(toGeometry(s.m.translate([0, 0, up])));
+  if (assembled) {
+    return [...pieces.flatMap(({ solids, up: z }) => solids.map((s) => ({ ...style(s), geometry: toGeometry(s.m.translate([0, 0, z])) }))),
+      { name: 'Switch', geometry: toGeometry(M.Manifold.union(switches.map((s) => switchGhost(M, s)))) }];
   }
-  const assembled = [...groups.values()].map(({ list, ...s }) => ({ ...s, geometry: merge(list) }));
-  assembled.splice(1, 0, { name: 'Switch', color: '#5b6472', geometry: toGeometry(M.Manifold.union(switches.map((s) => switchGhost(M, s)))) });
-  return { parts, pieces: count, ...(p.view === 'parts' ? {} : { display: assembled, assembly: true }) };
+
+  /** Peças lado a lado, cada uma apoiada em z = 0. turn: as de topo liso viram de cabeça para baixo (posição de impressão). */
+  const lay = (turn) => {
+    const laid = pieces.map(({ solids, flip }) => {
+      const ms = solids.map((s) => (turn && flip ? s.m.rotate([180, 0, 0]) : s.m)), bs = ms.map((m) => m.boundingBox());
+      const lo = [0, 1, 2].map((k) => Math.min(...bs.map((b) => b.min[k]))), hi = [0, 1].map((k) => Math.max(...bs.map((b) => b.max[k])));
+      return { ms, z: -lo[2], box: { x0: lo[0], y0: lo[1], x1: hi[0], y1: hi[1] } };
+    });
+    const spots = arrange(laid.map((l) => l.box), { gap: 5, maxW: 170 });
+    return pieces.flatMap(({ object, objectName, solids }, i) => solids.map((s, k) => ({
+      ...style(s), object, objectName, geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
+    })));
+  };
+  const colors = p.artMode === 'plain' ? [] : [...new Set(pieces.flatMap((x) => x.solids.slice(1).map((s) => s.name)))];
+  return {
+    parts: lay(true),
+    pieces: count,
+    // na tela, todas com a face para cima, para o desenho aparecer
+    ...(pieces.some((x) => x.flip) ? { display: lay(false) } : {}),
+    // cores que podem sair soltas, e as peças com elas fora da tampa
+    loose: colors,
+    separate: ({ clearance, depth, flip, keep = [] }) => buildClicker({ ...p, artGap: clearance, artDepth: Math.max(0.4, depth) }, { base, caps }, { loose: colors.filter((n) => !keep.includes(n)), flip }),
+    assembled: () => buildClicker(p, { base, caps }, { assembled: true }),
+  };
 }
 
 /* ---------- campos comuns ---------- */
 export const ART_MODES = [
   { value: 'color', label: 'Multicor' },
-  { value: 'insert', label: 'Peça encaixada' },
   { value: 'plain', label: 'Cor da tampa' },
 ];
 
@@ -243,9 +252,8 @@ export const artFields = () => [
   { key: 'artRaise', label: 'Altura do relevo (negativo = gravado)', type: 'range', min: -3, max: 5, step: 0.1, unit: 'mm', default: 1 },
   { key: 'artMode', label: 'Estilo', type: 'segmented', options: ART_MODES, default: 'color' },
   { key: 'artDepth', label: 'Profundidade da cor na tampa', type: 'range', min: 0.2, max: 3, step: 0.1, unit: 'mm', default: 0.8, show: (p) => p.artMode !== 'plain' },
-  { key: 'artGap', label: 'Folga do desenho encaixado', type: 'range', min: 0, max: 0.4, step: 0.01, unit: 'mm', default: 0.15, show: (p) => p.artMode === 'insert' },
-  { key: 'artNote', type: 'note', text: 'Com relevo, a tampa sai em pé e precisa de suportes por dentro. Para imprimir sem suportes, use "Peça encaixada" ou deixe a altura em 0.',
-    show: (p) => p.artRaise > 0 && p.artMode !== 'insert' },
+  { key: 'artNote', type: 'note', text: 'Com relevo, a tampa sai em pé e precisa de suportes por dentro. Para imprimir sem suportes, deixe a altura em 0 ou exporte em "Peças separadas".',
+    show: (p) => p.artRaise > 0 },
 ];
 
 /** Forma da tampa: do pé até o topo. */
@@ -278,7 +286,6 @@ export const switchGroup = () => ({
   title: 'Switch e montagem',
   icon: 'puzzle',
   fields: [
-    { key: 'view', label: 'Mostrar', type: 'segmented', options: [{ value: 'assembled', label: 'Montado' }, { value: 'parts', label: 'Peças para imprimir' }], default: 'assembled' },
     { key: 'switchNote', type: 'note', text: 'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.' },
     { key: 'plateGap', label: 'Folga do switch na base', type: 'range', min: 0, max: 0.6, step: 0.01, unit: 'mm', default: 0.15 },
     { key: 'lock', label: 'Profundidade do rasgo da trava', type: 'range', min: 0.4, max: 1.5, step: 0.1, unit: 'mm', default: 1 },

@@ -321,7 +321,7 @@ function restore(snap) {
   for (const { it, model, params, baseline } of snap.items) {
     const old = before.get(it), now = params[model.id], was = old?.params[model.id];
     if (!old || old.model !== model || !equal(was, now)) changed.push(it);
-    if (!old || old.model !== model) { it.thumb = null; fit = true; } else if (was?.view !== now?.view) fit = true;
+    if (!old || old.model !== model) { it.thumb = null; fit = true; }
     Object.assign(it, { model, params: copy(params), baseline: copy(baseline) });
   }
   const active = state.active;
@@ -546,7 +546,6 @@ function renderParams() {
         refreshLegendColors();
         queueThumb(state.active);
       } else {
-        if (key === 'view') state.fitNext = true; // montado ou espalhado na mesa: muda o enquadramento
         rebuild();
       }
       if (key === 'text') renderItems();
@@ -620,7 +619,7 @@ async function buildItem(it) {
   if (it.rev !== rev || !state.items.includes(it)) return; // resultado obsoleto
   it.error = error;
   if (res) {
-    // o modelo pode devolver só as peças ou { parts, display, assembly, steps, tips, stepsText }
+    // o modelo pode devolver só as peças ou { parts, display, pieces, loose, separate, steps, tips, stepsText }
     it.extra = Array.isArray(res) ? {} : res;
     it.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
     it.ms = Math.round(performance.now() - t0);
@@ -634,10 +633,10 @@ async function buildItem(it) {
 }
 
 /**
- * Peças exibidas: com as cores separadas, as peças reais; senão a prévia do modelo, se houver (pintura).
- * `assembly`: a prévia é a peça montada (clicker), e é ela que se separa.
+ * Peças exibidas: a prévia do modelo, se houver. Com as cores separadas, a da pintura (uma malha só) dá lugar às
+ * peças reais; a do clicker (`pieces`) já tem as mesmas peças, só que com a face para cima.
  */
-const shownParts = (it) => (viewer.exploded && !it.extra.assembly ? it.parts : it.extra.display || it.parts);
+const shownParts = (it) => (viewer.exploded && !it.extra.pieces ? it.parts : it.extra.display || it.parts);
 
 /** Medidas do objeto em edição, marca na mesa e aviso de erro. */
 function showStatus() {
@@ -671,7 +670,7 @@ $('#explode').addEventListener('change', (e) => {
   if (e.target.checked) stopDrawing();
   viewer.exploded = e.target.checked;
   // a pintura mostra uma peça única colorida: troca pelas peças de cada cor (e vice-versa)
-  for (const it of state.items) if (it.extra.display && !it.extra.assembly) viewer.setItem(it.id, shownParts(it), { animate: true });
+  for (const it of state.items) if (it.extra.display && !it.extra.pieces) viewer.setItem(it.id, shownParts(it), { animate: true });
   if (viewer.exploded) { showCompare(false); set2D(false); }
   showStatus();
 });
@@ -833,7 +832,9 @@ const exportAs = {
     a.click();
   },
 };
-const itemSeparable = (it) => it.model.separable !== false && it.parts.length > 1;
+/** Partes que podem sair como peças próprias. `loose`: o modelo já sai em peças e diz quais cores ainda dá para soltar. */
+const sepNames = (it) => it.extra.loose ?? (it.model.separable === false || it.parts.length < 2 ? [] : it.parts.map((p) => p.name));
+const itemSeparable = (it) => sepNames(it).length > 0;
 const canSeparate = () => state.items.some(itemSeparable);
 const exportItems = () => [
   { header: t('Modelo 3D') },
@@ -861,10 +862,10 @@ const sepSaved = () => {
 };
 /** Partes do objeto que ficam juntas numa peça só (o resto sai separado). Lembra a última escolha de cada modelo. */
 const keptParts = (it) => {
-  const names = it.parts.map((p) => p.name);
+  const names = sepNames(it);
   return (it.keep ?? sepSaved().keep?.[it.model.id] ?? []).filter((n) => names.includes(n));
 };
-const splits = (it, keep = keptParts(it)) => itemSeparable(it) && keep.length < it.parts.length;
+const splits = (it, keep = keptParts(it)) => itemSeparable(it) && keep.length < sepNames(it).length;
 
 /** Peças de encaixe de todos os objetos, uma coluna por objeto. Os que não são separados vão montados. */
 async function separateAll(opts) {
@@ -872,7 +873,14 @@ async function separateAll(opts) {
   for (const [i, it] of state.items.entries()) {
     const label = (s) => (many ? `${names[i]} · ${s}` : s);
     if (!splits(it)) {
-      columns.push(named(it.parts).map((p) => ({ ...p, name: label(p.name), object: it.id, objectName: names[i] })));
+      columns.push(named(it.parts).map((p) => ({
+        ...p, name: label(p.name), object: p.object ? `${it.id}/${p.object}` : it.id, objectName: p.object ? label(p.objectName) : names[i],
+      })));
+      continue;
+    }
+    if (it.extra.separate) {
+      const { parts } = await it.extra.separate({ ...opts, keep: keptParts(it) });
+      columns.push(named(parts).map((p) => ({ ...p, name: label(p.name), object: `${it.id}/${p.object}`, objectName: label(p.objectName) })));
       continue;
     }
     const parts = named(await separateParts(it.parts, { ...opts, keep: keptParts(it) }));
@@ -909,11 +917,11 @@ function separateDialog() {
   // quais cores saem separadas; com um objeto de duas cores não há o que escolher
   const single = state.items.length === 1;
   const names = objectNames();
-  const choices = state.items.map((it, i) => ({ it, name: names[i] })).filter(({ it }) => itemSeparable(it) && !(single && it.parts.length < 3));
+  const choices = state.items.map((it, i) => ({ it, name: names[i] })).filter(({ it }) => itemSeparable(it) && !(single && sepNames(it).length < (it.extra.loose ? 2 : 3)));
   for (const c of choices) {
     let keep = keptParts(c.it);
     if (single && !splits(c.it, keep)) keep = []; // tudo junto não separa nada: volta ao padrão
-    c.boxes = c.it.parts.map((p) => {
+    c.boxes = sepNames(c.it).map((n) => c.it.parts.find((p) => p.name === n)).map((p) => {
       const box = h('input', { type: 'checkbox' });
       box.checked = !keep.includes(p.name);
       box.addEventListener('change', () => { problem.hidden = true; });
