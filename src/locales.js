@@ -644,6 +644,7 @@ const T = {
   'Peças para imprimir': ['Parts to print', 'Piezas para imprimir'],
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': ['Use an MX-style mechanical keyboard switch (Cherry, Gateron, Kailh, Outemu…), sold separately. It snaps into the base and the cap fits on its stem.', 'Usa un switch de teclado mecánico de tipo MX (Cherry, Gateron, Kailh, Outemu…), que se compra aparte. Encaja en la base y la tapa entra en su vástago.'],
   'Folga do switch na base': ['Switch clearance in the base', 'Holgura del switch en la base'],
+  'Profundidade do rasgo da trava': ['Locking slot depth', 'Profundidad de la ranura de bloqueo'],
   'Folga da haste na tampa': ['Stem clearance in the cap', 'Holgura del vástago en la tapa'],
   'Espessura do topo da tampa': ['Cap top thickness', 'Grosor superior de la tapa'],
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': ['Clearances vary between printers: print the "Fit test" preset first.', 'Las holguras cambian de una impresora a otra: imprime antes el preset "Prueba de encaje".'],

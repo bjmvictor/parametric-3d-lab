@@ -89,7 +89,8 @@ const MODES = [{}, { artRaise: -1 }, { artMode: 'insert', fit: 'raised' }, { art
 variants['clicker-text'] = [...MODES, { text: '' }, { text: 'João Ç\nBia', baseType: 'tag', lip: 0, fit: 'raised' }, { text: 'a b', border: 1.5 }, { text: 'Maximiliano', switches: 3, holeEdge: 'inner' },
   ...['bubble', 'badge', 'heart', 'circle'].map((baseType, i) => ({ baseType, text: 'Oi', icon: 'heart', iconPos: ['left', 'right', 'top', 'left'][i] })),
   { hole: false, view: 'parts' }, { holeMode: 'simple', holeEdge: 'both', holePos: 'top' }, { capT: 1.2, artDepth: 2, bevel: 4, taper: 4 }, { capT: 6, plateGap: 0.6, stemGap: 0.4, artRaise: 5, artMode: 'plain' }, { sink: 8, wellGap: 1.5, baseEdge: 3, lip: 0 },
-  ...['ribs', 'waves', 'sea', 'spiral', 'diamond', 'bubbles', 'bricks'].map((wall, i) => ({ wall, wallSize: [2, 6, 20][i % 3], wallDepth: [1, 2.5, 0.2][i % 3], text: 'Bia' }))];
+  ...['ribs', 'waves', 'sea', 'spiral', 'diamond', 'bubbles', 'bricks'].map((wall, i) => ({ wall, wallSize: [2, 6, 20][i % 3], wallDepth: [1, 2.5, 0.2][i % 3], text: 'Bia', holeMode: i % 2 ? 'simple' : 'ring', holeEdge: ['none', 'inner', 'both'][i % 3] })),
+  { holeMode: 'simple', holeX: 6, wall: 'waves' }, { lock: 1.5, plateGap: 0.6 }];
 variants['clicker-keys'] = [...MODES, { text: '' }, { text: 'W\nASD', caseShape: 'rows' }, { text: 'Maximiliano ab', perRow: 6, margin: 0, radius: 10, split: false }, { text: 'ANA\nBO', splitDepth: 4, margin: 6, wall: 'ribs', gap: 0.6 }, { text: 'AB', taper: 4, bevel: 4, capT: 6, baseEdge: 3 }, { text: 'ÁÇ ?', bevel: 2, keyRadius: 2, capT: 1.2, gap: 8 }, { text: 'gW', size: 14, holeEdge: 'both', holeMode: 'simple' }];
 variants['clicker-custom'] = [...['cookie', 'bonbon', 'ball', 'stop', 'piano', 'icon', 'svg'].flatMap((kind) => MODES.map((m) => ({ ...lookOf(kind), ...m }))),
   ...['cookie', 'bonbon', 'ball', 'stop', 'icon'].flatMap((kind) => [{ ...lookOf(kind), size: 24, text: 'João Ç' }, { ...lookOf(kind), size: 100, bevel: 0 }]),

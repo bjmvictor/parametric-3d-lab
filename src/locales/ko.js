@@ -574,6 +574,7 @@ export const texts = {
   'Peças para imprimir': '출력할 부품',
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': 'MX 규격 기계식 키보드 스위치(Cherry, Gateron, Kailh, Outemu 등, 별도 구매)를 사용하세요. 스위치는 베이스에 끼우고 캡은 스위치 축에 꽂습니다.',
   'Folga do switch na base': '베이스의 스위치 여유',
+  'Profundidade do rasgo da trava': '잠금 홈 깊이',
   'Folga da haste na tampa': '캡의 축 여유',
   'Espessura do topo da tampa': '캡 윗면 두께',
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': '필요한 여유는 프린터마다 다릅니다. 먼저 "끼움 테스트" 프리셋을 출력하세요.',

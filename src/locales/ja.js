@@ -574,6 +574,7 @@ export const texts = {
   'Peças para imprimir': '印刷するパーツ',
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': 'MX 規格のメカニカルキーボード用スイッチ（Cherry、Gateron、Kailh、Outemu など、別売）を使います。ベースにはめ込み、キャップを軸に差し込みます。',
   'Folga do switch na base': 'スイッチとベースのすき間',
+  'Profundidade do rasgo da trava': 'ロック溝の深さ',
   'Folga da haste na tampa': '軸とキャップのすき間',
   'Espessura do topo da tampa': 'キャップ上面の厚さ',
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': '必要なすき間はプリンターによって異なります。先に「はめ合いテスト」のプリセットを印刷してください。',

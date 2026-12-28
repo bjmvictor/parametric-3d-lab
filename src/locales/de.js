@@ -574,6 +574,7 @@ export const texts = {
   'Peças para imprimir': 'Druckteile',
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': 'Verwende einen mechanischen Tastaturschalter nach MX-Standard (Cherry, Gateron, Kailh, Outemu…), separat erhältlich. Er rastet in der Basis ein und die Kappe sitzt auf seinem Stempel.',
   'Folga do switch na base': 'Spiel des Schalters in der Basis',
+  'Profundidade do rasgo da trava': 'Tiefe der Rastnut',
   'Folga da haste na tampa': 'Spiel des Stempels in der Kappe',
   'Espessura do topo da tampa': 'Dicke der Kappenoberseite',
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': 'Das nötige Spiel ist je nach Drucker anders: Drucke zuerst die Vorlage „Passtest“.',

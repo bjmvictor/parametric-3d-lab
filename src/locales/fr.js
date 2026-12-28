@@ -574,6 +574,7 @@ export const texts = {
   'Peças para imprimir': 'Pièces à imprimer',
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': 'Utilisez un switch de clavier mécanique de type MX (Cherry, Gateron, Kailh, Outemu…), vendu séparément. Il s\'emboîte dans la base et le capuchon se fixe sur sa tige.',
   'Folga do switch na base': 'Jeu du switch dans la base',
+  'Profundidade do rasgo da trava': 'Profondeur de l’encoche de verrouillage',
   'Folga da haste na tampa': 'Jeu de la tige dans le capuchon',
   'Espessura do topo da tampa': 'Épaisseur du dessus du capuchon',
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': 'Les jeux varient d\'une imprimante à l\'autre : imprimez d\'abord le préréglage « Test d\'emboîtement ».',

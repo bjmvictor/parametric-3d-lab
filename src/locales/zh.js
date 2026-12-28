@@ -574,6 +574,7 @@ export const texts = {
   'Peças para imprimir': '待打印零件',
   'Use um switch de teclado mecânico no padrão MX (Cherry, Gateron, Kailh, Outemu…), comprado à parte. Ele encaixa na base e a tampa entra na haste dele.': '请使用 MX 规格的机械键盘轴（Cherry、Gateron、Kailh、Outemu 等），需另行购买。轴卡入底座，键帽插在轴心上。',
   'Folga do switch na base': '轴与底座间隙',
+  'Profundidade do rasgo da trava': '卡扣槽深度',
   'Folga da haste na tampa': '轴心与键帽间隙',
   'Espessura do topo da tampa': '键帽顶部厚度',
   'As folgas mudam de uma impressora para outra: imprima antes o preset "Teste de encaixe".': '不同打印机所需间隙不同：请先打印“配合测试”预设。',
