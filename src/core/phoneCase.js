@@ -10,6 +10,7 @@ import { loadFont, textRegion } from './fonts.js';
 import { arrange } from './plate.js';
 import { phoneOf, phoneOutline, cameraRegions } from './phones.js';
 import { patternRegion, attached } from './patterns.js';
+import { skeleton, chainMail, standLayout, kickstand, STAND_BACK, magnetRing, logoRegion } from './caseExtras.js';
 import { t } from '../i18n.js';
 
 // contornos sempre enxutos, para as contas em 3D ficarem rápidas
@@ -24,6 +25,19 @@ const SILL = 0.6; // o que sobra da lateral, acima do fundo, nos vãos e cortes
 const COLOR = 0.6; // profundidade das cores rentes no fundo
 
 export const isSwap = (p) => p.make === 'swap';
+export const isBare = (p) => p.make === 'one' && p.body !== 'full'; // só quinas e fundo fino
+export const isChain = (p) => p.pattern === 'chain' && !isBare(p);
+export const hasStand = (p) => p.stand && !isBare(p) && p.make !== 'test';
+/** O anel fica escondido entre o celular e a capa: precisa de um fundo sem furos. */
+export const canMagnet = (p) => !isBare(p) && !hasStand(p) && p.make !== 'test' && !isChain(p) && (p.pattern === 'none' || p.patMode !== 'cut');
+export const canLogo = (p) => p.brand === 'apple' && !isBare(p) && !hasStand(p) && p.make !== 'test';
+/** Ajusta o que uma opção exige das outras. */
+export function tuned(p) {
+  const q = { ...p };
+  if (hasStand(p)) q.backT = Math.max(p.backT, STAND_BACK);
+  if (isBare(p)) Object.assign(q, { buttons: 'slot', relief: false }, (p.patMode === 'cut' || p.pattern === 'chain') && { pattern: 'none' });
+  return q;
+}
 /** Maior raio (ou chanfro) da borda de trás que ainda deixa 0,8 mm de parede no canto. */
 export function edgeLimit(p) {
   const w = p.wallT, b = p.backT;
@@ -35,6 +49,7 @@ export function edgeLimit(p) {
 
 /** Todas as formas planas da capa. */
 export function layout(p) {
+  p = tuned(p);
   const ph = phoneOf(p), outline = phoneOutline(ph), cams = cameraRegions(ph);
   const cavity = offset(outline, p.gap), plain = offset(cavity, p.wallT), W = ph.w / 2, H = ph.h / 2;
   let outer = plain;
@@ -66,7 +81,16 @@ export function layout(p) {
   const keep = fillHoles(union(guard, holes));
   let room = difference(intersection(face, offset(outline, -p.patMargin)), offset(keep, isEmpty(keep) ? 0 : p.camClear));
   if (plate) room = intersection(room, offset(plate, -1.2));
-  return { ph, outline, cams, cavity, outer, edge, holes, guard, face, step, plate, room, W, H };
+  /* extras: cada um abre espaço no padrão */
+  const spot = { ph, W, H, keep }, bare = isBare(p) ? skeleton(p, spot) : null;
+  if (bare) room = intersection(intersection(face, offset(outline, -Math.min(1, p.patMargin))), difference(offset(bare.shape, -0.8), offset(keep, 0.6)));
+  const stand = hasStand(p) ? standLayout(p, spot) : null;
+  if (hasStand(p) && !stand) throw new Error(t('O suporte não cabe com estas medidas. Diminua a largura ou aumente o comprimento.'));
+  if (stand) room = difference(room, offset(stand.window, 3));
+  const logo = canLogo(p) && p.logo !== 'none' ? intersection(logoRegion(p, ph), offset(face, -1)) : [];
+  if (!isEmpty(logo)) room = difference(room, offset(p.logo === 'hole' ? logo : fillHoles(closing(logo, 2)), 1.8));
+  const magnet = canMagnet(p) && p.magnet ? intersection(magnetRing(p, spot), offset(plate || outline, -1.5)) : [];
+  return { ph, outline, cams, cavity, outer, edge, holes, guard, face, step, plate, room, W, H, bare, stand, logo, magnet };
 }
 const largest = (r) => components(r).reduce((a, b) => (area(b) > area(a) ? b : a), []);
 
@@ -80,6 +104,11 @@ export function drawing(p, L, text = [], id = p.pattern) {
   });
   if (p.patInvert && !cut && !isEmpty(art)) art = opening(difference(opening(free, 0.6), art), 0.15);
   if (!cut || isEmpty(art)) return art;
+  // o protetor da câmera não pode ficar solto: se o recorte passar em volta dele todo, sobra uma ponte até o topo
+  if (!isEmpty(L.guard)) {
+    const base = attached(difference(L.face, art));
+    if (area(difference(L.guard, base)) > 0.05) { const b = bbox(L.guard); art = difference(art, rect(b.x0, b.cy, b.x1, L.H + 10)); }
+  }
   // o que ficaria solto no meio de um recorte sai junto com ele
   const solid = difference(L.face, art);
   return tidy(union(art, difference(solid, attached(solid))));
@@ -103,7 +132,7 @@ async function label(p, L) {
   if (isEmpty(plain)) return [];
   const region = p.textMode === 'cut' ? stencil(plain, p.size) : plain;
   const b = bbox(region), a = (p.textRot * Math.PI) / 180;
-  return intersection(translate(rotate(translate(region, -b.cx, -b.cy), a), p.textX, p.textY), difference(offset(L.face, -0.6), offset(union(L.holes, L.guard), 0.8)));
+  return intersection(translate(rotate(translate(region, -b.cx, -b.cy), a), p.textX, p.textY), difference(L.bare ? intersection(L.face, offset(L.bare.shape, -0.6)) : offset(L.face, -0.6), union(offset(union(L.holes, L.guard), 0.8), L.stand ? offset(L.stand.window, 2) : [], isEmpty(L.logo) ? [] : offset(L.logo, 1))));
 }
 
 /* ---------- sólidos (em x, y, d) ---------- */
@@ -221,6 +250,7 @@ const solidOnly = (m) => m.decompose().reduce((a, b) => (b.volume() > a.volume()
 
 /** Monta a capa. `bare`: só as malhas em (x, y, d), para conferir o encaixe nos testes. */
 export async function buildCase(p, { bare = false } = {}) {
+  p = tuned(p);
   const M = await getManifold(), L = layout(p), { ph, cavity, holes } = L;
   const swap = isSwap(p), test = p.make === 'test', B = p.backT, floor = B + ph.t + PLAY;
   const slope = p.lip + p.gap, H = floor + Math.max(p.lipH, slope + 0.4);
@@ -247,7 +277,7 @@ export async function buildCase(p, { bare = false } = {}) {
     ? await loft(M, [{ z: -raised - 1, region: offset(holes, chamfer) }, { z: -raised, region: offset(holes, chamfer) }, { z: -raised + chamfer, region: holes }, { z: B + 2, region: holes }])
     : extrude(M, holes, -raised - 1, B + 2);
 
-  const text = await label(p, L), art = drawing(p, L, text), cutArt = p.patMode === 'cut';
+  const text = await label(p, L), art = isChain(p) ? [] : drawing(p, L, text), cutArt = p.patMode === 'cut';
   const outer = await shell(M, L, p, H), { cut, add } = sides(M, L, p, H);
   const keys = sum(M, add);
   let frame = (keys ? outer.add(keys) : outer).subtract(space);
@@ -283,6 +313,13 @@ export async function buildCase(p, { bare = false } = {}) {
   };
   mark('Padrão', 'colorPattern', art, cutArt ? 'cut' : p.patMode, p.patDepth);
   mark('Texto', 'colorText', text, p.textMode, p.textDepth);
+  mark('Logo', 'colorLogo', L.logo, p.logo === 'hole' ? 'cut' : p.logo, p.logoDepth);
+  if (!isEmpty(L.magnet)) {
+    // sobra uma pele de pelo menos 0,4 mm atrás do anel, fora o que o desenho já tira
+    const taken = Math.max(p.pattern !== 'none' && ['color', 'engraved'].includes(p.patMode) ? p.patDepth : 0, text.length && ['color', 'engraved'].includes(p.textMode) ? p.textDepth : 0, ['color', 'engraved'].includes(p.logo) && canLogo(p) ? p.logoDepth : 0);
+    const deep = Math.min(p.magDepth, B - Math.min(taken, deepest) - 0.4);
+    if (deep > 0.15) solids[host] = solids[host].subtract(extrude(M, L.magnet, B - deep, B + 0.01));
+  }
   if (!isEmpty(L.guard)) {
     // perto da borda arredondada o fundo já curvou: o anel desce até encontrar a capa
     const over = !swap && area(difference(L.guard, L.face)) > 0.05, low = raised ? Math.min(over ? Math.max(COLOR, L.edge) : COLOR, B + 1) : COLOR;
@@ -295,7 +332,28 @@ export async function buildCase(p, { bare = false } = {}) {
     for (const k of ['frame', 'back']) if (solids[k] && (k === host || !swap)) solids[k] = solids[k].subtract(ring);
     marks.push({ name: 'Protetor de câmera', colorKey: 'colorGuard', m: ring });
   }
+  let stand = null;
+  if (L.stand) {
+    stand = kickstand(M, L.stand, B);
+    solids[host] = solids[host].subtract(stand.cut);
+  }
+  if (L.bare) {
+    // fora das garras, só o fundo
+    const zone = sum(M, [extrude(M, L.bare.shape, -20, B), extrude(M, intersection(L.bare.shape, L.bare.grips), -20, H + 5)]);
+    for (const k of ['frame', 'back']) if (solids[k]) solids[k] = solids[k].intersect(zone);
+  }
   for (const k of ['frame', 'back']) if (solids[k]) solids[k] = solidOnly(less(solids[k], lens));
+  let links = 0;
+  if (isChain(p)) {
+    // os elos da borda ficam presos no fundo; os outros, só uns nos outros
+    const net = tidy(opening(isEmpty(text) ? L.room : difference(L.room, offset(closing(text, 2), 1.6)), 0.6));
+    const mail = chainMail(M, p, net, difference(intersection(offset(net, 1), offset(L.face, -0.5)), union(holes, L.guard)), B);
+    // um elo cortado pela borda só fica se o pedaço estiver preso no fundo (ou na base do texto)
+    const base = solids[host].subtract(extrude(M, net, -1, B + 1)), kept = sum(M, [base, mail.fixed]).decompose().filter((m) => m.intersect(base).volume() > 0.01);
+    solids[host] = sum(M, [...kept, ...mail.free]);
+    links = kept.length + mail.free.length - 1;
+  }
+  if (stand) stand.parts.forEach((m, i) => marks.push({ name: 'Suporte', colorKey: 'colorStand', m, shown: p.standOpen ? stand.open[i] : m }));
 
   if (bare) return { ...solids, marks, ghost: Object.values(await phoneGhost(M, L, p)).filter(Boolean).reduce((a, b) => a.add(b)), H };
   const main = { name: swap ? 'Moldura' : 'Capa', colorKey: 'colorFrame', m: solids.frame };
@@ -305,7 +363,9 @@ export async function buildCase(p, { bare = false } = {}) {
     // o degrau do fundo é a parte larga: ele imprime com a face de dentro na mesa
     ...(p.swapPart !== 'frame' ? [{ object: 'back', objectName: t('Fundo'), up: true, solids: [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }, ...own] }] : []),
   ] : [{ object: 'case', objectName: t('Capa'), solids: [main, ...(back ? [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }] : []), ...own] }];
-  return finish(p, pieces, p.showPhone && !(swap && p.swapPart === 'back') ? await phoneGhost(M, L, p) : null);
+  // elos e suporte saem soltos, mas já montados
+  const loose = swap && p.swapPart === 'frame' ? 0 : links + (stand ? 2 : 0);
+  return finish(p, pieces, p.showPhone && !(swap && p.swapPart === 'back') ? await phoneGhost(M, L, p) : null, loose);
 }
 
 /** Molde fino para conferir tamanho, cantos, câmeras e botões gastando pouco. */
@@ -321,12 +381,12 @@ function testPiece(M, L, p) {
 }
 
 /** Põe as peças na mesa (`parts`) e prepara a vista com o fundo para cima (`display`). */
-function finish(p, pieces, ghost) {
+function finish(p, pieces, ghost, loose = 0) {
   const lay = (print) => {
     const laid = pieces.map(({ solids, up }) => {
       const list = !print && ghost && solids[0].colorKey === 'colorFrame' ? [...solids, { name: 'Celular', color: '#aab3c2', m: ghost.body }, ...(ghost.lenses ? [{ name: 'Celular', color: '#20242c', m: ghost.lenses }] : [])] : solids;
       // x espelhado: fundo na mesa; d espelhado: fundo para cima
-      const ms = list.map((s) => s.m.mirror(print && !up ? [1, 0, 0] : [0, 0, 1])), bs = ms.map((m) => m.boundingBox());
+      const ms = list.map((s) => ((!print && s.shown) || s.m).mirror(print && !up ? [1, 0, 0] : [0, 0, 1])), bs = ms.map((m) => m.boundingBox());
       const lo = [0, 1, 2].map((k) => Math.min(...bs.map((b) => b.min[k]))), hi = [0, 1].map((k) => Math.max(...bs.map((b) => b.max[k])));
       return { list, ms, z: -lo[2], box: { x0: lo[0], y0: lo[1], x1: hi[0], y1: hi[1] } };
     });
@@ -336,5 +396,5 @@ function finish(p, pieces, ghost) {
       geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
     })));
   };
-  return { parts: lay(true), display: lay(false), pieces: pieces.length };
+  return { parts: lay(true), display: lay(false), pieces: pieces.length + loose };
 }

@@ -1,20 +1,21 @@
-import { buildCase, layout, drawing, isSwap, TEST_WALL } from '../core/phoneCase.js';
+import { buildCase, layout, drawing, isSwap, isBare, isChain, hasStand, canMagnet, canLogo, tuned, TEST_WALL } from '../core/phoneCase.js';
+import { STAND_BACK } from '../core/caseExtras.js';
 import { BRANDS, PHONES, phoneOf, cameraRegions } from '../core/phones.js';
-import { PATTERN_OPTIONS, FADE_OPTIONS, isLined, isSeeded, patternDefaults, patternRegion, svgPath } from '../core/patterns.js';
+import { PATTERN_OPTIONS, FADE_OPTIONS, isLined, isSeeded, isPainted, patternDefaults, patternRegion, svgPath } from '../core/patterns.js';
 import { WALL_OPTIONS } from '../core/skin.js';
 import { ICON_OPTIONS } from '../core/icons.js';
 import { textFields } from '../core/features.js';
-import { rect, bbox, union, isEmpty } from '../core/geom2d.js';
+import { rect, bbox, union, intersection, difference, isEmpty } from '../core/geom2d.js';
 import { t, num } from '../i18n.js';
 import { fileSafe } from './common.js';
 
 const mm = (key, label, min, max, step, value, show) => ({ key, label, type: 'range', min, max, step, unit: 'mm', default: value, ...(show && { show }) });
 const custom = (p) => p.brand === 'custom', test = (p) => p.make === 'test';
-const drawn = (p) => p.pattern !== 'none', cells = (p) => drawn(p) && p.pattern !== 'file' && !isLined(p.pattern);
+const drawn = (p) => p.pattern !== 'none', plain = (p) => drawn(p) && p.pattern !== 'chain', cells = (p) => drawn(p) && p.pattern !== 'file' && !isLined(p.pattern);
 const guarded = (p) => p.camGuard !== 'none';
 const framed = (p) => ['frame', 'contour'].includes(p.camGuard);
 /** Relevo para fora do fundo, numa capa inteira, deixa a peça sem apoio na mesa. */
-const lifted = (p) => !isSwap(p) && !test(p) && ((guarded(p) && p.guardH > 0) || (drawn(p) && p.patMode === 'raised') || (p.text.trim() && p.textMode === 'raised'));
+const lifted = (p) => !isSwap(p) && !test(p) && ((guarded(p) && p.guardH > 0) || (plain(p) && p.patMode === 'raised') || (p.text.trim() && p.textMode === 'raised') || (canLogo(p) && p.logo === 'raised'));
 
 const SOURCE = {
   official: 'Medidas oficiais do fabricante. Mesmo assim, imprima antes o teste de encaixe: a folga certa muda de uma impressora para outra.',
@@ -34,10 +35,10 @@ function tile(id, p) {
 function scene(id, p) {
   const q = { ...p, pattern: id, ...(id === p.pattern ? {} : sized(id)) }, L = layout({ ...q, make: 'one' }), b = bbox(L.outer);
   const path = (r, fill) => `<path fill-rule="evenodd" fill="${fill}" d="${svgPath(r)}"/>`;
-  const art = drawing(q, L, [], id), ink = q.patMode === 'cut' ? '#8d97a8' : q.patMode === 'color' ? q.colorPattern : 'rgba(128,128,128,.55)';
-  return `<svg viewBox="${b.x0 - 1} ${-b.y1 - 1} ${b.w + 2} ${b.h + 2}">${path(L.outer, q.colorFrame)}${q.backColor || isSwap(p) ? path(L.face, q.colorBack) : ''}${path(art, ink)}${path(L.guard, q.colorGuard)}${path(L.holes, '#8d97a8')}${path(union(...L.cams.holes), '#1b1b1f')}</svg>`;
+  const art = tuned({ ...q, make: 'one' }).pattern === 'none' ? [] : drawing(q, L, [], id), chain = id === 'chain', ink = chain ? q.colorFrame : q.patMode === 'cut' ? '#8d97a8' : q.patMode === 'color' ? q.colorPattern : 'rgba(128,128,128,.55)';
+  return `<svg viewBox="${b.x0 - 1} ${-b.y1 - 1} ${b.w + 2} ${b.h + 2}">${path(L.bare ? intersection(L.outer, L.bare.shape) : L.outer, q.colorFrame)}${(q.backColor || isSwap(p)) && !L.bare ? path(L.face, q.colorBack) : ''}${chain ? path(L.room, '#8d97a8') : ''}${path(art, ink)}${L.stand ? path(L.stand.window, '#8d97a8') + path(difference(L.stand.window, rect(-3, -500, 3, 500)), q.colorStand) : ''}${isEmpty(L.logo) ? '' : path(L.logo, ['cut', 'hole'].includes(q.logo) ? '#8d97a8' : q.colorLogo)}${path(L.guard, q.colorGuard)}${path(L.holes, '#8d97a8')}${path(union(...L.cams.holes), '#1b1b1f')}</svg>`;
 }
-const sized = (id) => { const d = patternDefaults(id); return d.size ? { patSize: d.size, patGap: d.gap } : {}; };
+const sized = (id) => { const d = patternDefaults(id); return d.size ? { patSize: d.size, patGap: d.gap, ...(isPainted(id) && { patMode: 'color' }) } : {}; };
 
 export default {
   id: 'phone-case',
@@ -46,7 +47,7 @@ export default {
   category: 'capinhas',
   separable: false,
   // o preset muda o visual, não o aparelho nem os ajustes de encaixe dele
-  keep: ['brand', 'phone', 'cH', 'cW', 'cT', 'cR', 'cCamX', 'cCamY', 'cCamW', 'cCamH', 'cCamR', 'cBump', 'cSide', 'cVol', 'cVolL', 'cPow', 'cPowL', 'showPhone', 'gap', 'swapGap', 'dH', 'dW', 'dT', 'camX', 'camY'],
+  keep: ['brand', 'phone', 'cH', 'cW', 'cT', 'cR', 'cCamX', 'cCamY', 'cCamW', 'cCamH', 'cCamR', 'cBump', 'cSide', 'cVol', 'cVolL', 'cPow', 'cPowL', 'showPhone', 'gap', 'swapGap', 'dH', 'dW', 'dT', 'camX', 'camY', 'magY', 'logoY'],
   description: 'Capa sob medida para Galaxy, iPhone, Xiaomi, Motorola e Pixel, com padrões no fundo, protetor de câmera e fundo trocável.',
   groups: [
     {
@@ -75,6 +76,9 @@ export default {
       icon: 'puzzle',
       fields: [
         { key: 'make', label: 'O que gerar', type: 'chips', options: [{ value: 'one', label: 'Capa inteira' }, { value: 'swap', label: 'Moldura + fundo trocável' }, { value: 'test', label: 'Teste de encaixe' }], default: 'one' },
+        { key: 'body', label: 'Estilo da capa', type: 'chips', options: [{ value: 'full', label: 'Completa' }, { value: 'bones', label: 'Esqueleto' }, { value: 'waist', label: 'Ampulheta' }, { value: 'cross', label: 'Em X' }], default: 'full', show: (p) => p.make === 'one' },
+        { key: 'bodyNote', type: 'note', text: 'Garras protegem as quinas e o fundo vira só um desenho fino. As laterais ficam livres. O padrão entra gravado, em relevo ou em outra cor.', show: isBare },
+        mm('skelW', 'Largura dos braços', 4, 16, 0.5, 7, isBare), mm('skelGrip', 'Tamanho das garras', 10, 26, 0.5, 16, isBare),
         { key: 'swapPart', label: 'Partes', type: 'segmented', options: [{ value: 'both', label: 'As duas' }, { value: 'back', label: 'Só o fundo' }, { value: 'frame', label: 'Só a moldura' }], default: 'both', show: isSwap },
         mm('swapGap', 'Folga entre o fundo e a moldura', 0, 0.6, 0.01, 0.15, isSwap),
         { key: 'swapNote', type: 'note', text: 'O fundo entra por dentro da moldura e o próprio celular segura ele no lugar. Para trocar o visual, imprima só outro fundo.', show: isSwap },
@@ -94,12 +98,14 @@ export default {
         { key: 'pattern', label: 'Padrão', type: 'catalog', options: PATTERN_OPTIONS, default: 'weave', tile, scene, also: (v) => sized(v) },
         { key: 'patFile', label: 'Arquivo em preto e branco', type: 'shapes', default: '', show: (p) => p.pattern === 'file' },
         { key: 'patIcon', label: 'Ícone', type: 'icon', options: ICON_OPTIONS.filter((o) => o.value !== 'none'), default: 'heart', show: (p) => p.pattern === 'icons' },
-        { key: 'patMode', label: 'Efeito', type: 'chips', options: [{ value: 'cut', label: 'Vazado' }, { value: 'color', label: 'Outra cor' }, { value: 'engraved', label: 'Gravado' }, { value: 'raised', label: 'Relevo' }], default: 'cut', show: drawn },
-        mm('patDepth', 'Profundidade', 0.2, 2, 0.1, 0.6, (p) => drawn(p) && p.patMode !== 'cut'),
+        { key: 'patMode', label: 'Efeito', type: 'chips', options: [{ value: 'cut', label: 'Vazado' }, { value: 'color', label: 'Outra cor' }, { value: 'engraved', label: 'Gravado' }, { value: 'raised', label: 'Relevo' }], default: 'cut', show: plain },
+        { key: 'bareNote', type: 'note', text: 'Neste estilo de capa o padrão não pode ser vazado: escolha outra cor, gravado ou relevo.', show: (p) => isBare(p) && drawn(p) && (p.patMode === 'cut' || !plain(p)) },
+        { key: 'chainNote', type: 'note', text: 'Elos soltos e entrelaçados deixam o fundo mole como tecido. A malha já sai montada: imprima sem suportes e mexa nos elos para soltar. Fundo com 2,4 mm ou mais facilita.', show: isChain },
+        mm('patDepth', 'Profundidade', 0.2, 2, 0.1, 0.6, (p) => plain(p) && p.patMode !== 'cut'),
         mm('patW', 'Largura do desenho', 4, 100, 0.5, 30, (p) => p.pattern === 'file'),
         { key: 'patRepeat', label: 'Repetir lado a lado', type: 'toggle', default: false, show: (p) => p.pattern === 'file' },
         mm('patSize', 'Tamanho', 0.8, 30, 0.1, 9, (p) => drawn(p) && p.pattern !== 'file'),
-        mm('patGap', 'Espaço entre os desenhos', 0.4, 12, 0.1, 1.6, (p) => drawn(p) && (p.pattern !== 'file' || p.patRepeat)),
+        mm('patGap', 'Espaço entre os desenhos', 0.4, 12, 0.1, 1.6, (p) => plain(p) && (p.pattern !== 'file' || p.patRepeat)),
         { key: 'patRot', label: 'Rotação', type: 'range', min: -180, max: 180, step: 1, unit: '°', default: 0, show: drawn },
         mm('patX', 'Posição X (horizontal)', -50, 50, 0.1, 0, drawn), mm('patY', 'Posição Y (vertical)', -80, 80, 0.1, 0, drawn),
         { key: 'patRound', label: 'Cantos arredondados', type: 'range', min: 0, max: 100, step: 5, unit: '%', default: 0, show: cells },
@@ -107,7 +113,7 @@ export default {
         { key: 'patFadeSize', label: 'Tamanho do degradê', type: 'range', min: 10, max: 100, step: 5, unit: '%', default: 100, show: (p) => cells(p) && p.patFade !== 'none' },
         { key: 'patSeed', label: 'Variação (sorteio)', type: 'range', min: 1, max: 100, step: 1, default: 1, show: (p) => isSeeded(p.pattern) },
         mm('patMargin', 'Margem até a borda', 1, 20, 0.1, 4, drawn), mm('camClear', 'Margem em volta da câmera', 0, 15, 0.1, 1.5, drawn),
-        { key: 'patInvert', label: 'Inverter (trocar cheio por vazio)', type: 'toggle', default: false, show: (p) => drawn(p) && p.patMode !== 'cut' },
+        { key: 'patInvert', label: 'Inverter (trocar cheio por vazio)', type: 'toggle', default: false, show: (p) => plain(p) && p.patMode !== 'cut' },
       ],
     },
     {
@@ -143,7 +149,7 @@ export default {
         mm('guardW', 'Largura do protetor', 0.8, 8, 0.1, 1.6, guarded),
         mm('guardH', 'Altura do protetor (0 = rente ao fundo)', 0, 6, 0.1, 0, guarded),
         { key: 'bumpNote', type: 'note', text: (p) => {
-          const over = phoneOf(p).bump - p.backT - (guarded(p) ? p.guardH : 0);
+          const over = phoneOf(p).bump - tuned(p).backT - (guarded(p) ? p.guardH : 0);
           return over > 0.05 ? t('A lente ainda passa {n} mm da capa. Para protegê-la, aumente a altura do protetor ou a espessura do fundo.', { n: num(over) }) : t('A lente fica {n} mm para dentro da capa: está protegida.', { n: num(Math.max(0, -over)) });
         } },
       ],
@@ -156,6 +162,28 @@ export default {
         { key: 'slotNote', type: 'note', text: 'A lateral fica sem parede do primeiro ao último botão, até a tela.', show: (p) => p.buttons === 'slot' },
         { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
         { key: 'bottom', label: 'Parte de baixo', type: 'segmented', options: [{ value: 'holes', label: 'Uma abertura para cada' }, { value: 'open', label: 'Abertura única' }], default: 'holes' },
+      ],
+    },
+    {
+      title: 'Extras',
+      icon: 'wrench',
+      fields: [
+        { key: 'extraNote', type: 'note', text: 'Suporte, anel magnético e logo só entram na capa completa ou com fundo trocável.', show: (p) => isBare(p) || test(p) },
+        { key: 'stand', label: 'Suporte para deixar em pé', type: 'toggle', default: false, show: (p) => !isBare(p) && !test(p) },
+        { key: 'standNote', type: 'note', text: (p) => t('Sai montado da impressora e fica guardado rente ao fundo. Para usar, puxe pela ranhura e apoie a ponta da perna na borda de baixo da janela. O fundo passa a ter pelo menos {n} mm. Prefira PETG ou PLA: em TPU os pinos dobram.', { n: num(STAND_BACK) }), show: hasStand },
+        { key: 'standOpen', label: 'Ver aberto (só na tela)', type: 'toggle', default: false, show: hasStand },
+        mm('standLen', 'Comprimento do suporte', 45, 110, 1, 75, hasStand), mm('standW', 'Largura do suporte', 30, 56, 1, 42, hasStand),
+        mm('standGap', 'Folga das dobradiças', 0.2, 0.6, 0.01, 0.35, hasStand),
+        { key: 'magnet', label: 'Encaixe para anel magnético (MagSafe)', type: 'toggle', default: false, show: (p) => !isBare(p) && !test(p) && !hasStand(p) },
+        { key: 'magnetNote', type: 'note', text: (p) => (canMagnet(p) ? 'Rebaixo por dentro do fundo para colar um anel de ímãs. Confira as medidas do seu anel. Em celular sem MagSafe, ele serve para prender acessórios magnéticos.' : 'O anel precisa de um fundo sem furos: em "Padrão do fundo", use Liso, outra cor, gravado ou relevo.'), show: (p) => p.magnet && !isBare(p) && !hasStand(p) && !test(p) },
+        ...[['magOD', 'Diâmetro de fora do anel', 30, 62, 0.1, 56], ['magID', 'Diâmetro de dentro do anel', 10, 58, 0.1, 46], ['magDepth', 'Profundidade do encaixe', 0.3, 3, 0.1, 0.8]].map((a) => mm(a[0], a[1], a[2], a[3], a[4], a[5], (p) => p.magnet && canMagnet(p))),
+        { key: 'magBar', label: 'Encaixe da barra de alinhamento', type: 'toggle', default: false, show: (p) => p.magnet && canMagnet(p) },
+        mm('magX', 'Mover o anel (horizontal)', -15, 15, 0.1, 0, (p) => p.magnet && canMagnet(p)), mm('magY', 'Mover o anel (vertical)', -40, 40, 0.1, 0, (p) => p.magnet && canMagnet(p)),
+        { key: 'logo', label: 'Logo da Apple', type: 'chips', options: [{ value: 'none', label: 'Nenhum' }, { value: 'hole', label: 'Furo redondo' }, { value: 'cut', label: 'Vazado' }, { value: 'color', label: 'Outra cor' }, { value: 'engraved', label: 'Gravado' }, { value: 'raised', label: 'Relevo' }], default: 'none', show: canLogo },
+        { key: 'logoNote', type: 'note', text: 'O furo redondo deixa a logo do próprio aparelho à mostra. A posição é estimada: confira e ajuste. A logo é marca da Apple: use só em capas para você.', show: (p) => canLogo(p) && p.logo !== 'none' },
+        mm('logoHole', 'Diâmetro do furo', 8, 44, 0.5, 24, (p) => canLogo(p) && p.logo === 'hole'), mm('logoSize', 'Altura da logo', 8, 50, 0.5, 18, (p) => canLogo(p) && !['none', 'hole'].includes(p.logo)),
+        mm('logoDepth', 'Profundidade', 0.2, 2, 0.1, 0.6, (p) => canLogo(p) && ['color', 'engraved', 'raised'].includes(p.logo)),
+        mm('logoX', 'Posição X (horizontal)', -20, 20, 0.1, 0, (p) => canLogo(p) && p.logo !== 'none'), mm('logoY', 'Posição Y (vertical)', -50, 50, 0.1, 0, (p) => canLogo(p) && p.logo !== 'none'),
       ],
     },
     {
@@ -184,7 +212,9 @@ export default {
         { key: 'colorFrame', label: 'Capa / moldura', type: 'color', default: '#4b5563' },
         { key: 'backColor', label: 'Fundo em outra cor', type: 'toggle', default: false, show: (p) => p.make === 'one' },
         { key: 'colorBack', label: 'Fundo', type: 'color', default: '#8338ec', show: (p) => isSwap(p) || (p.make === 'one' && p.backColor) },
-        { key: 'colorPattern', label: 'Padrão', type: 'color', default: '#06d6a0', show: (p) => drawn(p) && ['color', 'raised'].includes(p.patMode) },
+        { key: 'colorPattern', label: 'Padrão', type: 'color', default: '#06d6a0', show: (p) => plain(p) && ['color', 'raised'].includes(p.patMode) },
+        { key: 'colorStand', label: 'Suporte', type: 'color', default: '#ffbe0b', show: hasStand },
+        { key: 'colorLogo', label: 'Logo', type: 'color', default: '#ffffff', show: (p) => canLogo(p) && ['color', 'raised'].includes(p.logo) },
         { key: 'colorGuard', label: 'Protetor de câmera', type: 'color', default: '#ef476f', show: guarded },
         { key: 'colorText', label: 'Texto', type: 'color', default: '#ffffff', show: (p) => !!p.text.trim() && !['engraved', 'cut'].includes(p.textMode) },
       ],

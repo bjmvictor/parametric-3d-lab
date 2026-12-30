@@ -43,7 +43,7 @@ const HELP = {
       '<b>Spinner:</b> imprima sem suportes. Se travar, aumente a "Folga do pino". Depois de imprimir, gire com firmeza para soltar o disco.',
       '<b>Argola:</b> uma parede de 2 mm ou mais deixa a argola resistente.',
       '<b>Clicker:</b> precisa de um switch MX por tecla. Com desenho em relevo, a tampa sai em pé e precisa de suportes por dentro; com altura 0, ou exportando em <i>Peças separadas</i>, ela sai virada e não precisa. Comece pelo preset <i>Teste de encaixe</i>. Se o switch ou a haste não entrar, aumente a folga; se ficar solto, diminua.',
-      '<b>Capinha:</b> use TPU, com o fundo na mesa e sem suportes. Imprima antes o preset <i>Teste de encaixe</i> e confira tamanho, câmeras e botões. Se ficar apertado, aumente a "Folga em volta do celular". Em <i>Moldura + fundo trocável</i>, coloque o fundo na moldura por dentro e depois o celular.',
+      '<b>Capinha:</b> use TPU, com o fundo na mesa e sem suportes. Imprima antes o preset <i>Teste de encaixe</i> e confira tamanho, câmeras e botões. Se ficar apertado, aumente a "Folga em volta do celular". Em <i>Moldura + fundo trocável</i>, coloque o fundo na moldura por dentro e depois o celular. O <i>suporte</i> e a <i>cota de malha</i> saem montados: não use suportes na impressão e mexa as partes com cuidado para soltar.',
     ],
     about: [
       '<b>Parametric 3D Lab</b>: ferramentas gratuitas e de código aberto para criar objetos 3D paramétricos, direto no navegador. Não precisa de conta, e seus modelos não são enviados para nenhum servidor.',
@@ -87,7 +87,7 @@ const HELP = {
       '<b>Spinner:</b> print without supports. If it sticks, increase the "Pin clearance". After printing, twist firmly to free the disc.',
       '<b>Ring:</b> a wall of 2 mm or more makes the ring sturdy.',
       '<b>Clicker:</b> you need one MX switch per key. With raised artwork, the cap prints upright and needs supports inside; with height 0, or exported as <i>Separate parts</i>, it comes out upside down and needs none. Start with the <i>Fit test</i> preset. If the switch or the stem does not go in, increase the clearance; if it is loose, reduce it.',
-      '<b>Phone case:</b> use TPU, with the back on the plate and no supports. Print the <i>Fit test</i> preset first and check size, cameras and buttons. If it is tight, increase the "Clearance around the phone". With <i>Frame + swappable back</i>, put the back into the frame from the inside, then the phone.',
+      '<b>Phone case:</b> use TPU, with the back on the plate and no supports. Print the <i>Fit test</i> preset first and check size, cameras and buttons. If it is tight, increase the "Clearance around the phone". With <i>Frame + swappable back</i>, put the back into the frame from the inside, then the phone. The <i>stand</i> and the <i>chainmail</i> print already assembled: do not add supports, and wiggle the parts gently to free them.',
     ],
     about: [
       '<b>Parametric 3D Lab</b>: free, open-source tools to create parametric 3D objects right in the browser. No account needed, and your models are never sent to any server.',

@@ -109,6 +109,15 @@ const phoneCase = {
     { id: 'case-halftone', name: 'Bolinhas em ondas', model: 'phone-case', params: { pattern: 'halftone', patSize: 3.6, patGap: 0.9 } },
     { id: 'case-rigid', name: 'Para PLA ou PETG', model: 'phone-case', params: { hold: 'corners', relief: true, buttons: 'slot', lip: 0.6, camGuard: 'none' } },
     { id: 'case-carbon', name: 'Fibra de carbono', model: 'phone-case', params: { pattern: 'carbon', patSize: 2.4, patGap: 0.5, patMode: 'color', colorFrame: '#1b1b1f', colorPattern: '#4b5563', colorGuard: '#4b5563' } },
+    { id: 'case-stand', name: 'Com suporte', model: 'phone-case', params: { pattern: 'none', stand: true, camGuard: 'none', colorFrame: '#1b1b1f', colorStand: '#4b5563' } },
+    { id: 'case-bones', name: 'Esqueleto', model: 'phone-case', params: { body: 'bones', pattern: 'lowpoly', patSize: 9, patGap: 0.6, patMode: 'engraved', patDepth: 0.4, camGuard: 'none', colorFrame: '#1b1b1f' } },
+    { id: 'case-waist', name: 'Ampulheta', model: 'phone-case', params: { body: 'waist', pattern: 'none', camStyle: 'window', camGuard: 'none', colorFrame: '#ef2b2d' } },
+    { id: 'case-chain', name: 'Cota de malha', model: 'phone-case', params: { pattern: 'chain', patSize: 9, backT: 2.4, camGuard: 'none', colorFrame: '#8d99ae' } },
+    { id: 'case-arcs', name: 'Leques', model: 'phone-case', params: { pattern: 'arcs', patSize: 1.4, patGap: 1.8, patMode: 'engraved', patDepth: 0.8, camGuard: 'none', wall: 'ribs', wallSize: 3, colorFrame: '#8f9a90' } },
+    { id: 'case-zebra', name: 'Zebra', model: 'phone-case', params: { pattern: 'zebra', patSize: 6.5, patGap: 3.2, patMode: 'color', camGuard: 'plate', colorFrame: '#1b1b1f', colorPattern: '#ffffff', colorGuard: '#ffffff' } },
+    { id: 'case-tiger', name: 'Tigre', model: 'phone-case', params: { pattern: 'tiger', patSize: 9, patGap: 5, patMode: 'color', camGuard: 'plate', colorFrame: '#1b1b1f', colorPattern: '#fb8500', colorGuard: '#fb8500' } },
+    { id: 'case-giraffe', name: 'Girafa', model: 'phone-case', params: { pattern: 'giraffe', patSize: 17, patGap: 3, patMode: 'color', colorFrame: '#f3d9a4', colorPattern: '#7f5539', colorGuard: '#7f5539' } },
+    { id: 'case-ladybug', name: 'Joaninha', model: 'phone-case', params: { pattern: 'ladybug', patSize: 15, patGap: 2.4, patMode: 'color', colorFrame: '#1b1b1f', colorPattern: '#e63946', colorGuard: '#1b1b1f' } },
     { id: 'case-swap', name: 'Fundo trocável', model: 'phone-case', params: {
       make: 'swap', pattern: 'honeycomb', patSize: 8, patGap: 1.4, patRound: 40, camGuard: 'plate', guardH: 1, colorBack: '#ff9f1c', colorGuard: '#1b1b1f' } },
     { id: 'case-bumper', name: 'Reforçada', model: 'phone-case', params: {

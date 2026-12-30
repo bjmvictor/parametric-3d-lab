@@ -1,9 +1,10 @@
 // Catálogo de padrões para superfícies planas (o fundo das capinhas). Cada padrão devolve desenhos separados (`cells`), que
 // podem ser vazados sem soltar pedaços, ou linhas (`lines`), que viram traços interrompidos quando são vazadas.
-import { union, difference, intersection, offset, opening, tidy, circle, polygon, rawPolygon, roundRect, rotate, translate, scale, bbox, strokes, components, regularPolygon, area as areaOf, SCALE } from './geom2d.js';
+import { union, difference, intersection, offset, opening, tidy, circle, polygon, rawPolygon, roundRect, rect, transform, rotate, translate, scale, bbox, strokes, components, regularPolygon, area as areaOf, SCALE } from './geom2d.js';
 import { decodeShapes } from './trace.js';
 import { iconRegion } from './icons.js';
 import { rng } from './random.js';
+import { chainDrawing } from './caseExtras.js';
 import { t } from '../i18n.js';
 
 const MAX_CELLS = 7000, TAU = Math.PI * 2;
@@ -93,7 +94,16 @@ function dash(points, on, off, start = 0, vary = null) {
   return out;
 }
 
+/** Listra: linha de centro y(x) e meia largura h(x), de x0 a x1. */
+function band(x0, x1, y, h, n = 70) {
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  return polygon([...xs.map((x) => [x, y(x) + h(x)]), ...xs.reverse().map((x) => [x, y(x) - h(x)])]);
+}
+/** Fileiras de listras que cobrem o raio R; fn(k) devolve as regiões da fileira k. */
+const rows = (R, step, fn) => { const n = Math.ceil(R / step) + 3; if (n > 400) throw tooMuch(); return union(...Array.from({ length: 2 * n + 1 }, (_, i) => fn(i - n)).flat()); };
+
 /* ---------- padrões ---------- */
+// art: um desenho só, do tamanho do fundo (w × h). color: já entra como "Outra cor", porque vazado abriria o fundo quase todo.
 // Recebem o tamanho s e o espaço g (mm), o raio R a cobrir e a variação `seed`. size e gap: valores que ficam bem em cada um.
 const PATTERNS = {
   weave: { label: 'Trama', size: 9, gap: 1.6, cells: ({ s, g, R }) => {
@@ -179,6 +189,78 @@ const PATTERNS = {
     const step = (s + g) * Math.SQRT2, a = step * 1.6, m = Math.ceil(R / a) + 1, n = Math.ceil((R + a) / step);
     return Array.from({ length: 2 * n + 1 }, (_, k) => Array.from({ length: 2 * m + 1 }, (__, i) => [(i - m) * a, (k - n) * step + (i % 2 ? a : 0)]));
   } },
+  arcs: { label: 'Leques', size: 1.4, gap: 1.8, seeded: true, lines: ({ s, g, R, seed }) => {
+    // leques sobrepostos num quarto do fundo, espelhados nos dois eixos
+    const step = s + g, r = rng(seed), D = step * 8, n = Math.ceil(R / D) + 1, discs = [];
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) discs.push({ x: (i + (j % 2 ? 0.5 : 0) + (r() - 0.5) * 0.4) * D, y: (j * 0.8 + (r() - 0.5) * 0.3) * D, q: step * (9 + Math.floor(r() * 3)), z: r() });
+    discs.sort((a, b) => a.z - b.z);
+    const out = [];
+    discs.forEach((c, k) => {
+      const over = discs.slice(k + 1).filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < o.q + c.q);
+      for (let q = step * 0.5; q < c.q; q += step) {
+        const m = Math.max(16, Math.ceil(q * 4));
+        let now = [];
+        const end = () => { if (now.length > 3) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) out.push(now.map(([x, y]) => [x * sx, y * sy])); now = []; };
+        for (let i = 0; i <= m; i++) {
+          const a = (i / m) * TAU, x = c.x + q * Math.cos(a), y = c.y + q * Math.sin(a);
+          if (x < -0.1 || y < -0.1 || over.some((o) => Math.hypot(x - o.x, y - o.y) < o.q + step * 0.2)) end(); else now.push([x, y]);
+        }
+        end();
+      }
+    });
+    return out;
+  } },
+  chevron: { label: 'Zigue-zague suave', size: 3.6, gap: 3.6, lines: ({ s, g, R }) => {
+    const step = s + g, a = step * 0.75, n = Math.ceil((R + a) / step), k = Math.asin(0.95);
+    return Array.from({ length: 2 * n + 1 }, (_, i) => line(Math.ceil(R / 0.4), (u) => { const x = (2 * u - 1) * R; return [x, (i - n) * step + (a * Math.asin(0.95 * Math.sin((x / a) * (Math.PI / 4)))) / k]; }));
+  } },
+  flow: { label: 'Listras fluidas', size: 3.6, gap: 2.4, seeded: true, art: ({ s, g, R, w, seed }) => {
+    const r = rng(seed), q = r() * TAU, l = w * (0.42 + r() * 0.2), wide = (x) => 1 + 0.35 * Math.sin(x / l + q);
+    return rows(R / 0.65, s + g, (k) => [band(-R, R, (x) => k * (s + g) * wide(x) + w * 0.2 * Math.sin(x / (l * 0.7) + q * 2), (x) => (s / 2) * wide(x))]);
+  } },
+  zebra: { label: 'Zebra', size: 6.5, gap: 3.2, seeded: true, color: true, art: ({ s, g, R, w, seed }) => {
+    const r = rng(seed), q = r() * TAU, l = w * 0.36;
+    return rows(R, s + g, (k) => {
+      const a = r() * TAU, tip = (r() - 0.3) * w * 0.5, side = k % 3 ? 0 : r() < 0.5 ? -1 : 1;
+      return [band(-R, R, (x) => k * (s + g) + 0.35 * x + w * 0.09 * Math.sin(x / l + q + k * 0.12), (x) => {
+        const cut = side ? Math.min(1, Math.max(0, (side * x + tip) / (w * 0.35))) ** 0.6 : 1;
+        return Math.max(0.01, (s / 2) * (0.78 + 0.3 * Math.sin(x / (l * 0.8) + a)) * cut);
+      })];
+    });
+  } },
+  tiger: { label: 'Tigre', size: 9, gap: 5, seeded: true, color: true, art: ({ s, g, R, w, seed }) => {
+    const r = rng(seed), q = r() * TAU, l = w * 0.3, step = s + g;
+    // línguas que saem dos dois lados e se encaixam no meio
+    return rows(R, step, (k) => [-1, 1].map((side) => {
+      const tip = w * (0.06 + r() * 0.2), a = r() * TAU, from = R + 1;
+      return band(side < 0 ? -from : -tip, side < 0 ? tip : from, (x) => (k + (side < 0 ? 0 : 0.5)) * step + 0.22 * x + w * 0.05 * Math.sin(x / l + q),
+        (x) => Math.max(0.01, (s / 2) * Math.min(1, Math.max(0, (tip + side * x) / (w * 0.5))) ** 0.7 * (0.9 + 0.16 * Math.sin(x / (l * 0.5) + a))));
+    }));
+  } },
+  giraffe: { label: 'Girafa', size: 17, gap: 3, seeded: true, color: true, cells: (o) => PATTERNS.voronoi.cells(o).map((c) => ({ ...c, shape: opening(c.shape, o.s * 0.16) })) },
+  ladybug: { label: 'Joaninha', size: 15, gap: 2.4, color: true, art: ({ s, g, w, h }) => {
+    const spots = [[0.5, 0.32, 0.75], [0.36, -0.06, 0.9], [0.62, -0.4, 1.1], [0.3, -0.72, 0.8], [0.95, 0.02, 0.8], [0.98, -0.86, 1.3]].flatMap(([x, y, k]) => [-1, 1].flatMap((m) => circle((m * x * w) / 2, (y * h) / 2, (s / 2) * k, 64)));
+    return difference(rect(-w, -h, w, h), union(spots, rect(-g / 2, -h, g / 2, h)));
+  } },
+  beetle: { label: 'Besouro', size: 9, gap: 2.4, color: true, art: ({ s, g, w, h }) => {
+    const y = h * 0.14, neck = line(60, (u) => { const x = (2 * u - 1) * w; return [x, y - s * Math.exp(-((x / (w * 0.22)) ** 2))]; });
+    return difference(rect(-w, -h, w, h), strokes([neck, [[0, y - s], [0, -h]]], g));
+  } },
+  lowpoly: { label: 'Facetas', size: 9, gap: 0.6, seeded: true, cells: ({ s, g, R, seed }) => {
+    const r = rng(seed), step = s + g, n = Math.ceil(R / (step * 0.8)) + 2, at = [];
+    if (n * n * 8 > MAX_CELLS) throw tooMuch();
+    for (let j = -n; j <= n; j++) at.push(Array.from({ length: 2 * n + 1 }, (_, i) => [(i - n + (j % 2 ? 0.5 : 0) + (r() - 0.5) * 0.55) * step, (j * 0.866 + (r() - 0.5) * 0.5) * step]));
+    const out = [];
+    for (let j = 0; j < 2 * n; j++) for (let i = 0; i < 2 * n; i++) {
+      const odd = (j - n) % 2 ? 1 : 0, [a, b, c, d] = [at[j][i], at[j][i + 1], at[j + 1][i], at[j + 1][i + 1]];
+      for (const tri of odd ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]]) {
+        const x = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, y = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+        if (Math.hypot(x, y) < R + step) out.push({ x, y, shape: offset(polygon(tri.map(([u, v]) => [u - x, v - y])), -g / 2) });
+      }
+    }
+    return out.filter((c) => c.shape.length);
+  } },
+  chain: { label: 'Cota de malha', size: 9, gap: 0 },
   topo: { label: 'Curvas de nível', size: 1, gap: 1.2, seeded: true, lines: ({ s, g, R, seed }) => contours(hills(seed, 9 + (s + g) * 2), R, s + g, Math.max(0.7, R / 110)) },
   truchet: { label: 'Labirinto', size: 2, gap: 2.2, seeded: true, lines: ({ s, g, R, seed }) => {
     const c = (s + g) * 2, r = rng(seed), arc = (x, y, a) => line(10, (u) => { const q = a + (u * Math.PI) / 2; return [x + (Math.cos(q) * c) / 2, y + (Math.sin(q) * c) / 2]; });
@@ -194,7 +276,10 @@ const DIAG = (r) => rotate(r, -Math.PI / 4);
 export const PATTERN_OPTIONS = [
   { value: 'none', label: 'Liso' }, ...Object.entries(PATTERNS).map(([value, { label }]) => ({ value, label })), { value: 'file', label: 'Meu SVG' },
 ];
-export const isLined = (id) => !!PATTERNS[id]?.lines;
+/** Sem desenhos separados: arredondar e degradê não se aplicam. */
+export const isLined = (id) => !!PATTERNS[id] && !PATTERNS[id].cells;
+/** Cores em vez de furos, ao escolher no catálogo. */
+export const isPainted = (id) => !!PATTERNS[id]?.color;
 export const isSeeded = (id) => !!PATTERNS[id]?.seeded;
 /** Tamanho e espaço em que o padrão fica bem. */
 export const patternDefaults = (id) => (PATTERNS[id] ? { size: PATTERNS[id].size, gap: PATTERNS[id].gap } : {});
@@ -226,7 +311,8 @@ export function patternRegion(area, o) {
   const a = deg(o.rot), c = Math.cos(a), s = Math.sin(a), place = ([x, y]) => [cx + x * c - y * s, cy + x * s + y * c];
   const near = (x, y, m) => x > b.x0 - m && x < b.x1 + m && y > b.y0 - m && y < b.y1 + m;
   const touches = (l) => { const xs = l.map((q) => q[0]), ys = l.map((q) => q[1]); return Math.max(...xs) > b.x0 - 5 && Math.min(...xs) < b.x1 + 5 && Math.max(...ys) > b.y0 - 5 && Math.min(...ys) < b.y1 + 5; };
-  const def = PATTERNS[o.id], arg = { s: o.size, g: o.gap, R, seed: o.seed, icon: o.icon };
+  if (o.id === 'chain') return chainDrawing({ patSize: o.size, patRot: o.rot, patX: o.x, patY: o.y }, area);
+  const def = PATTERNS[o.id], arg = { s: o.size, g: o.gap, R, w: b.w, h: b.h, seed: o.seed, icon: o.icon };
   let out;
   if (o.id === 'file') {
     const f = decodeShapes(o.file);
@@ -235,6 +321,8 @@ export function patternRegion(area, o) {
     const at = o.repeat ? lattice(R, o.fileW + o.gap, f.h * k + o.gap) : [{ x: 0, y: 0 }], turned = rotate(one, a);
     if (at.length * f.rings.reduce((n, r) => n + r.length, 0) > 150000) throw tooMuch();
     out = union(...at.map((q) => translate(turned, ...place([q.x, q.y]))));
+  } else if (def.art) {
+    out = transform(union(def.art(arg)), (x, y) => place([x, y]));
   } else if (def.lines) {
     const lines = def.lines(arg), on = Math.max(7, o.size * 5), off = Math.max(o.size + 1.4, o.size + o.gap * 0.7), r = rng(o.seed + 7);
     // vazado: interrompe as linhas, para as partes de dentro continuarem presas
@@ -259,7 +347,7 @@ export function patternRegion(area, o) {
     out = union(...parts);
   }
   out = tidy(opening(intersection(out, area), 0.12)); // tira os fiapos que a margem deixa
-  return def?.lines ? components(out).filter((c) => areaOf(c) > o.size ** 2 * 1.3).flat() : out;
+  return def?.lines || def?.art ? components(out).filter((c) => areaOf(c) > Math.min(4, o.size ** 2 * 1.3)).flat() : out;
 }
 
 /** Tira de `solid` os pedaços que ficariam soltos: só fica o que está preso ao maior. */

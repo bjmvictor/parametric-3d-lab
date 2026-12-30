@@ -61,7 +61,7 @@ const photo = (brand, id, name, h, w, t, r, o) => ({ id, name, brand, h, w, t, c
  * bump: quanto a lente mais alta passa das costas; island: parte elevada em volta das câmeras (a capa abre nela toda), com r único
  * ou um por canto [em cima à esquerda, em cima à direita, embaixo à direita, embaixo à esquerda];
  * cams: lentes, flash e sensores [x, y, diâmetro]; buttons: {side: -1 esquerda | 1 direita, a, b: início e fim, kind};
- * edge: arredondamento entre as costas e a lateral.
+ * edge: arredondamento entre as costas e a lateral; logoY: quanto a logo fica acima do centro (nos 17 Pro ela desceu: estimado).
  */
 export const PHONES = [
   samsung('galaxy-s25', 'Galaxy S25', 146.9, 70.5, 7.26, S25, { bump: 1.84, cams: [...column(-22.63, [12.59, 28.65, 44.71], 14.54), [-8.42, 20.62, 4.42]], buttons: right(26.69, 46.7, 56.18, 67.19) }),
@@ -99,9 +99,9 @@ export const PHONES = [
   photo('samsung', 'galaxy-a26', 'Galaxy A26', 164, 77.5, 7.7, 10, { island: pill(-23.6, 6.4, 52.2, 17.7), cams: [...column(-23.6, [15.2, 29.3, 43.4], 13), [-8.6, 22.1, 4]], buttons: finger(28.5, 48.6, 57.5, 71.5) }),
   photo('samsung', 'galaxy-a16', 'Galaxy A16', 164.4, 77.9, 7.9, 10, { cams: [...column(-25.7, [13.2, 29.2, 45.2], 13.8), [-12.7, 21.2, 4.2]], buttons: finger(28, 48.6, 57.5, 71.5) }),
 
-  iph('iphone-17-pro-max', 'iPhone 17 Pro Max', 163.43, 77.98, 8.75, A17P, { bump: 4.43, island: isle(77.98, 1.2, 76.78, 1.2, 48.5, 14),
+  iph('iphone-17-pro-max', 'iPhone 17 Pro Max', 163.43, 77.98, 8.75, A17P, { bump: 4.43, logoY: -23.5, island: isle(77.98, 1.2, 76.78, 1.2, 48.5, 14),
     cams: left(77.98, [14.37, 14.37, 16.2], [14.37, 33.61, 16.2], [32.36, 23.99, 16.2], [64.16, 13.82, 6.8], [64.16, 34.16, 6.65]), buttons: iphone({ act: [34.28, 3.45], v1: 48.43, v2: 62.63, side: 55.53, cam: 111.82 }) }),
-  iph('iphone-17-pro', 'iPhone 17 Pro', 150.01, 71.85, 8.75, A17P, { bump: 4.43, island: isle(71.85, 1.2, 70.65, 1.2, 48.5, 14),
+  iph('iphone-17-pro', 'iPhone 17 Pro', 150.01, 71.85, 8.75, A17P, { bump: 4.43, logoY: -23.5, island: isle(71.85, 1.2, 70.65, 1.2, 48.5, 14),
     cams: left(71.85, [14.37, 14.37, 16.2], [14.37, 33.61, 16.2], [32.36, 23.99, 16.2], [58.03, 13.82, 6.8], [58.03, 34.16, 6.65]), buttons: iphone({ act: [34.28, 3.45], v1: 48.43, v2: 62.63, side: 55.53, cam: 98.4 }) }),
   iph('iphone-air', 'iPhone Air', 156.18, 74.7, 5.64, AIR, { bump: 5.68, island: isle(74.7, 2, 72.7, 2, 34.5, 15), bottom: [[-9.5, 9], [9.5, 9]],
     cams: left(74.7, [16.29, 16.29, 15.82], [51.34, 16.29, 2.3], [58.42, 16.29, 6.3]), buttons: iphone({ act: [34.08, 3.45], v1: 48.23, v2: 62.43, side: 55.33, sh: 8.9, cam: 104.77 }) }),

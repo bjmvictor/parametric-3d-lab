@@ -111,6 +111,12 @@ variants['phone-case'] = [
   // vãos, cortes e trava nas quinas em todos os aparelhos
   ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, buttons: i % 3 ? 'slot' : 'cover', hold: i % 4 ? 'corners' : 'around', relief: i % 5 > 0, reliefAt: i % 2 ? 'sides' : 'top', make: i % 7 === 3 ? 'swap' : 'one', backColor: i % 6 === 0, lip: [0.9, 0, 2][i % 3] })),
   { buttons: 'slot', relief: true, reliefW: 8, reliefPos: 20, hold: 'corners', wall: 'ribs', bumper: 3, wallT: 1 }, { brand: 'custom', buttons: 'slot', relief: true, reliefAt: 'top', reliefPos: 20, reliefW: 8, hold: 'corners', cW: 50, cVol: 0 },
+  // esqueleto, malha, suporte, anel magnético e logo em todos os aparelhos
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, body: ['bones', 'waist', 'cross'][i % 3], skelW: [7, 4, 16][(i >> 1) % 3], skelGrip: [16, 26, 10][(i >> 2) % 3], pattern: ['lowpoly', 'none', 'dots'][i % 3], patMode: ['engraved', 'color', 'raised'][i % 3], patSize: 6, backColor: i % 5 === 0, text: i % 4 ? '' : 'Bia' })),
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, ...[{ stand: true, standOpen: i % 2 > 0, pattern: i % 4 ? 'weave' : 'chain', make: i % 5 ? 'one' : 'swap', standLen: [75, 45, 110][i % 3], standW: [42, 30, 56][(i >> 1) % 3] },
+    { magnet: true, magBar: i % 4 > 1, pattern: ['none', 'zebra', 'arcs'][i % 3], patMode: 'color', patDepth: 1.5, magDepth: [0.8, 3][(i >> 1) % 2], make: i % 5 ? 'one' : 'swap' }][i % 2] })),
+  ...PHONES.filter((x) => x.brand === 'apple').map((x, i) => ({ brand: x.brand, phone: x.id, logo: ['hole', 'cut', 'color', 'engraved', 'raised'][i % 5], pattern: ['tiger', 'weave', 'chain'][i % 3], patMode: i % 3 ? 'cut' : 'color', magnet: true, make: i % 2 ? 'swap' : 'one', backColor: i % 4 === 0 })),
+  { pattern: 'chain', patSize: 1, backT: 1.6, text: 'Oi', patRot: 45 }, { pattern: 'chain', patSize: 30, backT: 4, make: 'swap' },
   { brand: 'custom' }, { brand: 'custom', cH: 200, cW: 100, cT: 16, cR: 20, cVolL: 0, cSide: '1', make: 'swap' }, { brand: 'custom', cH: 100, cW: 50, cT: 5, cR: 0.5, cCamW: 40, cCamH: 20, bumper: 3 },
   { gap: 1, dH: 5, dW: -5, dT: 4, camX: 5, camY: -5 }, { gap: 0, patMode: 'color', patInvert: true, backColor: true }];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);
