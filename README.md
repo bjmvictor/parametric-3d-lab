@@ -13,6 +13,10 @@
 </p>
 
 <p align="center">
+  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><img alt="Open the app" height="64" src="https://img.shields.io/badge/%E2%96%B6%20Open%20the%20app-16a36a?style=for-the-badge" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/bjmvictor/parametric-3d-lab/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/bjmvictor/parametric-3d-lab?label=version&color=16a36a" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/actions/workflows/deploy.yml"><img alt="Deploy" src="https://img.shields.io/github/actions/workflow/status/bjmvictor/parametric-3d-lab/deploy.yml?label=deploy" /></a>
   <a href="https://bjmvictor.github.io/parametric-3d-lab/"><img alt="Demo" src="https://img.shields.io/badge/demo-online-16a36a" /></a>
@@ -25,7 +29,6 @@
 </p>
 
 <p align="center">
-  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><b>Open the app</b></a> ·
   <a href="#models">Models</a> ·
   <a href="#features">Features</a> ·
   <a href="#getting-started">Getting started</a> ·

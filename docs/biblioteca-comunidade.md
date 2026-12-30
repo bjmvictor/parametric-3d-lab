@@ -67,7 +67,7 @@ O nome da pasta é o `id`: letras minúsculas sem acento, números e hífen, de 
 | `type` | sim | `preset` ou `shape` |
 | `name` | sim | Ao menos um idioma (`pt`, `en`, `es`, `fr`, `de`, `zh`, `ja` ou `ko`), até 40 caracteres |
 | `description` | sim | Ao menos um idioma, até 160 caracteres |
-| `category` | sim | `nomes`, `animais`, `esportes`, `datas`, `escola`, `clickers`, `casa` ou `outros` |
+| `category` | sim | `nomes`, `animais`, `esportes`, `datas`, `escola`, `clickers`, `capinhas`, `casa` ou `outros` |
 | `tags` | não | Até 6 |
 | `author.name` | sim | Nome público ou apelido. **Nunca** e-mail ou telefone |
 | `author.url` | não | Só `https://` |
@@ -130,7 +130,13 @@ Um clicker novo entra pela biblioteca de duas formas:
 
 Quem envia só define contornos e cores. As medidas do switch, da haste e das folgas ficam em `src/core/clicker.js`, então um envio não consegue quebrar o encaixe, e uma correção ali vale para todos os clickers publicados.
 
-A automação confere a quantidade de peças pelo valor `pieces` que o modelo devolve. Ela só passa a aceitar clickers quando o `ref` do app nos workflows da biblioteca apontar para a versão que os inclui.
+A automação confere a quantidade de peças pelo valor `pieces` que o modelo devolve. Os testes usam a versão do app fixada em `ref`, nos workflows da biblioteca: clickers a partir da v1.4.0 e capinhas a partir da v1.5.0.
+
+## Capinhas da comunidade
+
+A pessoa monta a capa no **Gerador de capinhas** e clica em **Enviar meu modelo**, com a categoria `capinhas`. O padrão pode ser um SVG próprio, que segue como contornos numéricos. Botões soltos, fundo trocável, suporte e cota de malha contam como peças previstas.
+
+A automação recusa capas com a logo da Apple desenhada (vazada, em outra cor, gravada ou em relevo), por ser marca de terceiros. O furo redondo, que só deixa à mostra a logo do aparelho, é aceito. Aparelho novo ou medida corrigida não entra por preset: vai em `src/core/phones.js`, por pull request no repositório do app.
 
 ## Regras de aceitação
 
@@ -140,7 +146,7 @@ A automação confere a quantidade de peças pelo valor `pieces` que o modelo de
 |---|---|
 | Arquivos | `info.json` válido, `id` livre, tamanhos dentro do limite |
 | Malha | Fechada, sem arestas abertas |
-| Peça única | Sem partes soltas, além das que o modelo prevê (o spinner tem moldura e disco; os clickers, base e tampas) |
+| Peça única | Sem partes soltas, além das que o modelo prevê (o spinner tem moldura e disco; os clickers, base e tampas; as capinhas, botões soltos, suporte e elos) |
 | Textos de teste | Gera malha fechada com `Ana`, `Maximiliano`, `João Ç` e texto vazio; partes soltas nesses textos viram aviso no pull request |
 | Tamanho | Até 250 mm em cada eixo |
 | Valores | Todos dentro dos limites dos campos do app (a parede da argola, por exemplo, tem mínimo de 1 mm) |

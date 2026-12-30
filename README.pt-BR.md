@@ -14,6 +14,10 @@
 </p>
 
 <p align="center">
+  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><img alt="Abrir o app" height="64" src="https://img.shields.io/badge/%E2%96%B6%20Abrir%20o%20app-16a36a?style=for-the-badge" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/bjmvictor/parametric-3d-lab/releases"><img alt="Versão" src="https://img.shields.io/github/package-json/v/bjmvictor/parametric-3d-lab?label=vers%C3%A3o&color=16a36a" /></a>
   <a href="https://github.com/bjmvictor/parametric-3d-lab/actions/workflows/deploy.yml"><img alt="Deploy" src="https://img.shields.io/github/actions/workflow/status/bjmvictor/parametric-3d-lab/deploy.yml?label=deploy" /></a>
   <a href="https://bjmvictor.github.io/parametric-3d-lab/"><img alt="Demo" src="https://img.shields.io/badge/demo-online-16a36a" /></a>
@@ -26,7 +30,6 @@
 </p>
 
 <p align="center">
-  <a href="https://bjmvictor.github.io/parametric-3d-lab/"><b>Abrir o app</b></a> ·
   <a href="#modelos">Modelos</a> ·
   <a href="#recursos">Recursos</a> ·
   <a href="#como-rodar">Como rodar</a> ·
@@ -53,9 +56,12 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 | Clicker de texto | Um texto que clica de verdade: base para um switch de teclado MX (comprado à parte) e tampa com o texto. 6 formatos, ícone, argola opcional para chaveiro, de 1 a 4 switches |
 | Teclado de letras | Mini teclado com uma tecla e um switch por letra, em uma ou mais linhas, com as keycaps para imprimir |
 | Clicker personalizado | Cookie, bombom, bola de captura, botão de stop, piano, ícone ou um SVG seu em até 2 cores |
+| Capinha de celular | Capas sob medida para 60 aparelhos (Galaxy S20 FE a S26 e linha A, iPhone 13 a 17, Xiaomi, Redmi, Poco X3 a X7, Motorola e Pixel) ou para qualquer outro com as suas medidas. 33 padrões de fundo num catálogo com prévia, ou um SVG seu: vazado, em outra cor, gravado ou em relevo. Tipos de borda, reforço dos cantos, textura na lateral, protetor de câmera, texto e fundo trocável. Para material duro (PLA, PETG): cortes de encaixe, trava só nas quinas e botões em peças soltas, que entram por dentro e se movem. Esqueletos que protegem só as quinas, cota de malha flexível, suporte articulado, encaixe para anel magnético (MagSafe) e, nos iPhones, logo ou furo redondo para ela |
 | Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
 
 São dois tipos: **embutido** (o padrão: a tampa entra na base, que esconde o switch) e **saltado**. As tampas têm afunilamento e bordas arredondadas como uma keycap, os desenhos podem ficar em relevo, nivelados ou gravados, a parede da base pode ter textura (ondas, losangos, bolhas, tijolos) e o teclado de letras pode ter uma divisão curva entre as teclas. Cada peça é um objeto no 3MF (ou um STL por peça). Desenhos em relevo pedem suportes dentro da tampa; peças encaixadas ou desenhos nivelados dispensam. Imprima antes o preset *Teste de encaixe* para acertar as folgas da sua impressora.
+
+**Capinhas:** a capa imprime com o fundo na mesa, sem suportes. TPU é o mais indicado; a opção *Material* ajusta a folga (0,15 mm em TPU, 0,2 mm em PLA ou PETG). Também dá para dividir em **moldura e fundo trocável**: o fundo entra por dentro e o celular o segura, então mudar o visual pede só outro fundo. Imprima antes o preset *Teste de encaixe*. As medidas (`src/core/phones.js`) vêm do guia de acessórios da Apple, nos iPhones, e dos modelos 3D que a Samsung publica, na linha Galaxy S (S21 a S26, menos S23 FE, S24 FE e S25 Edge). Os outros aparelhos foram **estimados por fotos de catálogo**, na escala do tamanho oficial, com erro de até 1 mm; o app avisa ao escolher um deles, e a aba *Ajuste fino* corrige.
 
 ## Recursos
 
