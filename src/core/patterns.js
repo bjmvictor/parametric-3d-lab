@@ -208,8 +208,8 @@ const inside = (region, x, y) => region.reduce((odd, path) => {
   return odd;
 }, false);
 
-/** Quanto o desenho encolhe de um lado para o outro (0 a 1 na direção escolhida). */
-const FADES = { none: null, up: (x, y) => (1 - y) / 2, down: (x, y) => (1 + y) / 2, center: (x, y) => Math.min(1, Math.hypot(x, y)), edge: (x, y) => 1 - Math.min(1, Math.hypot(x, y)) };
+/** Quanto o desenho encolhe em cada ponto do fundo (x e y de -1 a 1): 0 = inteiro, 1 = some. */
+const FADES = { none: null, up: (x, y) => (1 + y) / 2, down: (x, y) => (1 - y) / 2, center: (x, y) => 1 - Math.min(1, Math.hypot(x, y)), edge: (x, y) => Math.min(1, Math.hypot(x, y)) };
 export const FADE_OPTIONS = [
   { value: 'none', label: 'Igual' }, { value: 'up', label: 'Some para cima' }, { value: 'down', label: 'Some para baixo' },
   { value: 'center', label: 'Some no centro' }, { value: 'edge', label: 'Some nas bordas' },
@@ -217,7 +217,7 @@ export const FADE_OPTIONS = [
 
 /**
  * Desenho do padrão dentro de `area`.
- * @param o {id, size, gap, rot (graus), x, y, seed, icon, fade, round, cut: vai ser vazado, file, fileW, repeat}
+ * @param o {id, size, gap, rot (graus), x, y, seed, icon, fade, fadeSize (% do fundo que o degradê ocupa), round, cut: vai ser vazado, file, fileW, repeat}
  */
 export function patternRegion(area, o) {
   if (o.id === 'none' || !area.length) return [];
@@ -242,12 +242,12 @@ export function patternRegion(area, o) {
       : !o.cut ? lines : def.bits ? lines.map((l) => l.slice(2, -2)) : lines.flatMap((l, i) => dash(l, on, off, i % 2 ? (on + off) / 2 : 0));
     out = strokes(list.map((l) => l.map(place)).filter(touches), o.size);
   } else {
-    const fade = FADES[o.fade], turned = new Map(), sizes = new Map(), parts = [], inner = offset(area, -o.size);
+    const fade = FADES[o.fade], span = (o.fadeSize ?? 100) / 100, turned = new Map(), sizes = new Map(), parts = [], inner = offset(area, -o.size);
     for (const cell of def.cells(arg)) {
       const [x, y] = place([cell.x, cell.y]);
       if (!near(x, y, o.size * 3)) continue;
       if (!turned.has(cell.shape)) turned.set(cell.shape, rotate(o.round > 0 ? opening(cell.shape, (o.round / 100) * o.size * 0.24) : cell.shape, a));
-      const k = fade ? 1.12 - 1.05 * fade(((x - b.cx) / b.w) * 2, ((y - b.cy) / b.h) * 2) : 1;
+      const k = fade ? 1.12 - 1.05 * Math.max(0, 1 - (1 - fade(((x - b.cx) / b.w) * 2, ((y - b.cy) / b.h) * 2)) / span) : 1;
       if (k < 0.18) continue;
       const one = translate(k < 1 ? scale(turned.get(cell.shape), k) : turned.get(cell.shape), x, y);
       if (inside(inner, x, y)) { parts.push(one); continue; }

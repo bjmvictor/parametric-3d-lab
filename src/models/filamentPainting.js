@@ -73,6 +73,7 @@ export default {
   id: 'paint',
   name: 'Pintura com filamento',
   icon: 'layers',
+  beta: true,
   separable: false, // peças não se encaixam por cima (print-in-place / camadas)
   description: 'Imagem colorida impressa trocando o filamento camada a camada.',
   groups: [

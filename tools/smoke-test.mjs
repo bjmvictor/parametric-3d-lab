@@ -101,11 +101,13 @@ variants['clicker-custom'] = [...['cookie', 'bonbon', 'ball', 'stop', 'piano', '
 // capinhas: todos os aparelhos, padrões, bordas e protetores
 const sizes = (id) => { const d = patternDefaults(id); return d.size ? { patSize: d.size, patGap: d.gap } : {}; };
 variants['phone-case'] = [
-  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, make: ['one', 'swap', 'one', 'test'][i % 4], camGuard: ['ring', 'plate', 'frame'][i % 3], guardH: [0, 1.5][i % 2] })),
-  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), patMode: ['cut', 'color', 'engraved', 'raised'][i % 4], patRot: i * 7, patFade: ['none', 'up', 'center', 'edge', 'down'][i % 5], patRound: (i % 3) * 50, make: i % 2 ? 'swap' : 'one', patFile: mark, patRepeat: true })),
-  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), text: 'João Ç', textMode: ['color', 'engraved', 'raised'][i % 3], patFile: mark, patSeed: i + 1, patMargin: 1, camClear: 0 })),
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, make: ['one', 'swap', 'one', 'test'][i % 4], camGuard: ['ring', 'plate', 'frame'][i % 3], guardH: [0, 1.5][i % 2], camFill: i % 2 > 0 })),
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, camGuard: 'contour', camFill: i % 2 > 0, camFlash: i % 3 > 0, contourCurve: [0, 6, 20][i % 3], contourGap: [0.6, 4, 0][i % 3], guardH: [0, 1.5][(i >> 1) % 2], make: i % 4 ? 'one' : 'swap' })),
+  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), patMode: ['cut', 'color', 'engraved', 'raised'][i % 4], patRot: i * 7, patFade: ['none', 'up', 'center', 'edge', 'down'][i % 5], patFadeSize: [100, 10, 50][i % 3], patRound: (i % 3) * 50, make: i % 2 ? 'swap' : 'one', patFile: mark, patRepeat: true })),
+  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), text: 'João Ç', textMode: ['color', 'engraved', 'raised', 'cut'][i % 4], patFile: mark, patSeed: i + 1, patMargin: 1, camClear: 0 })),
   ...['round', 'chamfer', 'flat'].flatMap((edgeType, i) => [{ edgeType, edgeR: 6, bumper: 3, buttons: 'open', bottom: 'open', backColor: true }, { edgeType, wallT: 1, backT: 1.6, lip: 0, guardH: 2 }, { edgeType, wallT: 4, backT: 4, lip: 2, lipH: 3, wall: ['ribs', 'bubbles', 'bricks'][i], bumper: 1.5 }]),
   ...['samsung', 'apple'].flatMap((brand) => [{ camStyle: 'window', camGuard: 'plate', brand }, { make: 'swap', swapPart: 'back', brand }, { make: 'swap', swapPart: 'frame', brand, showPhone: true }, { make: 'swap', guardH: 6, guardW: 8, brand }]),
+  ...['one', 'swap'].flatMap((make) => ['righteous', 'pacifico'].map((font) => ({ make, font, text: 'BOA 8&@\nÁgeça', textMode: 'cut', size: 12, textRot: 20, backColor: true }))),
   { brand: 'custom' }, { brand: 'custom', cH: 200, cW: 100, cT: 16, cR: 20, cVolL: 0, cSide: '1', make: 'swap' }, { brand: 'custom', cH: 100, cW: 50, cT: 5, cR: 0.5, cCamW: 40, cCamH: 20, bumper: 3 },
   { gap: 1, dH: 5, dW: -5, dT: 4, camX: 5, camY: -5 }, { gap: 0, patMode: 'color', patInvert: true, backColor: true }];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);

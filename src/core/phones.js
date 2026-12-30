@@ -2,7 +2,7 @@
 // src diz de onde vieram:
 //   official: desenho técnico da Apple (Accessory Design Guidelines) ou modelo 3D publicado pela Samsung;
 //   photo: estimadas em fotos de catálogo, com a escala dada pelo tamanho oficial do aparelho (erro de até ~1 mm).
-import { polygon, circle, roundRect, union, convexHull } from './geom2d.js';
+import { polygon, circle, roundRect, union, difference, intersection, isEmpty, convexHull } from './geom2d.js';
 
 /* ---------- cantos ---------- */
 // Recuos (dx, dy) do canto até a diagonal; a outra metade é o espelho. O 1º ponto é onde o lado reto termina.
@@ -168,5 +168,7 @@ export function cameraRegions(ph) {
   const X = (x) => x + ph.camX, Y = (y) => ph.h / 2 - y + ph.camY;
   const holes = ph.cams.map(([x, y, d]) => circle(X(x), Y(y), d / 2, 72));
   const i = ph.island, island = i ? roundRect(X(i.x) - i.w / 2, Y(i.y) - i.h / 2, X(i.x) + i.w / 2, Y(i.y) + i.h / 2, i.r) : [];
-  return { holes, island, all: union(island, ...holes), hull: convexHull(union(island, ...holes)) };
+  // flash e sensores pequenos fora da parte alta
+  const small = ph.cams.map(([, , d], k) => (d <= 7 && isEmpty(intersection(holes[k], island)) ? holes[k] : [])).flat();
+  return { holes, island, small, main: difference(union(island, ...holes), small), all: union(island, ...holes), hull: convexHull(union(island, ...holes)) };
 }

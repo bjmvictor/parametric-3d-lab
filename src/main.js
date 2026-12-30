@@ -341,9 +341,13 @@ $('#undo').addEventListener('click', undo);
 $('#redo').addEventListener('click', redo);
 
 /* ======================= PAINEL DIREITO (ferramenta) ======================= */
+/** Etiqueta dos modelos que ainda estão em teste. */
+const betaTag = (on) => (on ? h('span', { class: 'beta', title: t('Em teste: o resultado impresso pode sair diferente do esperado.') }, t('Beta')) : '');
+const inBeta = (tl) => tl.models?.length > 0 && tl.models.every((m) => m.beta);
+
 function renderToolPanel() {
   const tl = state.tool;
-  $('#tool-title').replaceChildren(icon(tl.icon, { size: 18 }), ` ${t(tl.name)}`);
+  $('#tool-title').replaceChildren(icon(tl.icon, { size: 18 }), ` ${t(tl.name)} `, betaTag(inBeta(tl)));
   $('#tool-desc').textContent = t(tl.description);
 
   const nav = $('#models');
@@ -351,7 +355,7 @@ function renderToolPanel() {
   for (const m of tl.models) {
     const b = h('button', { type: 'button', class: m === state.model ? 'model-card on' : 'model-card' },
       h('span', { class: 'model-icon' }, icon(m.icon, { size: 20 })),
-      h('span', { class: 'txt' }, h('b', {}, t(m.name)), h('small', {}, t(m.description))));
+      h('span', { class: 'txt' }, h('b', {}, `${t(m.name)} `, betaTag(m.beta)), h('small', {}, t(m.description))));
     b.addEventListener('click', () => selectModel(m));
     nav.append(b);
   }
@@ -530,7 +534,7 @@ function selectModel(m) {
 
 function renderParams() {
   const m = state.model;
-  $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${t(m.name)}`);
+  $('#model-title').replaceChildren(icon(m.icon, { size: 18 }), ` ${t(m.name)} `, betaTag(m.beta));
   $('#model-desc').textContent = t(m.description);
   stopDrawing(); // outro objeto ou outro modelo
   state.panel = renderPanel($('#params'), m, paramsOf(m), {
@@ -1043,7 +1047,7 @@ dropdown($('#menu-file'), () => [
 ]);
 
 dropdown($('#menu-tools'), () => TOOLS.map((tl) => ({
-  icon: tl.icon, label: t(tl.name), hint: tl.soon ? t('em breve') : '', disabled: !!tl.soon, checked: tl.id === state.tool.id,
+  icon: tl.icon, label: t(tl.name), hint: tl.soon ? t('em breve') : inBeta(tl) ? t('Beta') : '', disabled: !!tl.soon, checked: tl.id === state.tool.id,
   action: () => { state.tool = getTool(tl.id); selectModel(state.tool.models[0]); },
 })));
 

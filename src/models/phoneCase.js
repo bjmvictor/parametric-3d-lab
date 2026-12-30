@@ -1,10 +1,10 @@
 import { buildCase, layout, drawing, isSwap } from '../core/phoneCase.js';
-import { BRANDS, PHONES, phoneOf } from '../core/phones.js';
+import { BRANDS, PHONES, phoneOf, cameraRegions } from '../core/phones.js';
 import { PATTERN_OPTIONS, FADE_OPTIONS, isLined, isSeeded, patternDefaults, patternRegion, svgPath } from '../core/patterns.js';
 import { WALL_OPTIONS } from '../core/skin.js';
 import { ICON_OPTIONS } from '../core/icons.js';
 import { textFields } from '../core/features.js';
-import { rect, bbox, union } from '../core/geom2d.js';
+import { rect, bbox, union, isEmpty } from '../core/geom2d.js';
 import { t, num } from '../i18n.js';
 import { fileSafe } from './common.js';
 
@@ -12,6 +12,7 @@ const mm = (key, label, min, max, step, value, show) => ({ key, label, type: 'ra
 const custom = (p) => p.brand === 'custom', test = (p) => p.make === 'test';
 const drawn = (p) => p.pattern !== 'none', cells = (p) => drawn(p) && p.pattern !== 'file' && !isLined(p.pattern);
 const guarded = (p) => p.camGuard !== 'none';
+const framed = (p) => ['frame', 'contour'].includes(p.camGuard);
 /** Relevo para fora do fundo, numa capa inteira, deixa a peça sem apoio na mesa. */
 const lifted = (p) => !isSwap(p) && !test(p) && ((guarded(p) && p.guardH > 0) || (drawn(p) && p.patMode === 'raised') || (p.text.trim() && p.textMode === 'raised'));
 
@@ -99,6 +100,7 @@ export default {
         mm('patX', 'Posição X (horizontal)', -50, 50, 0.1, 0, drawn), mm('patY', 'Posição Y (vertical)', -80, 80, 0.1, 0, drawn),
         { key: 'patRound', label: 'Cantos arredondados', type: 'range', min: 0, max: 100, step: 5, unit: '%', default: 0, show: cells },
         { key: 'patFade', label: 'Degradê', type: 'chips', options: FADE_OPTIONS, default: 'none', show: cells },
+        { key: 'patFadeSize', label: 'Tamanho do degradê', type: 'range', min: 10, max: 100, step: 5, unit: '%', default: 100, show: (p) => cells(p) && p.patFade !== 'none' },
         { key: 'patSeed', label: 'Variação (sorteio)', type: 'range', min: 1, max: 100, step: 1, default: 1, show: (p) => isSeeded(p.pattern) },
         mm('patMargin', 'Margem até a borda', 1, 20, 0.1, 4, drawn), mm('camClear', 'Margem em volta da câmera', 0, 15, 0.1, 1.5, drawn),
         { key: 'patInvert', label: 'Inverter (trocar cheio por vazio)', type: 'toggle', default: false, show: (p) => drawn(p) && p.patMode !== 'cut' },
@@ -122,9 +124,13 @@ export default {
       icon: 'camera',
       fields: [
         { key: 'camStyle', label: 'Abertura', type: 'segmented', options: [{ value: 'lens', label: 'Um furo por lente' }, { value: 'window', label: 'Janela única' }], default: 'lens' },
-        { key: 'camNote', type: 'note', text: 'Nos aparelhos com as câmeras sobre uma parte alta, o furo abre em volta dela toda.', show: (p) => p.camStyle === 'lens' },
+        { key: 'camNote', type: 'note', text: 'Nos aparelhos com as câmeras sobre uma parte alta, o furo abre em volta dela toda.', show: (p) => p.camStyle === 'lens' && (!framed(p) || p.camFill) },
         mm('camGap', 'Folga em volta das lentes', 0.1, 3, 0.05, 0.3),
-        { key: 'camGuard', label: 'Protetor de câmera', type: 'chips', options: [{ value: 'none', label: 'Nenhum' }, { value: 'ring', label: 'Anel em cada furo' }, { value: 'plate', label: 'Placa' }, { value: 'frame', label: 'Moldura' }], default: 'ring' },
+        { key: 'camGuard', label: 'Protetor de câmera', type: 'chips', options: [{ value: 'none', label: 'Nenhum' }, { value: 'ring', label: 'Anel em cada furo' }, { value: 'plate', label: 'Placa' }, { value: 'frame', label: 'Moldura' }, { value: 'contour', label: 'Contorno' }], default: 'ring' },
+        { key: 'camFill', label: 'Manter o fundo dentro do protetor', type: 'toggle', default: false, show: (p) => framed(p) && p.camStyle === 'lens' },
+        { key: 'camFlash', label: 'Contornar o flash também', type: 'toggle', default: true, show: (p) => p.camGuard === 'contour' && !isEmpty(cameraRegions(phoneOf(p)).small) },
+        mm('contourGap', 'Distância até as lentes', 0, 4, 0.1, 0.6, (p) => p.camGuard === 'contour'),
+        mm('contourCurve', 'Suavidade da curva', 0, 20, 0.5, 6, (p) => p.camGuard === 'contour'),
         mm('guardW', 'Largura do protetor', 0.8, 8, 0.1, 1.6, guarded),
         mm('guardH', 'Altura do protetor (0 = rente ao fundo)', 0, 6, 0.1, 0, guarded),
         { key: 'bumpNote', type: 'note', text: (p) => {
@@ -146,8 +152,9 @@ export default {
       title: 'Texto',
       fields: [
         ...textFields({ text: '', font: 'righteous', size: 9 }),
-        { key: 'textMode', label: 'Efeito', type: 'segmented', options: [{ value: 'color', label: 'Outra cor' }, { value: 'engraved', label: 'Gravado' }, { value: 'raised', label: 'Relevo' }], default: 'color' },
-        mm('textDepth', 'Profundidade', 0.2, 2, 0.1, 0.6),
+        { key: 'textMode', label: 'Efeito', type: 'chips', options: [{ value: 'color', label: 'Outra cor' }, { value: 'engraved', label: 'Gravado' }, { value: 'raised', label: 'Relevo' }, { value: 'cut', label: 'Vazado' }], default: 'color' },
+        { key: 'textCutNote', type: 'note', text: 'O texto atravessa o fundo. Letras fechadas, como O e A, ganham pequenas pontes para o miolo não cair.', show: (p) => p.textMode === 'cut' },
+        mm('textDepth', 'Profundidade', 0.2, 2, 0.1, 0.6, (p) => p.textMode !== 'cut'),
         mm('textX', 'Posição X (horizontal)', -40, 40, 0.1, 0), mm('textY', 'Posição Y (vertical)', -80, 80, 0.1, -45),
         { key: 'textRot', label: 'Rotação', type: 'range', min: -180, max: 180, step: 1, unit: '°', default: 0 },
       ],
@@ -169,7 +176,7 @@ export default {
         { key: 'colorBack', label: 'Fundo', type: 'color', default: '#8338ec', show: (p) => isSwap(p) || (p.make === 'one' && p.backColor) },
         { key: 'colorPattern', label: 'Padrão', type: 'color', default: '#06d6a0', show: (p) => drawn(p) && ['color', 'raised'].includes(p.patMode) },
         { key: 'colorGuard', label: 'Protetor de câmera', type: 'color', default: '#ef476f', show: guarded },
-        { key: 'colorText', label: 'Texto', type: 'color', default: '#ffffff', show: (p) => !!p.text.trim() && p.textMode !== 'engraved' },
+        { key: 'colorText', label: 'Texto', type: 'color', default: '#ffffff', show: (p) => !!p.text.trim() && !['engraved', 'cut'].includes(p.textMode) },
       ],
     },
   ],

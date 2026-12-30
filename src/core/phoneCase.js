@@ -2,7 +2,7 @@
 // da face de fora do fundo (d cresce em direção à tela; negativo = o que passa do fundo para fora). No fim, a malha é
 // espelhada: para imprimir, o fundo fica na mesa; na tela, ele fica para cima.
 import {
-  union, difference, intersection, offset as grow, opening as open2d, tidy, closing, circle, rect, roundRect, bbox, area, components, translate, rotate, isEmpty,
+  union, difference, intersection, fillHoles, offset as grow, opening as open2d, tidy, closing, circle, rect, roundRect, bbox, area, components, translate, rotate, isEmpty,
 } from './geom2d.js';
 import { getManifold, extrude, toGeometry } from './mesh.js';
 import { loft, texturedBlock, wallOutline } from './skin.js';
@@ -46,18 +46,22 @@ export function layout(p) {
   const g = p.camGap, hull = bbox(cams.all);
   const window = isEmpty(cams.all) ? [] : union(roundRect(hull.x0 - g, hull.y0 - g, hull.x1 + g, hull.y1 + g, 6 + g), offset(cams.all, g));
   // paredes entre lentes com menos de 1,2 mm não aguentam o uso: os furos se juntam, sem pontas finas
-  let holes = isEmpty(cams.all) ? [] : p.camStyle === 'window' ? window : closing(offset(cams.all, g), 0.6);
+  // contorno: a linha que acompanha as lentes (e o flash); quanto maior a curva, mais ela alisa os vãos entre elas
+  const traced = p.camGuard === 'contour' && !isEmpty(cams.all) ? tidy(closing(offset(p.camFlash ? cams.all : cams.main, g + p.contourGap), p.contourCurve)) : [];
+  const apart = closing(offset(cams.all, g), 0.6), hollow = !p.camFill; // sem fundo dentro do protetor
+  let holes = isEmpty(cams.all) ? [] : p.camStyle === 'window' || (p.camGuard === 'frame' && hollow) ? window : p.camGuard === 'contour' && hollow ? union(traced, apart) : apart;
   holes = tidy(intersection(holes, offset(outline, -0.4)));
   const around = isEmpty(holes) ? [] : p.camGuard === 'ring' ? difference(offset(holes, p.guardW), holes)
     : p.camGuard === 'plate' ? difference(offset(closing(union(holes, window), 3), p.guardW), holes)
-    : p.camGuard === 'frame' ? difference(offset(window, p.guardW), union(window, holes)) : [];
+    : p.camGuard === 'frame' ? difference(offset(window, p.guardW), union(window, holes))
+    : p.camGuard === 'contour' ? difference(offset(traced, p.guardW), union(traced, holes)) : [];
 
   /* fundo */
   const flat = offset(outer, -edge - 0.05), step = offset(cavity, -SWAP.ledge);
   const plate = isSwap(p) ? largest(opening(difference(offset(step, -p.swapGap), holes), 0.5)) : null;
   const face = plate || flat;
   const guard = opening(intersection(around, plate || offset(outer, -0.3)), 0.25);
-  const keep = union(guard, holes);
+  const keep = fillHoles(union(guard, holes));
   let room = difference(intersection(face, offset(outline, -p.patMargin)), offset(keep, isEmpty(keep) ? 0 : p.camClear));
   if (plate) room = intersection(room, offset(plate, -1.2));
   return { ph, outline, cams, cavity, outer, edge, holes, guard, face, step, plate, room, W, H };
@@ -69,7 +73,7 @@ export function drawing(p, L, text = [], id = p.pattern) {
   const cut = p.patMode === 'cut';
   const free = isEmpty(text) ? L.room : difference(L.room, offset(closing(text, 2), 1.6));
   let art = patternRegion(opening(free, 0.6), {
-    id, size: p.patSize, gap: p.patGap, rot: p.patRot, x: p.patX, y: p.patY, seed: p.patSeed, icon: p.patIcon, fade: p.patFade, round: p.patRound,
+    id, size: p.patSize, gap: p.patGap, rot: p.patRot, x: p.patX, y: p.patY, seed: p.patSeed, icon: p.patIcon, fade: p.patFade, fadeSize: p.patFadeSize, round: p.patRound,
     cut, file: p.patFile, fileW: p.patW, repeat: p.patRepeat,
   });
   if (p.patInvert && !cut && !isEmpty(art)) art = opening(difference(opening(free, 0.6), art), 0.15);
@@ -79,10 +83,23 @@ export function drawing(p, L, text = [], id = p.pattern) {
   return tidy(union(art, difference(solid, attached(solid))));
 }
 
+/** Pontes de estêncil: prendem o miolo das letras (O, A, e…) que cairia num texto vazado. */
+export function stencil(region, size) {
+  const text = closing(region, 0.3); // letras quase coladas deixariam uma parede fina demais
+  const b = bbox(text), w = Math.min(2.4, Math.max(1.2, size * 0.12)), bridges = [];
+  for (const core of components(difference(fillHoles(text), text))) {
+    const { cx } = bbox(core), near = offset(core, 0.05);
+    // só os traços encostados no miolo, em cima e embaixo dele
+    bridges.push(...components(intersection(text, rect(cx - w / 2, b.y0 - 1, cx + w / 2, b.y1 + 1))).filter((c) => !isEmpty(intersection(c, near))).flat());
+  }
+  return bridges.length ? opening(difference(text, bridges), 0.15) : text;
+}
+
 async function label(p, L) {
   if (!p.text.trim()) return [];
-  const { region } = textRegion(await loadFont(p.font), p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight });
-  if (isEmpty(region)) return [];
+  const { region: plain } = textRegion(await loadFont(p.font), p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight });
+  if (isEmpty(plain)) return [];
+  const region = p.textMode === 'cut' ? stencil(plain, p.size) : plain;
   const b = bbox(region), a = (p.textRot * Math.PI) / 180;
   return intersection(translate(rotate(translate(region, -b.cx, -b.cy), a), p.textX, p.textY), difference(offset(L.face, -0.6), offset(union(L.holes, L.guard), 0.8)));
 }
