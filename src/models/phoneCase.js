@@ -1,4 +1,4 @@
-import { buildCase, layout, drawing, isSwap, isBare, isChain, hasStand, canMagnet, canLogo, tuned, TEST_WALL } from '../core/phoneCase.js';
+import { buildCase, layout, drawing, isSwap, isBare, isChain, hasStand, canMagnet, canLogo, tuned, looseKeys, keyWall, TEST_WALL } from '../core/phoneCase.js';
 import { STAND_BACK } from '../core/caseExtras.js';
 import { BRANDS, PHONES, phoneOf, cameraRegions } from '../core/phones.js';
 import { PATTERN_OPTIONS, FADE_OPTIONS, isLined, isSeeded, isPainted, patternDefaults, patternRegion, svgPath } from '../core/patterns.js';
@@ -16,6 +16,9 @@ const guarded = (p) => p.camGuard !== 'none';
 const framed = (p) => ['frame', 'contour'].includes(p.camGuard);
 /** Relevo para fora do fundo, numa capa inteira, deixa a peça sem apoio na mesa. */
 const lifted = (p) => !isSwap(p) && !test(p) && ((guarded(p) && p.guardH > 0) || (plain(p) && p.patMode === 'raised') || (p.text.trim() && p.textMode === 'raised') || (canLogo(p) && p.logo === 'raised'));
+
+/** Folga em volta do celular: o TPU cede e pode ser justo; material duro precisa de um pouco mais. */
+const GAP = { tpu: 0.15, rigid: 0.2 };
 
 const SOURCE = {
   official: 'Medidas oficiais do fabricante. Mesmo assim, imprima antes o teste de encaixe: a folga certa muda de uma impressora para outra.',
@@ -47,7 +50,7 @@ export default {
   category: 'capinhas',
   separable: false,
   // o preset muda o visual, não o aparelho nem os ajustes de encaixe dele
-  keep: ['brand', 'phone', 'cH', 'cW', 'cT', 'cR', 'cCamX', 'cCamY', 'cCamW', 'cCamH', 'cCamR', 'cBump', 'cSide', 'cVol', 'cVolL', 'cPow', 'cPowL', 'showPhone', 'gap', 'swapGap', 'dH', 'dW', 'dT', 'camX', 'camY', 'magY', 'logoY'],
+  keep: ['brand', 'phone', 'cH', 'cW', 'cT', 'cR', 'cCamX', 'cCamY', 'cCamW', 'cCamH', 'cCamR', 'cBump', 'cSide', 'cVol', 'cVolL', 'cPow', 'cPowL', 'showPhone', 'material', 'gap', 'keyGap', 'keyRise', 'swapGap', 'dH', 'dW', 'dT', 'camX', 'camY', 'magY', 'logoY'],
   description: 'Capa sob medida para Galaxy, iPhone, Xiaomi, Motorola e Pixel, com padrões no fundo, protetor de câmera e fundo trocável.',
   groups: [
     {
@@ -87,7 +90,8 @@ export default {
           const { w, h } = phoneOf(p), inner = (v) => num(v + 2 * p.gap), outer = (v) => num(v + 2 * (p.gap + TEST_WALL));
           return t('Depois de imprimir, meça no meio dos lados, longe dos cantos e do vão do conector. Por dentro: {a} × {b} mm. Por fora: {c} × {d} mm. Se der diferente, confira a escala no fatiador.', { a: inner(w), b: inner(h), c: outer(w), d: outer(h) });
         }, show: test },
-        { key: 'materialNote', type: 'note', text: 'Imprima em TPU. Em PLA ou PETG a capa fica dura e pode quebrar ao colocar o celular: para esses materiais, comece pelo preset "Para PLA ou PETG".', show: (p) => !test(p) },
+        { key: 'material', label: 'Material', type: 'segmented', options: [{ value: 'tpu', label: 'TPU' }, { value: 'rigid', label: 'PLA ou PETG' }], default: 'tpu', also: (v) => ({ gap: GAP[v] }) },
+        { key: 'materialNote', type: 'note', text: (p) => t(p.material === 'rigid' ? 'Folga recomendada em volta do celular: {n} mm. Material duro pode quebrar ao colocar o celular: use os cortes de encaixe e a trava só nas quinas, como no preset "Para PLA ou PETG".' : 'Folga recomendada em volta do celular: {n} mm. Se for imprimir em PLA ou PETG, troque aqui: a folga muda junto.', { n: num(GAP[p.material] ?? GAP.tpu) }) },
         { key: 'liftNote', type: 'note', text: 'Com relevo para fora do fundo, a capa inteira precisa de suportes. Sem suportes: use altura 0 ou "Moldura + fundo trocável".', show: lifted },
       ],
     },
@@ -127,7 +131,7 @@ export default {
         mm('lipH', 'Altura da borda acima da tela', 0.6, 3, 0.1, 1.4), mm('lip', 'Quanto a borda cobre a tela', 0, 2, 0.1, 0.9),
         { key: 'hold', label: 'Trava que segura o celular', type: 'segmented', options: [{ value: 'around', label: 'Em toda a volta' }, { value: 'corners', label: 'Só nas quinas' }], default: 'around' },
         { key: 'relief', label: 'Cortes para facilitar o encaixe', type: 'toggle', default: false },
-        { key: 'reliefNote', type: 'note', text: 'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG.', show: (p) => p.relief },
+        { key: 'reliefNote', type: 'note', text: 'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.', show: (p) => p.relief },
         { key: 'reliefAt', label: 'Onde cortar', type: 'segmented', options: [{ value: 'sides', label: 'Nas laterais' }, { value: 'top', label: 'No topo' }], default: 'sides', show: (p) => p.relief },
         mm('reliefW', 'Largura do corte', 0.6, 8, 0.1, 2, (p) => p.relief), mm('reliefPos', 'Distância do corte até a quina', 0, 20, 0.5, 1, (p) => p.relief),
         { key: 'wall', label: 'Textura da lateral', type: 'chips', options: WALL_OPTIONS, default: 'none' },
@@ -159,8 +163,11 @@ export default {
       icon: 'toggle-right',
       fields: [
         { key: 'buttons', label: 'Botões', type: 'segmented', options: [{ value: 'cover', label: 'Cobertos' }, { value: 'open', label: 'Abertos' }, { value: 'slot', label: 'Vão inteiro' }], default: 'cover' },
-        { key: 'slotNote', type: 'note', text: 'A lateral fica sem parede do primeiro ao último botão, até a tela.', show: (p) => p.buttons === 'slot' },
-        { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
+        { key: 'slotNote', type: 'note', text: 'A lateral fica sem parede na altura dos botões, até a tela. Botões bem próximos dividem o mesmo vão.', show: (p) => p.buttons === 'slot' },
+        { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU), a não ser que fiquem soltos. Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
+        { key: 'keyLoose', label: 'Botões em peças soltas', type: 'toggle', default: false, show: (p) => p.buttons === 'cover' && !isBare(p) && !test(p) },
+        { key: 'keyNote', type: 'note', text: (p) => t('Cada botão sai separado e funciona até em PLA ou PETG. Encaixe por dentro da capa antes de pôr o celular: a aba não deixa sair por fora, e o celular segura por dentro. A lateral passa a ter pelo menos {n} mm.', { n: num(keyWall(p)) }), show: looseKeys },
+        mm('keyGap', 'Folga dos botões soltos', 0.1, 0.5, 0.01, 0.2, looseKeys), mm('keyRise', 'Quanto o botão do celular salta', 0.2, 1, 0.1, 0.5, looseKeys),
         { key: 'bottom', label: 'Parte de baixo', type: 'segmented', options: [{ value: 'holes', label: 'Uma abertura para cada' }, { value: 'open', label: 'Abertura única' }], default: 'holes' },
       ],
     },
@@ -201,7 +208,7 @@ export default {
       title: 'Ajuste fino',
       icon: 'ruler',
       fields: [
-        mm('gap', 'Folga em volta do celular', 0, 1, 0.01, 0.3),
+        mm('gap', 'Folga em volta do celular', 0, 1, 0.01, GAP.tpu),
         mm('dH', 'Corrigir a altura do celular', -5, 5, 0.1, 0), mm('dW', 'Corrigir a largura do celular', -5, 5, 0.1, 0), mm('dT', 'Corrigir a espessura do celular', -2, 4, 0.1, 0),
         mm('camX', 'Mover a câmera (horizontal)', -5, 5, 0.1, 0), mm('camY', 'Mover a câmera (vertical)', -5, 5, 0.1, 0),
       ],
@@ -213,6 +220,7 @@ export default {
         { key: 'backColor', label: 'Fundo em outra cor', type: 'toggle', default: false, show: (p) => p.make === 'one' },
         { key: 'colorBack', label: 'Fundo', type: 'color', default: '#8338ec', show: (p) => isSwap(p) || (p.make === 'one' && p.backColor) },
         { key: 'colorPattern', label: 'Padrão', type: 'color', default: '#06d6a0', show: (p) => plain(p) && ['color', 'raised'].includes(p.patMode) },
+        { key: 'colorKeys', label: 'Botões', type: 'color', default: '#ffbe0b', show: looseKeys },
         { key: 'colorStand', label: 'Suporte', type: 'color', default: '#ffbe0b', show: hasStand },
         { key: 'colorLogo', label: 'Logo', type: 'color', default: '#ffffff', show: (p) => canLogo(p) && ['color', 'raised'].includes(p.logo) },
         { key: 'colorGuard', label: 'Protetor de câmera', type: 'color', default: '#ef476f', show: guarded },

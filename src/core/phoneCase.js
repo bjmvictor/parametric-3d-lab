@@ -22,6 +22,7 @@ const SWAP = { ledge: 2.6, min: 0.8 }; // fundo trocável: largura do apoio e es
 export const TEST_WALL = 1.6; // parede do teste de encaixe
 const TEST = { back: 0.8, wall: 2.4, ring: 4 }; // teste de encaixe
 const SILL = 0.6; // o que sobra da lateral, acima do fundo, nos vãos e cortes
+const KEY = { flange: 0.8, slack: 0.2, grip: 1, ledge: 0.9, out: 0.8 }; // botão solto: aba que o prende por dentro, sobra atrás dela, quanto ela passa do furo, parede que a segura e saliência
 const COLOR = 0.6; // profundidade das cores rentes no fundo
 
 export const isSwap = (p) => p.make === 'swap';
@@ -31,10 +32,15 @@ export const hasStand = (p) => p.stand && !isBare(p) && p.make !== 'test';
 /** O anel fica escondido entre o celular e a capa: precisa de um fundo sem furos. */
 export const canMagnet = (p) => !isBare(p) && !hasStand(p) && p.make !== 'test' && !isChain(p) && (p.pattern === 'none' || p.patMode !== 'cut');
 export const canLogo = (p) => p.brand === 'apple' && !isBare(p) && !hasStand(p) && p.make !== 'test';
+/** Botões em peças à parte, presos por dentro pela aba e pelo próprio celular. */
+export const looseKeys = (p) => p.keyLoose && p.buttons === 'cover' && !isBare(p) && p.make !== 'test';
+/** Lateral mais fina que ainda segura os botões soltos. */
+export const keyWall = (p) => Math.ceil((p.keyRise + KEY.slack + KEY.flange + KEY.ledge - p.gap) * 10 - 1e-6) / 10;
 /** Ajusta o que uma opção exige das outras. */
 export function tuned(p) {
   const q = { ...p };
   if (hasStand(p)) q.backT = Math.max(p.backT, STAND_BACK);
+  if (looseKeys(p)) q.wallT = Math.max(p.wallT, keyWall(p));
   if (isBare(p)) Object.assign(q, { buttons: 'slot', relief: false }, (p.patMode === 'cut' || p.pattern === 'chain') && { pattern: 'none' });
   return q;
 }
@@ -104,14 +110,23 @@ export function drawing(p, L, text = [], id = p.pattern) {
   });
   if (p.patInvert && !cut && !isEmpty(art)) art = opening(difference(opening(free, 0.6), art), 0.15);
   if (!cut || isEmpty(art)) return art;
+  // preso é o que chega à borda da capa, que pode ser mais fina que o protetor ou o texto
+  const whole = fillHoles(L.face), rim = difference(offset(whole, 4), offset(whole, -0.2)), fixed = (solid) => attached(union(solid, rim));
   // o protetor da câmera não pode ficar solto: se o recorte passar em volta dele todo, sobra uma ponte até o topo
   if (!isEmpty(L.guard)) {
-    const base = attached(difference(L.face, art));
+    const base = fixed(difference(L.face, art));
     if (area(difference(L.guard, base)) > 0.05) { const b = bbox(L.guard); art = difference(art, rect(b.x0, b.cy, b.x1, L.H + 10)); }
+  }
+  // nem o texto: a base dele ganha uma faixa até os dois lados
+  if (!isEmpty(text)) {
+    const base = fixed(difference(L.face, art));
+    for (const c of components(offset(closing(text, 2), 1.6))) {
+      if (area(difference(intersection(c, text), base)) > 0.05) { const b = bbox(c); art = difference(art, rect(-L.W - 10, b.cy - 1.5, L.W + 10, b.cy + 1.5)); }
+    }
   }
   // o que ficaria solto no meio de um recorte sai junto com ele
   const solid = difference(L.face, art);
-  return tidy(union(art, difference(solid, attached(solid))));
+  return tidy(union(art, difference(solid, fixed(solid))));
 }
 
 /** Pontes de estêncil: prendem o miolo das letras (O, A, e…) que cairia num texto vazado. */
@@ -198,6 +213,10 @@ function sides(M, L, p, H) {
       // boca mais larga por fora, para o dedo entrar
       const lip = Math.min(1, p.wallT * 0.5);
       cut.push(bar(M, 'x', y0 - 2.5, y1 + 2.5, mid - h - 0.6, mid + h + 0.6, 3, s * (x + p.wallT - lip), s * (out + 5)));
+    } else if (looseKeys(p)) {
+      // furo do tamanho do botão e, por dentro, um rebaixo maior onde fica a aba
+      const k = keyShape(L, p, b), g = p.keyGap;
+      cut.push(bar(M, 'x', y0 - g, y1 + g, mid - 1.5 - g, mid + 1.5 + g, 1.4 + g, s * (x - 1), s * (out + 5)), bar(M, 'x', k.a - g, k.b + g, mid - k.half - g, mid + k.half + g, 1, s * (x - 1), s * k.ledge));
     } else {
       const deep = Math.min(0.8, p.wallT - 0.7);
       if (deep > 0.05) cut.push(bar(M, 'x', y0 - 0.6, y1 + 0.6, mid - 1.9, mid + 1.9, 1.5, s * (x - 1), s * (x + deep)));
@@ -211,24 +230,55 @@ function sides(M, L, p, H) {
   return { cut, add };
 }
 
+/** Medidas de um botão solto: aba de `a` a `b` (em y) com meia altura `half`, e a face da parede que a segura. */
+function keyShape(L, p, b) {
+  const { ph } = L, near = ph.buttons.filter((o) => o !== b && o.side === b.side);
+  // botões vizinhos: sobra pelo menos 0,8 mm de parede entre os rebaixos
+  const room = (dist, o) => Math.min(KEY.grip, Math.max(0.3, o.kind === 'open' ? dist - 3.3 - p.keyGap : (dist - 0.8) / 2 - p.keyGap));
+  const up = Math.min(KEY.grip, ...near.filter((o) => o.b <= b.a).map((o) => room(b.a - o.b, o))), low = Math.min(KEY.grip, ...near.filter((o) => o.a >= b.b).map((o) => room(o.a - b.b, o)));
+  return { a: L.H - b.b - low, b: L.H - b.a + up, half: Math.min(1.5 + KEY.grip, ph.t / 2 - 0.25 - p.keyGap), ledge: L.W + p.keyRise + KEY.slack + KEY.flange };
+}
+
+/** Botões soltos: {print} deitado sobre a aba e {m} já no lugar. */
+async function looseButtons(M, L, p) {
+  const mid = p.backT + L.ph.t / 2, out = [];
+  for (const b of L.ph.buttons.filter((x) => x.kind !== 'open')) {
+    const k = keyShape(L, p, b), y0 = L.H - b.b, y1 = L.H - b.a, from = k.ledge - KEY.flange;
+    const wall = bbox(intersection(L.outer, b.side < 0 ? rect(-L.W - 30, y0, 0, y1) : rect(0, y0, L.W + 30, y1))), top = (b.side < 0 ? -wall.x0 : wall.x1) + KEY.out - from;
+    const flange = roundRect(k.a, mid - k.half, k.b, mid + k.half, 0.9), head = roundRect(y0, mid - 1.5, y1, mid + 1.5, 1.4);
+    // a borda de baixo é recuada: a primeira camada costuma alargar
+    const print = (await loft(M, [{ z: 0, region: offset(flange, -0.2) }, { z: 0.2, region: flange }, { z: KEY.flange, region: flange }]))
+      .add(await loft(M, [{ z: KEY.flange / 2, region: head }, { z: top - 0.4, region: head }, { z: top, region: offset(head, -0.4) }]));
+    const m = print.rotate([90, 0, 90]).translate([from, 0, 0]);
+    out.push({ print, m: b.side < 0 ? m.mirror([1, 0, 0]) : m });
+  }
+  return out;
+}
+
 /** Vãos e cortes que atravessam a lateral até a tela: {axis, side, a, b}, com a e b em x ou y. */
 function gaps(L, p) {
   const { ph } = L, out = [], ext = typeof ph.corner === 'number' ? ph.corner : ph.corner[0][1];
   if (p.buttons === 'slot') for (const side of [-1, 1]) {
-    // botões vizinhos dividem o mesmo vão: a parede entre eles seria curta demais para aguentar
+    // botões bem próximos dividem o mesmo vão: a parede entre eles seria curta demais para aguentar
     let last = null;
     for (const b of ph.buttons.filter((x) => x.side === side).sort((x, y) => x.a - y.a)) {
-      if (last && b.a - last.end < 16) last.end = Math.max(last.end, b.b);
+      if (last && b.a - last.end < 9) last.end = Math.max(last.end, b.b);
       else out.push(last = { axis: 'x', side, start: b.a, end: b.b });
     }
   }
-  for (const g of out) { g.a = L.H - g.end - 2; g.b = L.H - g.start + 2; }
+  for (const g of out) { g.a = L.H - g.end - 1.5; g.b = L.H - g.start + 1.5; }
   if (p.relief) for (const side of [-1, 1]) {
-    const top = p.reliefAt === 'top', b = (top ? L.W : L.H) - ext - p.reliefPos, a = b - p.reliefW;
+    const top = p.reliefAt === 'top';
+    let b = (top ? L.W : L.H) - ext - p.reliefPos, a = b - p.reliefW;
     if (top) { out.push({ axis: 'y', side: 1, a: side < 0 ? -b : a, b: side < 0 ? -a : b }); continue; }
-    // um dente curto entre o corte e o vão dos botões quebraria: os dois viram um só
-    const near = out.find((g) => g.axis === 'x' && g.side === side && g.b > a - 12 && g.a < b + 12);
-    if (near) { near.a = Math.min(near.a, a); near.b = Math.max(near.b, b); } else out.push({ axis: 'x', side, a, b });
+    // perto de um vão inteiro o corte sobra: o vão já deixa a lateral abrir, e juntar os dois abriria um buraco enorme
+    if (p.buttons === 'slot') { if (!out.some((g) => g.axis === 'x' && g.side === side && g.b > a - 12 && g.a < b + 12)) out.push({ axis: 'x', side, a, b }); continue; }
+    // perto de um botão ele desce até deixar 6 mm de parede dos dois lados
+    for (const k of ph.buttons.filter((x) => x.side === side).sort((x, y) => x.a - y.a)) {
+      const lo = L.H - k.b - 2.5 - 6, hi = L.H - k.a + 2.5 + 6;
+      if (b > lo && a < hi) { b = lo; a = b - p.reliefW; }
+    }
+    if (a > ext - L.H) out.push({ axis: 'x', side, a, b });
   }
   return out;
 }
@@ -355,7 +405,8 @@ export async function buildCase(p, { bare = false } = {}) {
   }
   if (stand) stand.parts.forEach((m, i) => marks.push({ name: 'Suporte', colorKey: 'colorStand', m, shown: p.standOpen ? stand.open[i] : m }));
 
-  if (bare) return { ...solids, marks, ghost: Object.values(await phoneGhost(M, L, p)).filter(Boolean).reduce((a, b) => a.add(b)), H };
+  const buttons = looseKeys(p) && !(swap && p.swapPart === 'back') ? await looseButtons(M, L, p) : [];
+  if (bare) return { ...solids, marks: [...marks, ...buttons], ghost: Object.values(await phoneGhost(M, L, p)).filter(Boolean).reduce((a, b) => a.add(b)), H };
   const main = { name: swap ? 'Moldura' : 'Capa', colorKey: 'colorFrame', m: solids.frame };
   const own = marks.filter((x) => x.m && !x.m.isEmpty() && x.m.volume() > 0.01);
   const pieces = swap ? [
@@ -363,6 +414,10 @@ export async function buildCase(p, { bare = false } = {}) {
     // o degrau do fundo é a parte larga: ele imprime com a face de dentro na mesa
     ...(p.swapPart !== 'frame' ? [{ object: 'back', objectName: t('Fundo'), up: true, solids: [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }, ...own] }] : []),
   ] : [{ object: 'case', objectName: t('Capa'), solids: [main, ...(back ? [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }] : []), ...own] }];
+  // botões soltos: na mesa, cada um é uma peça; na tela, aparecem no lugar
+  const look = { name: 'Botões', colorKey: 'colorKeys' };
+  if (buttons.length) pieces[0].mounted = buttons.map(({ m }) => ({ ...look, m }));
+  pieces.push(...buttons.map(({ print }, i) => ({ object: `key${i + 1}`, objectName: `${t('Botão')} ${i + 1}`, plateOnly: true, solids: [{ ...look, m: print }] })));
   // elos e suporte saem soltos, mas já montados
   const loose = swap && p.swapPart === 'frame' ? 0 : links + (stand ? 2 : 0);
   return finish(p, pieces, p.showPhone && !(swap && p.swapPart === 'back') ? await phoneGhost(M, L, p) : null, loose);
@@ -383,7 +438,8 @@ function testPiece(M, L, p) {
 /** Põe as peças na mesa (`parts`) e prepara a vista com o fundo para cima (`display`). */
 function finish(p, pieces, ghost, loose = 0) {
   const lay = (print) => {
-    const laid = pieces.map(({ solids, up }) => {
+    const shown = pieces.filter((x) => print || !x.plateOnly), laid = shown.map(({ solids: own, up, mounted = [] }) => {
+      const solids = print ? own : [...own, ...mounted];
       const list = !print && ghost && solids[0].colorKey === 'colorFrame' ? [...solids, { name: 'Celular', color: '#aab3c2', m: ghost.body }, ...(ghost.lenses ? [{ name: 'Celular', color: '#20242c', m: ghost.lenses }] : [])] : solids;
       // x espelhado: fundo na mesa; d espelhado: fundo para cima
       const ms = list.map((s) => ((!print && s.shown) || s.m).mirror(print && !up ? [1, 0, 0] : [0, 0, 1])), bs = ms.map((m) => m.boundingBox());
@@ -391,7 +447,7 @@ function finish(p, pieces, ghost, loose = 0) {
       return { list, ms, z: -lo[2], box: { x0: lo[0], y0: lo[1], x1: hi[0], y1: hi[1] } };
     });
     const spots = arrange(laid.map((l) => l.box), { gap: 6, maxW: 240 });
-    return pieces.flatMap(({ object, objectName }, i) => laid[i].list.map((s, k) => ({
+    return shown.flatMap(({ object, objectName }, i) => laid[i].list.map((s, k) => ({
       name: s.name, colorKey: s.colorKey, color: s.color || p[s.colorKey], smooth: 0.86, ...(pieces.length > 1 && { object, objectName }),
       geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
     })));

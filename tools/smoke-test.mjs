@@ -111,6 +111,8 @@ variants['phone-case'] = [
   // vãos, cortes e trava nas quinas em todos os aparelhos
   ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, buttons: i % 3 ? 'slot' : 'cover', hold: i % 4 ? 'corners' : 'around', relief: i % 5 > 0, reliefAt: i % 2 ? 'sides' : 'top', make: i % 7 === 3 ? 'swap' : 'one', backColor: i % 6 === 0, lip: [0.9, 0, 2][i % 3] })),
   { buttons: 'slot', relief: true, reliefW: 8, reliefPos: 20, hold: 'corners', wall: 'ribs', bumper: 3, wallT: 1 }, { brand: 'custom', buttons: 'slot', relief: true, reliefAt: 'top', reliefPos: 20, reliefW: 8, hold: 'corners', cW: 50, cVol: 0 },
+  // botões soltos em todos os aparelhos
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, material: 'rigid', gap: [0.2, 0.15, 0][i % 3], keyLoose: true, keyGap: [0.2, 0.1, 0.5][(i >> 1) % 3], keyRise: [0.5, 0.2, 1][(i >> 2) % 3], hold: 'corners', relief: i % 4 > 0, reliefPos: [1, 10, 20][i % 3], bumper: i % 5 ? 0 : 3, wallT: i % 7 ? 1.8 : 4, wall: i % 6 ? 'none' : 'ribs', make: i % 4 === 2 ? 'swap' : 'one', pattern: 'none' })),
   // esqueleto, malha, suporte, anel magnético e logo em todos os aparelhos
   ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, body: ['bones', 'waist', 'cross'][i % 3], skelW: [7, 4, 16][(i >> 1) % 3], skelGrip: [16, 26, 10][(i >> 2) % 3], pattern: ['lowpoly', 'none', 'dots'][i % 3], patMode: ['engraved', 'color', 'raised'][i % 3], patSize: 6, backColor: i % 5 === 0, text: i % 4 ? '' : 'Bia' })),
   ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, ...[{ stand: true, standOpen: i % 2 > 0, pattern: i % 4 ? 'weave' : 'chain', make: i % 5 ? 'one' : 'swap', standLen: [75, 45, 110][i % 3], standW: [42, 30, 56][(i >> 1) % 3] },
