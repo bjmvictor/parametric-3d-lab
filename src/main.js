@@ -8,6 +8,7 @@ import { getManifold, translated } from './core/mesh.js';
 import { arrange, footprint } from './core/plate.js';
 import { fileSafe } from './models/common.js';
 import * as project from './project.js';
+import { History, copy, equal } from './core/history.js';
 import { icon, hydrateIcons } from './icons.js';
 import logoUrl from './assets/logo-128.png';
 import { drawDims } from './dims2d.js';
@@ -275,10 +276,69 @@ function decodeState() {
   }
 }
 let hashTimer;
-const syncHash = () => {
+/** Depois de cada mudança: atualiza o link e o histórico (`key`: ajuste contínuo de um campo, ver History.record). */
+const syncHash = (key) => {
+  record(key);
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => history.replaceState(null, '', encodeState()), 400);
 };
+
+/* ======================= DESFAZER / REFAZER ======================= */
+const snapshot = () => ({
+  active: state.active,
+  items: state.items.map((it) => ({ it, model: it.model, params: copy(it.params), baseline: copy(it.baseline) })),
+});
+/** Mesmos objetos, modelos e valores (os de um modelo ainda não aberto não contam). */
+const sameState = (a, b) => a.items.length === b.items.length && a.items.every((x, i) => {
+  const y = b.items[i];
+  return x.it === y.it && x.model === y.model && Object.keys(x.params).every((m) => !(m in y.params) || equal(x.params[m], y.params[m]));
+});
+const timeline = new History(sameState);
+let held = false; // botão do mouse (ou dedo) apertado: arrastar um controle é um passo só
+document.addEventListener('pointerdown', () => { held = true; }, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { held = false; }, true);
+
+function record(key) {
+  timeline.record(snapshot(), key && `${state.active.id}:${key}`, held);
+  updateHistoryButtons();
+}
+function updateHistoryButtons() {
+  for (const [id, label, keys, list] of [['#undo', 'Desfazer', 'Ctrl+Z', timeline.past], ['#redo', 'Refazer', 'Ctrl+Y', timeline.future]]) {
+    $(id).disabled = !list.length;
+    $(id).title = `${t(label)} (${keys})`;
+    $(id).setAttribute('aria-label', t(label));
+  }
+}
+
+/** Volta a mesa ao estado guardado; só os objetos que mudaram são gerados de novo. */
+function restore(snap) {
+  if (!snap) return;
+  viewer.setPreview(null);
+  const before = new Map(state.items.map((it) => [it, { model: it.model, params: it.params }])), scroll = $('#params .tab-panels')?.scrollTop;
+  const changed = [];
+  let fit = snap.items.length !== state.items.length;
+  for (const it of state.items) if (!snap.items.some((x) => x.it === it)) viewer.removeItem(it.id);
+  for (const { it, model, params, baseline } of snap.items) {
+    const old = before.get(it), now = params[model.id], was = old?.params[model.id];
+    if (!old || old.model !== model || !equal(was, now)) changed.push(it);
+    if (!old || old.model !== model) { it.thumb = null; fit = true; }
+    Object.assign(it, { model, params: copy(params), baseline: copy(baseline) });
+  }
+  const active = state.active;
+  state.items = snap.items.map((x) => x.it);
+  // mostra o objeto em que a mudança aconteceu
+  state.active = changed.length === 1 ? changed[0] : state.items.includes(snap.active) ? snap.active : state.items[0];
+  if (fit) state.fitNext = true;
+  placeItems();
+  showActive();
+  if (state.active === active && scroll) $('#params .tab-panels').scrollTop = scroll;
+  rebuild(0, changed);
+  syncHash();
+}
+const undo = () => restore(timeline.undo());
+const redo = () => restore(timeline.redo());
+$('#undo').addEventListener('click', undo);
+$('#redo').addEventListener('click', redo);
 
 /* ======================= PAINEL DIREITO (ferramenta) ======================= */
 function renderToolPanel() {
@@ -403,6 +463,8 @@ function setItems(items, active = 0) {
   rebuildAll();
   clearTimeout(hashTimer);
   history.replaceState(null, '', encodeState());
+  timeline.reset(snapshot()); // outro projeto: não há o que desfazer
+  updateHistoryButtons();
 }
 
 function insertItem(it, index) {
@@ -483,9 +545,11 @@ function renderParams() {
         for (const part of state.parts.filter((pt) => pt.colorKey === key)) { part.color = value; viewer.setColor(state.active.id, part.name, value); }
         refreshLegendColors();
         queueThumb(state.active);
-      } else rebuild();
+      } else {
+        rebuild();
+      }
       if (key === 'text') renderItems();
-      syncHash();
+      syncHash(['range', 'text', 'textarea', 'color', 'filaments'].includes(field.type) ? key : null);
       updateHeader();
     },
   });
@@ -555,7 +619,7 @@ async function buildItem(it) {
   if (it.rev !== rev || !state.items.includes(it)) return; // resultado obsoleto
   it.error = error;
   if (res) {
-    // o modelo pode devolver só as peças ou { parts, display, steps, tips, stepsText }
+    // o modelo pode devolver só as peças ou { parts, display, pieces, loose, separate, steps, tips, stepsText }
     it.extra = Array.isArray(res) ? {} : res;
     it.parts = (Array.isArray(res) ? res : res.parts).filter((pt) => pt.geometry);
     it.ms = Math.round(performance.now() - t0);
@@ -568,8 +632,11 @@ async function buildItem(it) {
   if (it === state.active) showResult(); else showStatus();
 }
 
-/** Peças exibidas: com as cores separadas, as peças reais; senão a prévia do modelo, se houver (pintura). */
-const shownParts = (it) => (viewer.exploded ? it.parts : it.extra.display || it.parts);
+/**
+ * Peças exibidas: a prévia do modelo, se houver. Com as cores separadas, a da pintura (uma malha só) dá lugar às
+ * peças reais; a do clicker (`pieces`) já tem as mesmas peças, só que com a face para cima.
+ */
+const shownParts = (it) => (viewer.exploded && !it.extra.pieces ? it.parts : it.extra.display || it.parts);
 
 /** Medidas do objeto em edição, marca na mesa e aviso de erro. */
 function showStatus() {
@@ -603,7 +670,7 @@ $('#explode').addEventListener('change', (e) => {
   if (e.target.checked) stopDrawing();
   viewer.exploded = e.target.checked;
   // a pintura mostra uma peça única colorida: troca pelas peças de cada cor (e vice-versa)
-  for (const it of state.items) if (it.extra.display) viewer.setItem(it.id, shownParts(it), { animate: true });
+  for (const it of state.items) if (it.extra.display && !it.extra.pieces) viewer.setItem(it.id, shownParts(it), { animate: true });
   if (viewer.exploded) { showCompare(false); set2D(false); }
   showStatus();
 });
@@ -630,7 +697,8 @@ function renderLegend() {
   el.innerHTML = '';
   const m = state.model;
   const colorFields = new Set(m.groups.flatMap((g) => g.fields).filter((f) => f.type === 'color').map((f) => f.key));
-  for (const pt of state.extra?.legend || state.parts) {
+  // várias peças podem ter o mesmo nome (as teclas de um teclado): uma entrada para todas
+  for (const pt of state.extra?.legend || new Map(state.parts.map((x) => [x.name, x])).values()) {
     const editable = pt.colorKey && colorFields.has(pt.colorKey);
     if (!editable) {
       el.append(h('span', { class: 'chip' }, h('i', { style: `background:${pt.color}` }), t(pt.name)));
@@ -735,7 +803,9 @@ function plateParts() {
   if (state.items.length === 1) return named(state.parts);
   const names = objectNames();
   return state.items.flatMap((it, i) => named(it.parts).map((p) => ({
-    ...p, name: `${names[i]} · ${p.name}`, object: it.id, objectName: names[i], geometry: translated(p.geometry, ...it.offset),
+    ...p, name: `${names[i]} · ${p.name}`, geometry: translated(p.geometry, ...it.offset),
+    // peças soltas de um mesmo modelo (base e tampas de um clicker) continuam sendo objetos diferentes
+    object: p.object ? `${it.id}/${p.object}` : it.id, objectName: p.object ? `${names[i]} · ${p.objectName}` : names[i],
   })));
 }
 /** Só exporta com tudo gerado (senão faltaria objeto no arquivo). */
@@ -752,6 +822,7 @@ const exportAs = {
     showFilamentGuide(parts);
   }),
   stl: whenReady(() => download(toSTL(plateParts()), `${fname()}.stl`)),
+  stlZip: whenReady(async () => { download(await toSTLZip(plateParts(), fname()), `${fname()}-${t('pecas')}.zip`); toast(t('ZIP exportado: um STL por peça.')); }),
   txt: () => download(new Blob([state.extra?.stepsText || ''], { type: 'text/plain;charset=utf-8' }), `${itemFile(state.active)}-${t('trocas')}.txt`),
   obj: whenReady(() => download(toOBJ(plateParts(), fname()), `${fname()}.obj`)),
   png: () => {
@@ -761,12 +832,15 @@ const exportAs = {
     a.click();
   },
 };
-const itemSeparable = (it) => it.model.separable !== false && it.parts.length > 1;
+/** Partes que podem sair como peças próprias. `loose`: o modelo já sai em peças e diz quais cores ainda dá para soltar. */
+const sepNames = (it) => it.extra.loose ?? (it.model.separable === false || it.parts.length < 2 ? [] : it.parts.map((p) => p.name));
+const itemSeparable = (it) => sepNames(it).length > 0;
 const canSeparate = () => state.items.some(itemSeparable);
 const exportItems = () => [
   { header: t('Modelo 3D') },
   { icon: 'palette', label: t('3MF (multicor)'), hint: t('recomendado'), action: exportAs['3mf'] },
-  { icon: 'triangle', label: 'STL', hint: state.items.length > 1 ? t('todos juntos') : t('peça única'), action: exportAs.stl },
+  { icon: 'triangle', label: 'STL', hint: state.items.length > 1 || state.parts.some((p) => p.object) ? t('todos juntos') : t('peça única'), action: exportAs.stl },
+  ...(state.parts.some((p) => p.object) ? [{ icon: 'puzzle', label: 'STL (ZIP)', hint: t('um por peça'), action: exportAs.stlZip }] : []),
   { icon: 'box', label: 'OBJ', action: exportAs.obj },
   ...(canSeparate() ? [{ icon: 'puzzle', label: t('Peças separadas (encaixe)…'), hint: '3MF / STL', action: whenReady(separateDialog) }] : []),
   'sep',
@@ -788,10 +862,10 @@ const sepSaved = () => {
 };
 /** Partes do objeto que ficam juntas numa peça só (o resto sai separado). Lembra a última escolha de cada modelo. */
 const keptParts = (it) => {
-  const names = it.parts.map((p) => p.name);
+  const names = sepNames(it);
   return (it.keep ?? sepSaved().keep?.[it.model.id] ?? []).filter((n) => names.includes(n));
 };
-const splits = (it, keep = keptParts(it)) => itemSeparable(it) && keep.length < it.parts.length;
+const splits = (it, keep = keptParts(it)) => itemSeparable(it) && keep.length < sepNames(it).length;
 
 /** Peças de encaixe de todos os objetos, uma coluna por objeto. Os que não são separados vão montados. */
 async function separateAll(opts) {
@@ -799,7 +873,14 @@ async function separateAll(opts) {
   for (const [i, it] of state.items.entries()) {
     const label = (s) => (many ? `${names[i]} · ${s}` : s);
     if (!splits(it)) {
-      columns.push(named(it.parts).map((p) => ({ ...p, name: label(p.name), object: it.id, objectName: names[i] })));
+      columns.push(named(it.parts).map((p) => ({
+        ...p, name: label(p.name), object: p.object ? `${it.id}/${p.object}` : it.id, objectName: p.object ? label(p.objectName) : names[i],
+      })));
+      continue;
+    }
+    if (it.extra.separate) {
+      const { parts } = await it.extra.separate({ ...opts, keep: keptParts(it) });
+      columns.push(named(parts).map((p) => ({ ...p, name: label(p.name), object: `${it.id}/${p.object}`, objectName: label(p.objectName) })));
       continue;
     }
     const parts = named(await separateParts(it.parts, { ...opts, keep: keptParts(it) }));
@@ -836,11 +917,11 @@ function separateDialog() {
   // quais cores saem separadas; com um objeto de duas cores não há o que escolher
   const single = state.items.length === 1;
   const names = objectNames();
-  const choices = state.items.map((it, i) => ({ it, name: names[i] })).filter(({ it }) => itemSeparable(it) && !(single && it.parts.length < 3));
+  const choices = state.items.map((it, i) => ({ it, name: names[i] })).filter(({ it }) => itemSeparable(it) && !(single && sepNames(it).length < (it.extra.loose ? 2 : 3)));
   for (const c of choices) {
     let keep = keptParts(c.it);
     if (single && !splits(c.it, keep)) keep = []; // tudo junto não separa nada: volta ao padrão
-    c.boxes = c.it.parts.map((p) => {
+    c.boxes = sepNames(c.it).map((n) => c.it.parts.find((p) => p.name === n)).map((p) => {
       const box = h('input', { type: 'checkbox' });
       box.checked = !keep.includes(p.name);
       box.addEventListener('change', () => { problem.hidden = true; });
@@ -1011,6 +1092,7 @@ onLangChange(() => {
   applyStatic();
   renderVersion();
   renderThemeButton();
+  updateHistoryButtons();
   renderToolPanel();
   renderParams();
   renderItems();
@@ -1161,6 +1243,13 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault(); // no navegador: favoritos, busca e barra de endereço
     if (e.repeat || inDialog) return;
     k === 'd' ? duplicateItem(state.active) : openGallery(community);
+    return;
+  }
+  if (!e.altKey && (k === 'z' || (k === 'y' && !e.shiftKey))) {
+    // digitando, vale o desfazer do próprio campo; desenhando, o do desenho
+    if (inDialog || typing(e.target) || isDrawingNow()) return;
+    e.preventDefault();
+    k === 'y' || e.shiftKey ? redo() : undo();
     return;
   }
   if (k === 's') { e.preventDefault(); e.shiftKey ? saveAs() : save(); }

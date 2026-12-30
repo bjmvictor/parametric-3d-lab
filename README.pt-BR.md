@@ -50,7 +50,12 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 | Pet tag | Osso, círculo, coração, hexágono e escudo, com nome e telefone |
 | Spinner | Disco que gira dentro da moldura, impresso já montado (*print-in-place*) |
 | Tag de bagagem | Etiqueta com fenda para alça e várias linhas de texto |
+| Clicker de texto | Um texto que clica de verdade: base para um switch de teclado MX (comprado à parte) e tampa com o texto. 6 formatos, ícone, argola opcional para chaveiro, de 1 a 4 switches |
+| Teclado de letras | Mini teclado com uma tecla e um switch por letra, em uma ou mais linhas, com as keycaps para imprimir |
+| Clicker personalizado | Cookie, bombom, bola de captura, botão de stop, piano, ícone ou um SVG seu em até 2 cores |
 | Pintura com filamento | Estilo HueForge / Chroma Canvas. Cada pixel recebe a altura cuja cor prevista (filamentos translúcidos empilhados, pelo TD) mais se aproxima da cor original. A ordem e as camadas de troca são otimizadas automaticamente. Até 3 regiões de cor com pilhas próprias (AMS), biblioteca de filamentos, sugestão de cores, recorte/zoom, cantos arredondados e furo. Mostra a comparação 2D do original com o resultado previsto, a fidelidade (ΔE) e as instruções de troca em TXT |
+
+São dois tipos: **embutido** (o padrão: a tampa entra na base, que esconde o switch) e **saltado**. As tampas têm afunilamento e bordas arredondadas como uma keycap, os desenhos podem ficar em relevo, nivelados ou gravados, a parede da base pode ter textura (ondas, losangos, bolhas, tijolos) e o teclado de letras pode ter uma divisão curva entre as teclas. Cada peça é um objeto no 3MF (ou um STL por peça). Desenhos em relevo pedem suportes dentro da tampa; peças encaixadas ou desenhos nivelados dispensam. Imprima antes o preset *Teste de encaixe* para acertar as folgas da sua impressora.
 
 ## Recursos
 
@@ -59,7 +64,7 @@ O **Parametric 3D Lab** (ou **p3dlab**) é um gerador gratuito de objetos 3D par
 - **Argola:** **simples** (padrão: só um anel, sem deformar a peça, livre para posicionar com X/Z; se ficar solta, ela encosta sozinha na peça), **unida** (ligada à peça por uma aba arredondada) ou furo interno. Arredondamento: nenhum, interno (o furo) ou ambos (o furo e a borda externa da argola).
 - **Peças separadas para encaixe:** você escolhe quais cores viram peças próprias; as outras ficam juntas numa peça só. A peça de baixo ganha um rebaixo com folga e a de cima um encaixe com o mesmo contorno. Folga e profundidade do encaixe são ajustáveis; sai em 3MF (um objeto por peça, com as cores nos seus filamentos) ou ZIP de STLs, também direto da pré-visualização.
 - **Estilizar (chaveiro de nome, nome com inicial, flor, pet tag e spinner):** escolha as partes que recebem (por exemplo, pétalas e miolo), com um estilo só ou um para cada. Texturas na face de cima, prontas (cookie, bolinhas, listras) ou de um arquivo seu em preto e branco (SVG, PNG ou JPG), com efeito em relevo, gravado ou nivelado, inversão, profundidade, posição e rotação. Também dá para desenhar direto na peça com pincel e borracha; clicar de novo no botão de desenhar fecha o modo de desenho.
-- **Atalhos:** Ctrl+D duplica o objeto, Delete remove (com confirmação) e Ctrl+K ou Ctrl+L abre os modelos da comunidade. A lista completa está em Ajuda → Atalhos do teclado.
+- **Atalhos:** Ctrl+Z desfaz e Ctrl+Y refaz, Ctrl+D duplica o objeto, Delete remove (com confirmação) e Ctrl+K ou Ctrl+L abre os modelos da comunidade. A lista completa está em Ajuda → Atalhos do teclado.
 - **Exportar:** 3MF multicor, STL, OBJ ou PNG. No 3MF, cada cor vai como uma peça com o filamento já atribuído. Funciona no Bambu Studio, OrcaSlicer, Anycubic Slicer Next, PrusaSlicer e Anycubic Slicer (o arquivo leva tanto o `model_settings.config` quanto o `Slic3r_PE_model.config`; nos baseados no Prusa, responda *Sim* quando perguntar se as peças são um único objeto). O app mostra qual cor vai em cada filamento.
 - **Idiomas:** português, inglês, espanhol, francês, alemão, chinês simplificado, japonês e coreano, escolhidos no botão de globo do cabeçalho. Na primeira visita, o app segue o idioma do navegador/sistema e, se não for um desses, abre em inglês.
 - **Modo escuro:** o botão de lua/sol ao lado do seletor de idioma alterna entre escuro e claro; até você escolher, o app segue o tema do sistema.
@@ -129,6 +134,8 @@ Qualquer pessoa pode publicar um preset sem programar: monte a peça e clique em
    ```
 2. Registre-o em `src/models/index.js` e adicione-o a uma ferramenta em `src/tools/index.js`. Ali também ficam os presets (`{ id, name, model, params }`). Uma ferramenta nova é só mais uma entrada em `TOOLS`; tire o `soon: true` para ativá-la.
 3. Traduza os textos novos (nome, descrição, títulos, rótulos e opções) em `src/locales.js`. O código usa o texto em português como chave: `'Largura': ['Width', 'Ancho']`. Texto sem tradução aparece em português.
+
+Um **formato novo de clicker** é ainda mais curto: acrescente em `STYLES`, no arquivo `src/models/clickerCustom.js`, uma função que devolve o contorno 2D da tampa e os detalhes, e as cores dela em `LOOKS`. O `src/core/clicker.js` cuida do encaixe do switch, da haste, da argola e da disposição para impressão.
 
 Os tipos de campo disponíveis são `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` e `note` (texto explicativo, sem valor). Para esconder um campo conforme outro valor, use `show: (p) => ...`. Use `separable: false` no modelo quando as peças não puderem ser separadas para encaixe.
 

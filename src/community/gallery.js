@@ -142,6 +142,7 @@ export function submitDialog(ctx) {
     url: h('input', { type: 'url', maxlength: 200, value: saved.url || '', placeholder: 'https://' }),
     license: select(LICENSES),
   };
+  if (model.category) f.category.value = model.category;
   const field = (label, el, hint) => h('label', { class: 'modal-field' }, h('span', {}, t(label)), el, hint ? h('small', { class: 'muted' }, t(hint)) : null);
   const problem = h('p', { class: 'com-error', role: 'alert', hidden: true });
   const say = (s) => { problem.textContent = s; problem.hidden = !s; };

@@ -52,6 +52,9 @@ button .lc { pointer-events: none; }
 .menu-btn { border: 0; background: none; padding: 7px 11px; border-radius: 7px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
 .menu-btn .lc { color: var(--muted); }
 .menu-btn:hover, .menu-btn.active { background: var(--soft); }
+.history-btn { padding: 7px 8px; }
+#undo { margin-left: 6px; }
+.history-btn:disabled { opacity: .35; background: none; cursor: default; }
 .project { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
 .topbar .project-name {
   border: 1px solid transparent; background: none; font: inherit; font-weight: 600; font-size: 14.5px; text-align: center;
@@ -580,3 +583,5 @@ kbd { background: var(--soft); border: 1px solid var(--line); border-bottom-widt
 .donate-copy .primary { white-space: nowrap; }
 .donate-links { display: grid; gap: 8px; }
 .donate-links a { justify-content: center; color: var(--ink); text-decoration: none; }
+
+@media (max-width: 480px) { .menu-btn { padding: 7px; } .history-btn { padding: 7px 5px; } #undo { margin-left: 0; } }

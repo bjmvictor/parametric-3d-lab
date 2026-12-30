@@ -10,7 +10,7 @@ export const SCHEMA = 1;
 export const LANG_IDS = ['pt', 'en', 'es', 'fr', 'de', 'zh', 'ja', 'ko'];
 export const CATEGORIES = [
   { value: 'nomes', label: 'Nomes' }, { value: 'animais', label: 'Animais' }, { value: 'esportes', label: 'Esportes' },
-  { value: 'datas', label: 'Datas especiais' }, { value: 'escola', label: 'Escola' }, { value: 'casa', label: 'Casa' },
+  { value: 'datas', label: 'Datas especiais' }, { value: 'escola', label: 'Escola' }, { value: 'clickers', label: 'Clickers' }, { value: 'casa', label: 'Casa' },
   { value: 'outros', label: 'Outros' },
 ];
 export const LICENSES = [

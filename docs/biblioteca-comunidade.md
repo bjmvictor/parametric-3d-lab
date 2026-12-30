@@ -67,7 +67,7 @@ O nome da pasta é o `id`: letras minúsculas sem acento, números e hífen, de 
 | `type` | sim | `preset` ou `shape` |
 | `name` | sim | Ao menos um idioma (`pt`, `en`, `es`, `fr`, `de`, `zh`, `ja` ou `ko`), até 40 caracteres |
 | `description` | sim | Ao menos um idioma, até 160 caracteres |
-| `category` | sim | `nomes`, `animais`, `esportes`, `datas`, `escola`, `casa` ou `outros` |
+| `category` | sim | `nomes`, `animais`, `esportes`, `datas`, `escola`, `clickers`, `casa` ou `outros` |
 | `tags` | não | Até 6 |
 | `author.name` | sim | Nome público ou apelido. **Nunca** e-mail ou telefone |
 | `author.url` | não | Só `https://` |
@@ -121,6 +121,17 @@ Declarações obrigatórias:
 
 Um formulário externo com os mesmos campos. O mantenedor cria a issue com os dados públicos. O contato é opcional, serve só para responder sobre o envio e **não** vai para o repositório.
 
+## Clickers da comunidade
+
+Um clicker novo entra pela biblioteca de duas formas:
+
+1. **Sem programar (preset):** no **Gerador de clickers**, a pessoa ajusta um modelo pronto ou escolhe **Clicker personalizado → Meu SVG** e envia um desenho em preto e branco (e outro, opcional, para a segunda cor). O contorno vira a base e a tampa, já com o encaixe do switch. Depois é só clicar em **Enviar meu modelo**: o desenho segue junto com os parâmetros, como contornos numéricos. Vale o fluxo normal desta página, com a categoria `clickers`.
+2. **Programando (formato novo no app):** uma função em `STYLES` e as cores dela em `LOOKS`, em `src/models/clickerCustom.js`, enviadas por pull request no repositório do app. É o caminho para formatos com regras próprias, como o piano.
+
+Quem envia só define contornos e cores. As medidas do switch, da haste e das folgas ficam em `src/core/clicker.js`, então um envio não consegue quebrar o encaixe, e uma correção ali vale para todos os clickers publicados.
+
+A automação confere a quantidade de peças pelo valor `pieces` que o modelo devolve. Ela só passa a aceitar clickers quando o `ref` do app nos workflows da biblioteca apontar para a versão que os inclui.
+
 ## Regras de aceitação
 
 ### Verificadas pela automação
@@ -129,7 +140,7 @@ Um formulário externo com os mesmos campos. O mantenedor cria a issue com os da
 |---|---|
 | Arquivos | `info.json` válido, `id` livre, tamanhos dentro do limite |
 | Malha | Fechada, sem arestas abertas |
-| Peça única | Sem partes soltas (o spinner tem duas: moldura e disco) |
+| Peça única | Sem partes soltas, além das que o modelo prevê (o spinner tem moldura e disco; os clickers, base e tampas) |
 | Textos de teste | Gera malha fechada com `Ana`, `Maximiliano`, `João Ç` e texto vazio; partes soltas nesses textos viram aviso no pull request |
 | Tamanho | Até 250 mm em cada eixo |
 | Valores | Todos dentro dos limites dos campos do app (a parede da argola, por exemplo, tem mínimo de 1 mm) |
