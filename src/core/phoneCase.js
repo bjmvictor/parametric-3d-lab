@@ -18,6 +18,7 @@ const offset = (r, d) => tidy(grow(r, d)), opening = (r, d) => tidy(open2d(r, d)
 const USB = { w: 12.8, h: 7, r: 3.4 }; // recorte que a Apple recomenda para o conector (12,45 × 6,6), com folga
 const PLAY = 0.1; // folga entre a tela e a aba
 const SWAP = { ledge: 2.6, min: 0.8 }; // fundo trocável: largura do apoio e espessura mínima de cada degrau
+export const TEST_WALL = 1.6; // parede do teste de encaixe
 const TEST = { back: 0.8, wall: 2.4, ring: 4 }; // teste de encaixe
 const COLOR = 0.6; // profundidade das cores rentes no fundo
 
@@ -276,7 +277,7 @@ export async function buildCase(p, { bare = false } = {}) {
 
 /** Molde fino para conferir tamanho, cantos, câmeras e botões gastando pouco. */
 function testPiece(M, L, p) {
-  const { ph, cavity, holes } = L, { back, wall, ring } = TEST, ringOut = offset(cavity, 1.6);
+  const { ph, cavity, holes } = L, { back, wall, ring } = TEST, ringOut = offset(cavity, TEST_WALL);
   const pads = isEmpty(holes) ? [] : intersection(offset(closing(holes, 4), 3), ringOut);
   const plate = difference(union(difference(ringOut, offset(cavity, -ring)), pads), holes);
   let m = sum(M, [extrude(M, plate, 0, back), extrude(M, difference(ringOut, cavity), 0, back + wall)]);

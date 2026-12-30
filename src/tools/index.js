@@ -112,7 +112,7 @@ const phoneCase = {
       make: 'swap', pattern: 'honeycomb', patSize: 8, patGap: 1.4, patRound: 40, camGuard: 'plate', guardH: 1, colorBack: '#ff9f1c', colorGuard: '#1b1b1f' } },
     { id: 'case-bumper', name: 'Reforçada', model: 'phone-case', params: {
       pattern: 'none', bumper: 2.4, wallT: 2.4, backT: 2.4, edgeR: 3.6, wall: 'ribs', wallSize: 4, wallDepth: 0.6, camGuard: 'frame', colorFrame: '#118ab2', colorGuard: '#ffffff', text: 'Meu\ncelular', textY: -20, size: 12 } },
-    { id: 'case-voronoi', name: 'Células coloridas', model: 'phone-case', params: { pattern: 'voronoi', patSize: 11, patGap: 1.6, patMode: 'color', colorFrame: '#ffffff', colorPattern: '#ffafcc', colorGuard: '#ef476f' } },
+    { id: 'case-voronoi', name: 'Voronoi colorido', model: 'phone-case', params: { pattern: 'voronoi', patSize: 11, patGap: 1.6, patMode: 'color', colorFrame: '#ffffff', colorPattern: '#ffafcc', colorGuard: '#ef476f' } },
     { id: 'case-test', name: 'Teste de encaixe', model: 'phone-case', params: { make: 'test' } },
   ],
 };

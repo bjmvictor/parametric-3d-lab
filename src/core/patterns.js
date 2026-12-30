@@ -115,6 +115,26 @@ const PATTERNS = {
     const u = (c.x + 0.5 * c.y) / (s * 9), k = 0.5 + 0.5 * Math.sin(u * TAU * 0.8 + 1.5 * Math.sin((c.y - 0.3 * c.x) / (s * 5)));
     return { ...c, shape: circle(0, 0, (s / 2) * (0.28 + 0.72 * k), 28) };
   }) },
+  voronoi: { label: 'Voronoi', size: 11, gap: 1.6, seeded: true, cells: ({ s, g, R, seed }) => {
+    const r = rng(seed), step = s + g, sites = lattice(R + step, step, step * 0.866, 0.5).map((c) => ({ x: c.x + (r() - 0.5) * step * 0.85, y: c.y + (r() - 0.5) * step * 0.75 }));
+    const bins = new Map(), key = (x, y) => `${Math.floor(x / step)},${Math.floor(y / step)}`;
+    for (const q of sites) (bins.get(key(q.x, q.y)) || bins.set(key(q.x, q.y), []).get(key(q.x, q.y))).push(q);
+    return sites.map((c) => {
+      let poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * 2 * step, y * 2 * step]);
+      const X = Math.floor(c.x / step), Y = Math.floor(c.y / step);
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (const o of bins.get(`${X + i},${Y + j}`) || []) {
+        if (o === c) continue;
+        const nx = o.x - c.x, ny = o.y - c.y, m = (nx * nx + ny * ny) / 2, side = ([x, y]) => x * nx + y * ny - m, cut = [];
+        poly.forEach((a, k) => {
+          const b = poly[(k + 1) % poly.length], da = side(a), db = side(b);
+          if (da <= 0) cut.push(a);
+          if (da * db < 0) { const f = da / (da - db); cut.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
+        });
+        poly = cut;
+      }
+      return { ...c, shape: poly.length > 2 ? opening(offset(polygon(poly), -g / 2), s * 0.12) : [] };
+    }).filter((c) => c.shape.length);
+  } },
   carbon: { label: 'Fibra de carbono', size: 2.4, gap: 0.5, cells: ({ s, g, R }) => {
     const u = s + g, shape = box(s, 2 * u - g, s * 0.18);
     return lattice(R, u, 4 * u).map((c) => ({ ...c, y: c.y + (((c.i % 4) + 4) % 4) * u, shape }));
@@ -142,26 +162,6 @@ const PATTERNS = {
     return stamp(lattice(R, 2 * r, r * 0.9, 0.5), offset(difference(full, union(next)), -g / 2));
   } },
   plus: { label: 'Cruzes', size: 6, gap: 1.6, cells: ({ s, g, R }) => stamp(lattice(R, s + g, (s + g) * 0.6, 0.5), union(box(s * 0.86, s * 0.28, s * 0.1), box(s * 0.28, s * 0.86, s * 0.1))) },
-  voronoi: { label: 'Células', size: 11, gap: 1.6, seeded: true, cells: ({ s, g, R, seed }) => {
-    const r = rng(seed), step = s + g, sites = lattice(R + step, step, step * 0.866, 0.5).map((c) => ({ x: c.x + (r() - 0.5) * step * 0.85, y: c.y + (r() - 0.5) * step * 0.75 }));
-    const bins = new Map(), key = (x, y) => `${Math.floor(x / step)},${Math.floor(y / step)}`;
-    for (const q of sites) (bins.get(key(q.x, q.y)) || bins.set(key(q.x, q.y), []).get(key(q.x, q.y))).push(q);
-    return sites.map((c) => {
-      let poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [x * 2 * step, y * 2 * step]);
-      const X = Math.floor(c.x / step), Y = Math.floor(c.y / step);
-      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (const o of bins.get(`${X + i},${Y + j}`) || []) {
-        if (o === c) continue;
-        const nx = o.x - c.x, ny = o.y - c.y, m = (nx * nx + ny * ny) / 2, side = ([x, y]) => x * nx + y * ny - m, cut = [];
-        poly.forEach((a, k) => {
-          const b = poly[(k + 1) % poly.length], da = side(a), db = side(b);
-          if (da <= 0) cut.push(a);
-          if (da * db < 0) { const f = da / (da - db); cut.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]); }
-        });
-        poly = cut;
-      }
-      return { ...c, shape: poly.length > 2 ? opening(offset(polygon(poly), -g / 2), s * 0.12) : [] };
-    }).filter((c) => c.shape.length);
-  } },
   confetti: { label: 'Confete', size: 6, gap: 1.6, seeded: true, cells: ({ s, g, R, seed }) => {
     const r = rng(seed), shapes = Array.from({ length: 12 }, (_, k) => rotate(box(s, s * 0.34, s * 0.17), (k / 12) * Math.PI));
     return lattice(R, s + g, (s + g) * 0.866, 0.5).map((c) => ({ ...c, shape: shapes[Math.floor(r() * 12)] }));

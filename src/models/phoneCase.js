@@ -1,4 +1,4 @@
-import { buildCase, layout, drawing, isSwap } from '../core/phoneCase.js';
+import { buildCase, layout, drawing, isSwap, TEST_WALL } from '../core/phoneCase.js';
 import { BRANDS, PHONES, phoneOf, cameraRegions } from '../core/phones.js';
 import { PATTERN_OPTIONS, FADE_OPTIONS, isLined, isSeeded, patternDefaults, patternRegion, svgPath } from '../core/patterns.js';
 import { WALL_OPTIONS } from '../core/skin.js';
@@ -79,6 +79,10 @@ export default {
         mm('swapGap', 'Folga entre o fundo e a moldura', 0, 0.6, 0.01, 0.15, isSwap),
         { key: 'swapNote', type: 'note', text: 'O fundo entra por dentro da moldura e o próprio celular segura ele no lugar. Para trocar o visual, imprima só outro fundo.', show: isSwap },
         { key: 'testNote', type: 'note', text: 'Um molde fino e rápido de imprimir: o celular precisa entrar nele, com as câmeras no centro dos furos e os botões nos vãos.', show: test },
+        { key: 'testSize', type: 'note', text: (p) => {
+          const { w, h } = phoneOf(p), inner = (v) => num(v + 2 * p.gap), outer = (v) => num(v + 2 * (p.gap + TEST_WALL));
+          return t('Depois de imprimir, meça no meio dos lados, longe dos cantos e do vão do conector. Por dentro: {a} × {b} mm. Por fora: {c} × {d} mm. Se der diferente, confira a escala no fatiador.', { a: inner(w), b: inner(h), c: outer(w), d: outer(h) });
+        }, show: test },
         { key: 'materialNote', type: 'note', text: 'Imprima em TPU. Em PLA ou PETG a capa fica dura e pode quebrar ao colocar o celular.', show: (p) => !test(p) },
         { key: 'liftNote', type: 'note', text: 'Com relevo para fora do fundo, a capa inteira precisa de suportes. Sem suportes: use altura 0 ou "Moldura + fundo trocável".', show: lifted },
       ],
@@ -163,7 +167,7 @@ export default {
       title: 'Ajuste fino',
       icon: 'ruler',
       fields: [
-        mm('gap', 'Folga em volta do celular', 0, 1, 0.01, 0.15),
+        mm('gap', 'Folga em volta do celular', 0, 1, 0.01, 0.3),
         mm('dH', 'Corrigir a altura do celular', -5, 5, 0.1, 0), mm('dW', 'Corrigir a largura do celular', -5, 5, 0.1, 0), mm('dT', 'Corrigir a espessura do celular', -2, 4, 0.1, 0),
         mm('camX', 'Mover a câmera (horizontal)', -5, 5, 0.1, 0), mm('camY', 'Mover a câmera (vertical)', -5, 5, 0.1, 0),
       ],
