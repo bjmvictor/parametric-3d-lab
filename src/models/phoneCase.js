@@ -83,7 +83,7 @@ export default {
           const { w, h } = phoneOf(p), inner = (v) => num(v + 2 * p.gap), outer = (v) => num(v + 2 * (p.gap + TEST_WALL));
           return t('Depois de imprimir, meça no meio dos lados, longe dos cantos e do vão do conector. Por dentro: {a} × {b} mm. Por fora: {c} × {d} mm. Se der diferente, confira a escala no fatiador.', { a: inner(w), b: inner(h), c: outer(w), d: outer(h) });
         }, show: test },
-        { key: 'materialNote', type: 'note', text: 'Imprima em TPU. Em PLA ou PETG a capa fica dura e pode quebrar ao colocar o celular.', show: (p) => !test(p) },
+        { key: 'materialNote', type: 'note', text: 'Imprima em TPU. Em PLA ou PETG a capa fica dura e pode quebrar ao colocar o celular: para esses materiais, comece pelo preset "Para PLA ou PETG".', show: (p) => !test(p) },
         { key: 'liftNote', type: 'note', text: 'Com relevo para fora do fundo, a capa inteira precisa de suportes. Sem suportes: use altura 0 ou "Moldura + fundo trocável".', show: lifted },
       ],
     },
@@ -119,6 +119,11 @@ export default {
         mm('wallT', 'Espessura da lateral', 1, 4, 0.1, 1.8), mm('backT', 'Espessura do fundo', 1.6, 4, 0.1, 2),
         mm('bumper', 'Reforço dos cantos', 0, 3, 0.1, 0),
         mm('lipH', 'Altura da borda acima da tela', 0.6, 3, 0.1, 1.4), mm('lip', 'Quanto a borda cobre a tela', 0, 2, 0.1, 0.9),
+        { key: 'hold', label: 'Trava que segura o celular', type: 'segmented', options: [{ value: 'around', label: 'Em toda a volta' }, { value: 'corners', label: 'Só nas quinas' }], default: 'around' },
+        { key: 'relief', label: 'Cortes para facilitar o encaixe', type: 'toggle', default: false },
+        { key: 'reliefNote', type: 'note', text: 'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG.', show: (p) => p.relief },
+        { key: 'reliefAt', label: 'Onde cortar', type: 'segmented', options: [{ value: 'sides', label: 'Nas laterais' }, { value: 'top', label: 'No topo' }], default: 'sides', show: (p) => p.relief },
+        mm('reliefW', 'Largura do corte', 0.6, 8, 0.1, 2, (p) => p.relief), mm('reliefPos', 'Distância do corte até a quina', 0, 20, 0.5, 1, (p) => p.relief),
         { key: 'wall', label: 'Textura da lateral', type: 'chips', options: WALL_OPTIONS, default: 'none' },
         mm('wallSize', 'Tamanho do desenho', 2, 20, 0.5, 5, (p) => p.wall !== 'none'), mm('wallDepth', 'Relevo da textura', 0.2, 1.5, 0.1, 0.6, (p) => p.wall !== 'none'),
       ],
@@ -147,7 +152,8 @@ export default {
       title: 'Botões e aberturas',
       icon: 'toggle-right',
       fields: [
-        { key: 'buttons', label: 'Botões', type: 'segmented', options: [{ value: 'cover', label: 'Cobertos' }, { value: 'open', label: 'Abertos' }], default: 'cover' },
+        { key: 'buttons', label: 'Botões', type: 'segmented', options: [{ value: 'cover', label: 'Cobertos' }, { value: 'open', label: 'Abertos' }, { value: 'slot', label: 'Vão inteiro' }], default: 'cover' },
+        { key: 'slotNote', type: 'note', text: 'A lateral fica sem parede do primeiro ao último botão, até a tela.', show: (p) => p.buttons === 'slot' },
         { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
         { key: 'bottom', label: 'Parte de baixo', type: 'segmented', options: [{ value: 'holes', label: 'Uma abertura para cada' }, { value: 'open', label: 'Abertura única' }], default: 'holes' },
       ],

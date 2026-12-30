@@ -20,6 +20,7 @@ const PLAY = 0.1; // folga entre a tela e a aba
 const SWAP = { ledge: 2.6, min: 0.8 }; // fundo trocável: largura do apoio e espessura mínima de cada degrau
 export const TEST_WALL = 1.6; // parede do teste de encaixe
 const TEST = { back: 0.8, wall: 2.4, ring: 4 }; // teste de encaixe
+const SILL = 0.6; // o que sobra da lateral, acima do fundo, nos vãos e cortes
 const COLOR = 0.6; // profundidade das cores rentes no fundo
 
 export const isSwap = (p) => p.make === 'swap';
@@ -154,9 +155,13 @@ function bar(M, axis, a0, a1, d0, d1, r, from, to) {
 }
 
 /** Recortes e teclas da lateral: {cut, add}. */
-function sides(M, L, p) {
+function sides(M, L, p, H) {
   const { ph } = L, mid = p.backT + ph.t / 2, cut = [], add = [];
-  for (const b of ph.buttons) {
+  for (const g of gaps(L, p)) {
+    const x = g.axis === 'x', at = (x ? L.W : L.H) + p.gap, box = bbox(L.outer), far = (x ? box.w : box.h) / 2;
+    cut.push(bar(M, g.axis, g.a, g.b, p.backT + SILL, H + 6, 2, g.side * (at - p.lip - p.gap - 1), g.side * (far + 5)));
+  }
+  if (p.buttons !== 'slot') for (const b of ph.buttons) {
     const s = b.side, y0 = L.H - b.b, y1 = L.H - b.a, x = L.W + p.gap, out = bbox(L.outer).w / 2;
     if (p.buttons === 'open' || b.kind === 'open') {
       const h = Math.min(6, ph.t - 0.8) / 2;
@@ -175,6 +180,28 @@ function sides(M, L, p) {
     cut.push(bar(M, 'y', q.x - q.w / 2, q.x + q.w / 2, q.d0, q.d1, USB.r, s * (y - 1.5), s * (y + 25)));
   }
   return { cut, add };
+}
+
+/** Vãos e cortes que atravessam a lateral até a tela: {axis, side, a, b}, com a e b em x ou y. */
+function gaps(L, p) {
+  const { ph } = L, out = [], ext = typeof ph.corner === 'number' ? ph.corner : ph.corner[0][1];
+  if (p.buttons === 'slot') for (const side of [-1, 1]) {
+    // botões vizinhos dividem o mesmo vão: a parede entre eles seria curta demais para aguentar
+    let last = null;
+    for (const b of ph.buttons.filter((x) => x.side === side).sort((x, y) => x.a - y.a)) {
+      if (last && b.a - last.end < 16) last.end = Math.max(last.end, b.b);
+      else out.push(last = { axis: 'x', side, start: b.a, end: b.b });
+    }
+  }
+  for (const g of out) { g.a = L.H - g.end - 2; g.b = L.H - g.start + 2; }
+  if (p.relief) for (const side of [-1, 1]) {
+    const top = p.reliefAt === 'top', b = (top ? L.W : L.H) - ext - p.reliefPos, a = b - p.reliefW;
+    if (top) { out.push({ axis: 'y', side: 1, a: side < 0 ? -b : a, b: side < 0 ? -a : b }); continue; }
+    // um dente curto entre o corte e o vão dos botões quebraria: os dois viram um só
+    const near = out.find((g) => g.axis === 'x' && g.side === side && g.b > a - 12 && g.a < b + 12);
+    if (near) { near.a = Math.min(near.a, a); near.b = Math.max(near.b, b); } else out.push({ axis: 'x', side, a, b });
+  }
+  return out;
 }
 
 /** Celular simples, só para a visualização. */
@@ -200,11 +227,16 @@ export async function buildCase(p, { bare = false } = {}) {
   if (area(L.room) < 1 && !test) throw new Error(t('Medidas pequenas demais para esta capa.'));
 
   // a borda de dentro segue o arredondamento do aparelho e, na tela, entra em 45° para imprimir sem suportes
+  // trava só nas quinas: no resto da volta a parede sobe reta
+  const c = Math.max(10, typeof ph.corner === 'number' ? ph.corner : ph.corner[0][1]), far = L.H + L.W;
+  const smooth = p.hold === 'corners' ? intersection(cavity, union(rect(-far, c - L.H, far, L.H - c), rect(c - L.W, -far, L.W - c, far))) : [];
   const er = Math.min(ph.edge, B, 1.5) * 0.8, base = offset(cavity, -er);
-  const space = await loft(M, [
+  const inside = await loft(M, [
     ...[0, 0.12, 0.35, 0.65].map((k) => ({ z: B + er * k, region: offset(cavity, -er * (1 - Math.sqrt(1 - (1 - k) ** 2))) })),
     { z: B + er, region: cavity }, { z: floor, region: cavity }, { z: floor + slope, region: offset(cavity, -slope) }, { z: H + 1, region: offset(cavity, -slope) },
   ]);
+
+  const space = isEmpty(smooth) ? inside : inside.add(extrude(M, smooth, floor - 0.5, H + 1));
 
   if (test) return testPiece(M, L, p);
 
@@ -216,7 +248,7 @@ export async function buildCase(p, { bare = false } = {}) {
     : extrude(M, holes, -raised - 1, B + 2);
 
   const text = await label(p, L), art = drawing(p, L, text), cutArt = p.patMode === 'cut';
-  const outer = await shell(M, L, p, H), { cut, add } = sides(M, L, p);
+  const outer = await shell(M, L, p, H), { cut, add } = sides(M, L, p, H);
   const keys = sum(M, add);
   let frame = (keys ? outer.add(keys) : outer).subtract(space);
   frame = less(frame, sum(M, cut));
@@ -232,7 +264,8 @@ export async function buildCase(p, { bare = false } = {}) {
     const flange = largest(opening(difference(seat, holes), 0.5));
     back = sum(M, [extrude(M, L.plate, 0, step + 0.01), extrude(M, flange, step, B)]);
   } else if (colorBack) {
-    const panel = opening(difference(intersection(offset(L.outer, -L.edge - 0.2), offset(L.outline, -1)), holes), 0.4);
+    // só a parte maior: um canto isolado pela câmera fica com a capa
+    const panel = largest(opening(difference(intersection(offset(L.outer, -L.edge - 0.2), offset(L.outline, -1)), holes), 0.4));
     back = extrude(M, panel, 0, B);
     frame = frame.subtract(back);
   }

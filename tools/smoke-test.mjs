@@ -108,6 +108,9 @@ variants['phone-case'] = [
   ...['round', 'chamfer', 'flat'].flatMap((edgeType, i) => [{ edgeType, edgeR: 6, bumper: 3, buttons: 'open', bottom: 'open', backColor: true }, { edgeType, wallT: 1, backT: 1.6, lip: 0, guardH: 2 }, { edgeType, wallT: 4, backT: 4, lip: 2, lipH: 3, wall: ['ribs', 'bubbles', 'bricks'][i], bumper: 1.5 }]),
   ...['samsung', 'apple'].flatMap((brand) => [{ camStyle: 'window', camGuard: 'plate', brand }, { make: 'swap', swapPart: 'back', brand }, { make: 'swap', swapPart: 'frame', brand, showPhone: true }, { make: 'swap', guardH: 6, guardW: 8, brand }]),
   ...['one', 'swap'].flatMap((make) => ['righteous', 'pacifico'].map((font) => ({ make, font, text: 'BOA 8&@\nÁgeça', textMode: 'cut', size: 12, textRot: 20, backColor: true }))),
+  // vãos, cortes e trava nas quinas em todos os aparelhos
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, buttons: i % 3 ? 'slot' : 'cover', hold: i % 4 ? 'corners' : 'around', relief: i % 5 > 0, reliefAt: i % 2 ? 'sides' : 'top', make: i % 7 === 3 ? 'swap' : 'one', backColor: i % 6 === 0, lip: [0.9, 0, 2][i % 3] })),
+  { buttons: 'slot', relief: true, reliefW: 8, reliefPos: 20, hold: 'corners', wall: 'ribs', bumper: 3, wallT: 1 }, { brand: 'custom', buttons: 'slot', relief: true, reliefAt: 'top', reliefPos: 20, reliefW: 8, hold: 'corners', cW: 50, cVol: 0 },
   { brand: 'custom' }, { brand: 'custom', cH: 200, cW: 100, cT: 16, cR: 20, cVolL: 0, cSide: '1', make: 'swap' }, { brand: 'custom', cH: 100, cW: 50, cT: 5, cR: 0.5, cCamW: 40, cCamH: 20, bumper: 3 },
   { gap: 1, dH: 5, dW: -5, dT: 4, camX: 5, camY: -5 }, { gap: 0, patMode: 'color', patInvert: true, backColor: true }];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);

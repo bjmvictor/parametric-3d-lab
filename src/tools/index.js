@@ -107,6 +107,7 @@ const phoneCase = {
     { id: 'case-finger', name: 'Impressão digital', model: 'phone-case', params: { pattern: 'fingerprint', patSize: 1.6, patGap: 1.8 } },
     { id: 'case-triangles', name: 'Triângulos', model: 'phone-case', params: { pattern: 'triangles', patSize: 12, patGap: 1.6, edgeType: 'chamfer', bumper: 1.2 } },
     { id: 'case-halftone', name: 'Bolinhas em ondas', model: 'phone-case', params: { pattern: 'halftone', patSize: 3.6, patGap: 0.9 } },
+    { id: 'case-rigid', name: 'Para PLA ou PETG', model: 'phone-case', params: { hold: 'corners', relief: true, buttons: 'slot', lip: 0.6, camGuard: 'none' } },
     { id: 'case-carbon', name: 'Fibra de carbono', model: 'phone-case', params: { pattern: 'carbon', patSize: 2.4, patGap: 0.5, patMode: 'color', colorFrame: '#1b1b1f', colorPattern: '#4b5563', colorGuard: '#4b5563' } },
     { id: 'case-swap', name: 'Fundo trocável', model: 'phone-case', params: {
       make: 'swap', pattern: 'honeycomb', patSize: 8, patGap: 1.4, patRound: 40, camGuard: 'plate', guardH: 1, colorBack: '#ff9f1c', colorGuard: '#1b1b1f' } },
