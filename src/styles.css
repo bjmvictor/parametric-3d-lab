@@ -31,6 +31,28 @@ html, body { margin: 0; height: 100%; background: var(--bg); }
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 
+/* ---------- catálogo com prévia ---------- */
+.cat-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--card); text-align: left; }
+.cat-btn:hover { border-color: var(--accent); }
+.cat-thumb { flex: none; width: 54px; height: 54px; border-radius: 7px; overflow: hidden; background: var(--soft); color: var(--ink); }
+.cat-now { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.cat-thumb svg, .cat-pic svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+.modal.cat-modal { width: min(860px, 94vw); max-width: none; }
+.cat { display: grid; grid-template-columns: 210px 1fr; gap: 18px; }
+.cat-side { text-align: center; align-self: start; position: sticky; top: 0; }
+.cat-stage { height: 400px; margin-bottom: 8px; }
+.cat-stage svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .25)); }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; align-content: start; }
+.cat-card { display: grid; gap: 5px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); font-size: 12px; }
+.cat-card:hover { border-color: var(--line-strong); }
+.cat-card.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); font-weight: 600; box-shadow: 0 0 0 1px var(--accent); }
+.cat-pic { display: block; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--soft); color: var(--ink); }
+@media (max-width: 640px) {
+  .cat { grid-template-columns: 1fr; gap: 10px; }
+  .cat-stage { height: 190px; }
+  .cat-side { background: var(--panel); padding-bottom: 6px; z-index: 1; }
+}
+
 /* ---------- topo ---------- */
 .topbar {
   height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 14px;

@@ -5,7 +5,7 @@
 import { t, num } from '../i18n.js';
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { getManifold, toGeometry, extrude } from '../core/mesh.js';
+import { getManifold, toGeometry, extrude, persist } from '../core/mesh.js';
 import { roundRect, circle, difference } from '../core/geom2d.js';
 import { segmentRegions } from '../core/segment.js';
 import { decodeImage, demoImage, sampleGrid, cropWindow } from '../core/image.js';
@@ -210,7 +210,7 @@ export default {
       if (mc?.key !== key) {
         mc?.solid.delete();
         const raw = cells ? cellSolid(M, grid, st.n, tab, cells, st.r) : heightSolid(M, grid, st.n, tab);
-        mc = { key, solid: clipToShape(M, raw, shape, tab), bands: new Map() };
+        mc = { key, solid: persist(clipToShape(M, raw, shape, tab)), bands: new Map() };
         meshCache.set(st.r, mc);
       }
       const { solid } = mc;

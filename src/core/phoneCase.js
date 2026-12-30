@@ -1,0 +1,289 @@
+// Capinhas de celular. As contas são feitas com a capa vista POR TRÁS: x para a direita, y para cima e d = profundidade a partir
+// da face de fora do fundo (d cresce em direção à tela; negativo = o que passa do fundo para fora). No fim, a malha é
+// espelhada: para imprimir, o fundo fica na mesa; na tela, ele fica para cima.
+import {
+  union, difference, intersection, offset as grow, opening as open2d, tidy, closing, circle, rect, roundRect, bbox, area, components, translate, rotate, isEmpty,
+} from './geom2d.js';
+import { getManifold, extrude, toGeometry } from './mesh.js';
+import { loft, texturedBlock, wallOutline } from './skin.js';
+import { loadFont, textRegion } from './fonts.js';
+import { arrange } from './plate.js';
+import { phoneOf, phoneOutline, cameraRegions } from './phones.js';
+import { patternRegion, attached } from './patterns.js';
+import { t } from '../i18n.js';
+
+// contornos sempre enxutos, para as contas em 3D ficarem rápidas
+const offset = (r, d) => tidy(grow(r, d)), opening = (r, d) => tidy(open2d(r, d));
+
+const USB = { w: 12.8, h: 7, r: 3.4 }; // recorte que a Apple recomenda para o conector (12,45 × 6,6), com folga
+const PLAY = 0.1; // folga entre a tela e a aba
+const SWAP = { ledge: 2.6, min: 0.8 }; // fundo trocável: largura do apoio e espessura mínima de cada degrau
+const TEST = { back: 0.8, wall: 2.4, ring: 4 }; // teste de encaixe
+const COLOR = 0.6; // profundidade das cores rentes no fundo
+
+export const isSwap = (p) => p.make === 'swap';
+/** Maior raio (ou chanfro) da borda de trás que ainda deixa 0,8 mm de parede no canto. */
+export function edgeLimit(p) {
+  const w = p.wallT, b = p.backT;
+  if (p.edgeType === 'chamfer') return Math.max(0, w + b - 1.13);
+  let r = 0;
+  while (r < 6 && (r <= Math.min(w, b) || Math.hypot(Math.max(0, r - w), Math.max(0, r - b)) <= r - 0.8)) r += 0.1;
+  return Math.max(0, r - 0.1);
+}
+
+/** Todas as formas planas da capa. */
+export function layout(p) {
+  const ph = phoneOf(p), outline = phoneOutline(ph), cams = cameraRegions(ph);
+  const cavity = offset(outline, p.gap), plain = offset(cavity, p.wallT), W = ph.w / 2, H = ph.h / 2;
+  let outer = plain;
+  if (p.bumper > 0) {
+    const corners = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => circle(sx * (W - 4), sy * (H - 4), 17))).flat();
+    outer = tidy(closing(union(plain, intersection(offset(plain, p.bumper), corners)), 12));
+  }
+  const edge = p.edgeType === 'flat' ? 0.4 : Math.min(p.edgeR, edgeLimit(p));
+
+  /* câmeras: a parte alta em volta delas (ilha) sempre fica de fora */
+  const g = p.camGap, hull = bbox(cams.all);
+  const window = isEmpty(cams.all) ? [] : union(roundRect(hull.x0 - g, hull.y0 - g, hull.x1 + g, hull.y1 + g, 6 + g), offset(cams.all, g));
+  // paredes entre lentes com menos de 1,2 mm não aguentam o uso: os furos se juntam, sem pontas finas
+  let holes = isEmpty(cams.all) ? [] : p.camStyle === 'window' ? window : closing(offset(cams.all, g), 0.6);
+  holes = tidy(intersection(holes, offset(outline, -0.4)));
+  const around = isEmpty(holes) ? [] : p.camGuard === 'ring' ? difference(offset(holes, p.guardW), holes)
+    : p.camGuard === 'plate' ? difference(offset(closing(union(holes, window), 3), p.guardW), holes)
+    : p.camGuard === 'frame' ? difference(offset(window, p.guardW), union(window, holes)) : [];
+
+  /* fundo */
+  const flat = offset(outer, -edge - 0.05), step = offset(cavity, -SWAP.ledge);
+  const plate = isSwap(p) ? largest(opening(difference(offset(step, -p.swapGap), holes), 0.5)) : null;
+  const face = plate || flat;
+  const guard = opening(intersection(around, plate || offset(outer, -0.3)), 0.25);
+  const keep = union(guard, holes);
+  let room = difference(intersection(face, offset(outline, -p.patMargin)), offset(keep, isEmpty(keep) ? 0 : p.camClear));
+  if (plate) room = intersection(room, offset(plate, -1.2));
+  return { ph, outline, cams, cavity, outer, edge, holes, guard, face, step, plate, room, W, H };
+}
+const largest = (r) => components(r).reduce((a, b) => (area(b) > area(a) ? b : a), []);
+
+/** Desenho do fundo dentro da área livre, sem cobrir o texto. */
+export function drawing(p, L, text = [], id = p.pattern) {
+  const cut = p.patMode === 'cut';
+  const free = isEmpty(text) ? L.room : difference(L.room, offset(closing(text, 2), 1.6));
+  let art = patternRegion(opening(free, 0.6), {
+    id, size: p.patSize, gap: p.patGap, rot: p.patRot, x: p.patX, y: p.patY, seed: p.patSeed, icon: p.patIcon, fade: p.patFade, round: p.patRound,
+    cut, file: p.patFile, fileW: p.patW, repeat: p.patRepeat,
+  });
+  if (p.patInvert && !cut && !isEmpty(art)) art = opening(difference(opening(free, 0.6), art), 0.15);
+  if (!cut || isEmpty(art)) return art;
+  // o que ficaria solto no meio de um recorte sai junto com ele
+  const solid = difference(L.face, art);
+  return tidy(union(art, difference(solid, attached(solid))));
+}
+
+async function label(p, L) {
+  if (!p.text.trim()) return [];
+  const { region } = textRegion(await loadFont(p.font), p.text, { size: p.size, spacing: p.spacing, lineHeight: p.lineHeight });
+  if (isEmpty(region)) return [];
+  const b = bbox(region), a = (p.textRot * Math.PI) / 180;
+  return intersection(translate(rotate(translate(region, -b.cx, -b.cy), a), p.textX, p.textY), difference(offset(L.face, -0.6), offset(union(L.holes, L.guard), 0.8)));
+}
+
+/* ---------- sólidos (em x, y, d) ---------- */
+/** Recuo da borda de fora em cada profundidade. */
+function profile(p, edge, H) {
+  const top = Math.min(p.edgeType === 'flat' ? 0.4 : 1, p.wallT * 0.6);
+  const arc = (r, x) => (x >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - x) ** 2)));
+  const back = (d) => (p.edgeType === 'round' ? arc(edge, d) : Math.max(0, edge - d));
+  return { inset: (d) => Math.max(back(d), arc(top, H - d)), top };
+}
+
+async function shell(M, L, p, H) {
+  const { inset, top } = profile(p, L.edge, H), zs = new Set([0, L.edge, H - top, H]);
+  const n = p.edgeType === 'round' ? 8 : 1;
+  for (let i = 1; i < n; i++) zs.add(L.edge * (1 - Math.cos((i / n) * (Math.PI / 2))));
+  for (let i = 1; i < 4; i++) zs.add(H - top * (1 - Math.cos((i / 4) * (Math.PI / 2))));
+  let m = await loft(M, [...zs].sort((a, b) => a - b).filter((z, i, l) => !i || z - l[i - 1] > 1e-3).map((z) => ({ z, region: offset(L.outer, -inset(z)) })));
+  if (p.wall !== 'none' && p.wallDepth > 0) {
+    const skin = texturedBlock(M, wallOutline(L.outer, p.wallDepth, 1), H, { type: p.wall, depth: p.wallDepth, size: p.wallSize, edge: top, inset });
+    if (skin) {
+      // lisa em volta dos botões e das aberturas de baixo e de cima
+      const x = L.W + 20, calm = [
+        ...L.ph.buttons.map((b) => (b.side < 0 ? rect(-x, L.H - b.b - 5, 0, L.H - b.a + 5) : rect(0, L.H - b.b - 5, x, L.H - b.a + 5))),
+        ...ports(L, p).map((q) => rect(q.x - q.w / 2 - 3, q.top ? 0 : -L.H - 20, q.x + q.w / 2 + 3, q.top ? L.H + 20 : 0)),
+      ];
+      m = m.add(skin.subtract(extrude(M, union(...calm), -1, H + 1)));
+    }
+  }
+  return m;
+}
+
+/** Aberturas de baixo e de cima: {x, w, d0, d1, top}. */
+function ports(L, p) {
+  const { ph } = L, mid = p.backT + ph.t / 2, clip = (h) => Math.min(h, ph.t - 0.6) / 2;
+  const slot = (x, w, h, top) => ({ x, w, d0: mid - clip(h), d1: mid + clip(h), top });
+  const low = ph.bottom.map(([x, w]) => slot(x, w, 3.2, false)), ends = [...low.flatMap((s) => [s.x - s.w / 2, s.x + s.w / 2]), -USB.w / 2, USB.w / 2];
+  const x0 = Math.min(...ends), x1 = Math.max(...ends);
+  return [
+    ...(p.bottom === 'open' ? [slot((x0 + x1) / 2, x1 - x0, USB.h, false)] : [slot(0, USB.w, USB.h, false), ...low]),
+    ...ph.top.map(([x, w]) => slot(x, w, 3.2, true)),
+  ];
+}
+
+/** Prisma de cantos redondos deitado: retângulo [a0, a1] × [d0, d1] levado de `from` a `to` no eixo x ou y. */
+function bar(M, axis, a0, a1, d0, d1, r, from, to) {
+  const m = extrude(M, roundRect(a0, d0, a1, d1, Math.min(r, (d1 - d0) / 2, (a1 - a0) / 2)), Math.min(from, to), Math.max(from, to));
+  // (a, d, h) → x: (h, a, d); y: (a, h, d)
+  return axis === 'x' ? m.rotate([90, 0, 90]) : m.mirror([0, 0, 1]).rotate([90, 0, 0]);
+}
+
+/** Recortes e teclas da lateral: {cut, add}. */
+function sides(M, L, p) {
+  const { ph } = L, mid = p.backT + ph.t / 2, cut = [], add = [];
+  for (const b of ph.buttons) {
+    const s = b.side, y0 = L.H - b.b, y1 = L.H - b.a, x = L.W + p.gap, out = bbox(L.outer).w / 2;
+    if (p.buttons === 'open' || b.kind === 'open') {
+      const h = Math.min(6, ph.t - 0.8) / 2;
+      cut.push(bar(M, 'x', y0 - 1.5, y1 + 1.5, mid - h, mid + h, 2.5, s * (x - 1.5), s * (out + 5)));
+      // boca mais larga por fora, para o dedo entrar
+      const lip = Math.min(1, p.wallT * 0.5);
+      cut.push(bar(M, 'x', y0 - 2.5, y1 + 2.5, mid - h - 0.6, mid + h + 0.6, 3, s * (x + p.wallT - lip), s * (out + 5)));
+    } else {
+      const deep = Math.min(0.8, p.wallT - 0.7);
+      if (deep > 0.05) cut.push(bar(M, 'x', y0 - 0.6, y1 + 0.6, mid - 1.9, mid + 1.9, 1.5, s * (x - 1), s * (x + deep)));
+      add.push(bar(M, 'x', y0, y1, mid - 1.5, mid + 1.5, 1.4, s * (x + p.wallT - 0.5), s * (out + 0.35)), bar(M, 'x', y0 + 0.35, y1 - 0.35, mid - 1.15, mid + 1.15, 1.1, s * (x + p.wallT - 0.5), s * (out + 0.7)));
+    }
+  }
+  for (const q of ports(L, p)) {
+    const s = q.top ? 1 : -1, y = L.H + p.gap;
+    cut.push(bar(M, 'y', q.x - q.w / 2, q.x + q.w / 2, q.d0, q.d1, USB.r, s * (y - 1.5), s * (y + 25)));
+  }
+  return { cut, add };
+}
+
+/** Celular simples, só para a visualização. */
+async function phoneGhost(M, L, p) {
+  const { ph } = L, e = Math.min(ph.edge, 1.5), b = p.backT, body = offset(L.outline, -0.03);
+  const parts = [await loft(M, [[b + 0.03, e], [b + e * 0.3, e * 0.35], [b + e, 0], [b + ph.t - 0.5, 0], [b + ph.t, 0.5]].map(([z, i]) => ({ z, region: offset(body, -i) })))];
+  const isl = isEmpty(L.cams.island) ? 0 : ph.bump * 0.5;
+  if (isl) parts.push(extrude(M, L.cams.island, b - isl, b + 1));
+  const lenses = sum(M, ph.cams.map(([, , d], i) => extrude(M, L.cams.holes[i], b - (d > 11 ? ph.bump : isl + 0.1), b + 1)));
+  return { body: less(sum(M, parts), lenses), lenses };
+}
+
+const sum = (M, list) => { const l = list.filter(Boolean); return l.length ? M.Manifold.union(l) : null; };
+const less = (m, c) => (c && m ? m.subtract(c) : m);
+/** Só o maior pedaço: tira lascas que um recorte pode soltar. */
+const solidOnly = (m) => m.decompose().reduce((a, b) => (b.volume() > a.volume() ? b : a));
+
+/** Monta a capa. `bare`: só as malhas em (x, y, d), para conferir o encaixe nos testes. */
+export async function buildCase(p, { bare = false } = {}) {
+  const M = await getManifold(), L = layout(p), { ph, cavity, holes } = L;
+  const swap = isSwap(p), test = p.make === 'test', B = p.backT, floor = B + ph.t + PLAY;
+  const slope = p.lip + p.gap, H = floor + Math.max(p.lipH, slope + 0.4);
+  if (area(L.room) < 1 && !test) throw new Error(t('Medidas pequenas demais para esta capa.'));
+
+  // a borda de dentro segue o arredondamento do aparelho e, na tela, entra em 45° para imprimir sem suportes
+  const er = Math.min(ph.edge, B, 1.5) * 0.8, base = offset(cavity, -er);
+  const space = await loft(M, [
+    ...[0, 0.12, 0.35, 0.65].map((k) => ({ z: B + er * k, region: offset(cavity, -er * (1 - Math.sqrt(1 - (1 - k) ** 2))) })),
+    { z: B + er, region: cavity }, { z: floor, region: cavity }, { z: floor + slope, region: offset(cavity, -slope) }, { z: H + 1, region: offset(cavity, -slope) },
+  ]);
+
+  if (test) return testPiece(M, L, p);
+
+  const raised = isEmpty(L.guard) ? 0 : p.guardH;
+  // furo da câmera, com a boca levemente chanfrada quando a lente não chega até ela
+  const chamfer = B - ph.bump + raised > 0.3 ? 0.25 : 0;
+  const lens = isEmpty(holes) ? null : chamfer
+    ? await loft(M, [{ z: -raised - 1, region: offset(holes, chamfer) }, { z: -raised, region: offset(holes, chamfer) }, { z: -raised + chamfer, region: holes }, { z: B + 2, region: holes }])
+    : extrude(M, holes, -raised - 1, B + 2);
+
+  const text = await label(p, L), art = drawing(p, L, text), cutArt = p.patMode === 'cut';
+  const outer = await shell(M, L, p, H), { cut, add } = sides(M, L, p);
+  const keys = sum(M, add);
+  let frame = (keys ? outer.add(keys) : outer).subtract(space);
+  frame = less(frame, sum(M, cut));
+
+  /* o fundo: da própria capa, de outra cor ou uma peça à parte */
+  const colorBack = !swap && p.backColor, step = Math.max(SWAP.min, B / 2);
+  let back;
+  if (swap) {
+    const seat = offset(base, -p.swapGap), open = union(L.step, holes);
+    // o apoio perde as pontas finas em volta da câmera
+    const hollow = intersection(union(open, closing(open, 0.7)), base);
+    frame = less(frame, sum(M, [extrude(M, base, step, B + 0.5), extrude(M, hollow, -1, step + 0.01)]));
+    const flange = largest(opening(difference(seat, holes), 0.5));
+    back = sum(M, [extrude(M, L.plate, 0, step + 0.01), extrude(M, flange, step, B)]);
+  } else if (colorBack) {
+    const panel = opening(difference(intersection(offset(L.outer, -L.edge - 0.2), offset(L.outline, -1)), holes), 0.4);
+    back = extrude(M, panel, 0, B);
+    frame = frame.subtract(back);
+  }
+  const host = back ? 'back' : 'frame', solids = { frame, back };
+
+  /* detalhes no fundo: cada um tira o lugar dele e, se tiver cor própria, vira uma peça */
+  const marks = [], deepest = Math.max(0.2, B - 0.4);
+  const mark = (name, colorKey, region, mode, depth) => {
+    if (isEmpty(region)) return;
+    if (mode === 'cut') { solids[host] = less(solids[host], extrude(M, region, -1, B + 1)); return; }
+    const d = Math.min(depth, deepest);
+    if (mode === 'raised') { marks.push({ name, colorKey, m: extrude(M, region, -depth, 0.02).subtract(extrude(M, region, 0, 1)) }); return; }
+    solids[host] = less(solids[host], extrude(M, region, -1, d));
+    if (mode === 'color') marks.push({ name, colorKey, m: extrude(M, region, 0, d) });
+  };
+  mark('Padrão', 'colorPattern', art, cutArt ? 'cut' : p.patMode, p.patDepth);
+  mark('Texto', 'colorText', text, p.textMode, p.textDepth);
+  if (!isEmpty(L.guard)) {
+    // perto da borda arredondada o fundo já curvou: o anel desce até encontrar a capa
+    const over = !swap && area(difference(L.guard, L.face)) > 0.05, low = raised ? Math.min(over ? Math.max(COLOR, L.edge) : COLOR, B + 1) : COLOR;
+    let ring = extrude(M, L.guard, raised ? -Math.max(0, raised - 0.5) : 0, low);
+    if (raised) {
+      const lip = Math.min(0.5, raised), top = await loft(M, [{ z: -raised, region: offset(L.guard, -Math.min(lip, p.guardW * 0.3)) }, { z: -raised + lip, region: L.guard }, { z: 0.01, region: L.guard }]);
+      ring = top ? ring.add(top) : ring;
+    } else ring = ring.intersect(outer);
+    ring = less(less(ring, swap ? null : space), lens);
+    for (const k of ['frame', 'back']) if (solids[k] && (k === host || !swap)) solids[k] = solids[k].subtract(ring);
+    marks.push({ name: 'Protetor de câmera', colorKey: 'colorGuard', m: ring });
+  }
+  for (const k of ['frame', 'back']) if (solids[k]) solids[k] = solidOnly(less(solids[k], lens));
+
+  if (bare) return { ...solids, marks, ghost: Object.values(await phoneGhost(M, L, p)).filter(Boolean).reduce((a, b) => a.add(b)), H };
+  const main = { name: swap ? 'Moldura' : 'Capa', colorKey: 'colorFrame', m: solids.frame };
+  const own = marks.filter((x) => x.m && !x.m.isEmpty() && x.m.volume() > 0.01);
+  const pieces = swap ? [
+    ...(p.swapPart !== 'back' ? [{ object: 'frame', objectName: t('Moldura'), solids: [main] }] : []),
+    // o degrau do fundo é a parte larga: ele imprime com a face de dentro na mesa
+    ...(p.swapPart !== 'frame' ? [{ object: 'back', objectName: t('Fundo'), up: true, solids: [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }, ...own] }] : []),
+  ] : [{ object: 'case', objectName: t('Capa'), solids: [main, ...(back ? [{ name: 'Fundo', colorKey: 'colorBack', m: solids.back }] : []), ...own] }];
+  return finish(p, pieces, p.showPhone && !(swap && p.swapPart === 'back') ? await phoneGhost(M, L, p) : null);
+}
+
+/** Molde fino para conferir tamanho, cantos, câmeras e botões gastando pouco. */
+function testPiece(M, L, p) {
+  const { ph, cavity, holes } = L, { back, wall, ring } = TEST, ringOut = offset(cavity, 1.6);
+  const pads = isEmpty(holes) ? [] : intersection(offset(closing(holes, 4), 3), ringOut);
+  const plate = difference(union(difference(ringOut, offset(cavity, -ring)), pads), holes);
+  let m = sum(M, [extrude(M, plate, 0, back), extrude(M, difference(ringOut, cavity), 0, back + wall)]);
+  // vãos na parede onde ficam os botões e o conector
+  const x = L.W + 6, gaps = [...ph.buttons.map((b) => (b.side < 0 ? rect(-x, L.H - b.b, -L.W + 0.5, L.H - b.a) : rect(L.W - 0.5, L.H - b.b, x, L.H - b.a))), rect(-USB.w / 2, -L.H - 6, USB.w / 2, -L.H + 0.5)];
+  m = solidOnly(m.subtract(extrude(M, union(...gaps), back, back + wall + 1)));
+  return finish(p, [{ object: 'test', objectName: t('Teste de encaixe'), solids: [{ name: 'Teste', colorKey: 'colorFrame', m }] }], null);
+}
+
+/** Põe as peças na mesa (`parts`) e prepara a vista com o fundo para cima (`display`). */
+function finish(p, pieces, ghost) {
+  const lay = (print) => {
+    const laid = pieces.map(({ solids, up }) => {
+      const list = !print && ghost && solids[0].colorKey === 'colorFrame' ? [...solids, { name: 'Celular', color: '#aab3c2', m: ghost.body }, ...(ghost.lenses ? [{ name: 'Celular', color: '#20242c', m: ghost.lenses }] : [])] : solids;
+      // x espelhado: fundo na mesa; d espelhado: fundo para cima
+      const ms = list.map((s) => s.m.mirror(print && !up ? [1, 0, 0] : [0, 0, 1])), bs = ms.map((m) => m.boundingBox());
+      const lo = [0, 1, 2].map((k) => Math.min(...bs.map((b) => b.min[k]))), hi = [0, 1].map((k) => Math.max(...bs.map((b) => b.max[k])));
+      return { list, ms, z: -lo[2], box: { x0: lo[0], y0: lo[1], x1: hi[0], y1: hi[1] } };
+    });
+    const spots = arrange(laid.map((l) => l.box), { gap: 6, maxW: 240 });
+    return pieces.flatMap(({ object, objectName }, i) => laid[i].list.map((s, k) => ({
+      name: s.name, colorKey: s.colorKey, color: s.color || p[s.colorKey], smooth: 0.86, ...(pieces.length > 1 && { object, objectName }),
+      geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
+    })));
+  };
+  return { parts: lay(true), display: lay(false), pieces: pieces.length };
+}

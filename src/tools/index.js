@@ -96,9 +96,31 @@ const clicker = {
   ],
 };
 
+const phoneCase = {
+  id: 'phone-case',
+  name: 'Capinhas de celular',
+  icon: 'smartphone',
+  description: 'Capas sob medida para os celulares mais procurados: escolha bordas, protetor de câmera e o padrão do fundo num catálogo com prévia.',
+  models: ['phone-case'].map(getModel),
+  presets: [
+    { id: 'case-weave', name: 'Trama vazada', model: 'phone-case', params: {} },
+    { id: 'case-finger', name: 'Impressão digital', model: 'phone-case', params: { pattern: 'fingerprint', patSize: 1.6, patGap: 1.8 } },
+    { id: 'case-triangles', name: 'Triângulos', model: 'phone-case', params: { pattern: 'triangles', patSize: 12, patGap: 1.6, edgeType: 'chamfer', bumper: 1.2 } },
+    { id: 'case-halftone', name: 'Bolinhas em ondas', model: 'phone-case', params: { pattern: 'halftone', patSize: 3.6, patGap: 0.9 } },
+    { id: 'case-carbon', name: 'Fibra de carbono', model: 'phone-case', params: { pattern: 'carbon', patSize: 2.4, patGap: 0.5, patMode: 'color', colorFrame: '#1b1b1f', colorPattern: '#4b5563', colorGuard: '#4b5563' } },
+    { id: 'case-swap', name: 'Fundo trocável', model: 'phone-case', params: {
+      make: 'swap', pattern: 'honeycomb', patSize: 8, patGap: 1.4, patRound: 40, camGuard: 'plate', guardH: 1, colorBack: '#ff9f1c', colorGuard: '#1b1b1f' } },
+    { id: 'case-bumper', name: 'Reforçada', model: 'phone-case', params: {
+      pattern: 'none', bumper: 2.4, wallT: 2.4, backT: 2.4, edgeR: 3.6, wall: 'ribs', wallSize: 4, wallDepth: 0.6, camGuard: 'frame', colorFrame: '#118ab2', colorGuard: '#ffffff', text: 'Meu\ncelular', textY: -20, size: 12 } },
+    { id: 'case-voronoi', name: 'Células coloridas', model: 'phone-case', params: { pattern: 'voronoi', patSize: 11, patGap: 1.6, patMode: 'color', colorFrame: '#ffffff', colorPattern: '#ffafcc', colorGuard: '#ef476f' } },
+    { id: 'case-test', name: 'Teste de encaixe', model: 'phone-case', params: { make: 'test' } },
+  ],
+};
+
 export const TOOLS = [
   keychain,
   clicker,
+  phoneCase,
   paint,
   { id: 'signs', name: 'Placas e letreiros', icon: 'signpost', soon: true },
   { id: 'boxes', name: 'Caixas e organizadores', icon: 'package', soon: true },

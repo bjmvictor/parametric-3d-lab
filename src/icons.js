@@ -5,6 +5,7 @@ import {
   Keyboard, Printer, Info, Signpost, Package, Cookie, Check, CircleDot, Rotate3d, ArrowUpFromLine, Eye,
   Layers, Plus, ImageUp, WandSparkles, FileText, ArrowDownUp, Flower2, Cheese, Puzzle, Ruler, File, Wrench, Upload, Globe, Moon, Sun,
   Pencil, Eraser, Undo2, Redo2, Coffee, Shapes, Smile, SlidersHorizontal, Droplets, Tag, RectangleHorizontal, CircleDashed, Copy, UnfoldVertical, MousePointerClick,
+  Smartphone, Grid3x3, SquareRoundCorner, Camera, ToggleRight,
 } from 'lucide';
 
 const ICONS = {
@@ -20,6 +21,7 @@ const ICONS = {
   file: File, wrench: Wrench,upload: Upload, globe: Globe, moon: Moon, sun: Sun,
   pencil: Pencil, eraser: Eraser, 'undo-2': Undo2, 'redo-2': Redo2, coffee: Coffee, shapes: Shapes, smile: Smile, 'sliders-horizontal': SlidersHorizontal, droplets: Droplets, tag: Tag,
   'rectangle-horizontal': RectangleHorizontal, 'circle-dashed': CircleDashed, copy: Copy, 'unfold-vertical': UnfoldVertical, 'mouse-pointer-click': MousePointerClick,
+  smartphone: Smartphone, grid: Grid3x3, 'square-round': SquareRoundCorner, camera: Camera, 'toggle-right': ToggleRight,
 };
 
 /** Cria o SVG do ícone. */

@@ -36,7 +36,7 @@ for (const tool of TOOLS) {
   for (const pr of tool.presets || []) label(pr.name);
   for (const m of tool.models || []) {
     label(m.name); label(m.description);
-    for (const g of m.groups) { label(g.title); for (const f of g.fields) { label(f.label); label(f.text); for (const o of f.options || []) label(o.label); } }
+    for (const g of m.groups) { label(g.title); for (const f of g.fields) { label(f.label); if (typeof f.text === 'string') label(f.text); for (const o of f.options || []) label(o.label); } }
   }
 }
 for (const s of used) label(s);

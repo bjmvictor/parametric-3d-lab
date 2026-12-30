@@ -392,10 +392,10 @@ const community = {
 
 function applyPreset(pr) {
   const m = getModel(pr.model);
-  // imagens escolhidas pelo usuário continuam (o preset muda só o resto)
+  // imagens escolhidas pelo usuário continuam (o preset muda só o resto), e também os campos que o modelo pede (`keep`)
   const cur = state.params[m.id] || {};
   const keep = Object.fromEntries(m.groups.flatMap((g) => g.fields)
-    .filter((f) => f.type === 'image' && cur[f.key]).map((f) => [f.key, cur[f.key]]));
+    .filter((f) => (f.type === 'image' && cur[f.key]) || (m.keep?.includes(f.key) && f.key in cur)).map((f) => [f.key, cur[f.key]]));
   state.params[m.id] = { ...defaults(m), ...upgrade(keep), ...upgrade(pr.params, { model: m }) };
   selectModel(m);
   toast(t('Preset "{name}" aplicado.', { name: t(pr.name) }));

@@ -11,8 +11,12 @@ import cheeseKeychain from './cheeseKeychain.js';
 import clickerText from './clickerText.js';
 import clickerKeys from './clickerKeys.js';
 import clickerCustom from './clickerCustom.js';
+import phoneCase from './phoneCase.js';
+import { scoped } from '../core/mesh.js';
 
-export const MODELS = [nameKeychain, initialName, flowerKeychain, cheeseKeychain, petTag, spinner, luggageTag, filamentPainting, clickerText, clickerKeys, clickerCustom];
+const LIST = [nameKeychain, initialName, flowerKeychain, cheeseKeychain, petTag, spinner, luggageTag, filamentPainting, clickerText, clickerKeys, clickerCustom, phoneCase];
+// tudo que uma geração cria no manifold é liberado quando ela termina
+export const MODELS = LIST.map((m) => ({ ...m, build: (p) => scoped(() => m.build(p)) }));
 
 export const getModel = (id) => MODELS.find((m) => m.id === id) || MODELS[0];
 

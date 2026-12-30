@@ -21,11 +21,56 @@ export function getManifold() {
       }
       const wasm = await Module(opts);
       wasm.setup();
-      return wasm;
+      return watch(wasm);
     })();
   }
   return modPromise;
 }
+
+/* ---------- memória ---------- */
+// O WASM não tem coletor de lixo: cada sólido intermediário ocupa memória até o delete(). Dentro de `scoped`, tudo que é
+// criado fica anotado e é liberado no fim; sem isso, umas 80 gerações de uma peça grande esgotam a memória.
+let depth = 0;
+const born = new Set();
+
+/** Anota os sólidos e seções criados por construtores, funções e métodos do manifold. */
+function watch(wasm) {
+  const kinds = ['Manifold', 'CrossSection'].map((k) => wasm[k]);
+  const note = (r) => {
+    if (depth) for (const x of Array.isArray(r) ? r : [r]) if (kinds.some((K) => x instanceof K)) born.add(x);
+    return r;
+  };
+  const wrap = (o, skip) => {
+    for (const k of Object.getOwnPropertyNames(o)) {
+      const d = Object.getOwnPropertyDescriptor(o, k);
+      if (typeof d.value !== 'function' || !d.writable || skip.includes(k)) continue;
+      o[k] = Object.assign(function (...a) { return note(d.value.apply(this, a)); }, d.value);
+    }
+  };
+  for (const K of kinds) {
+    wrap(K, ['prototype']);
+    // os métodos podem estar num protótipo acima de K.prototype (é o caso do Manifold)
+    let proto = K.prototype;
+    while (!Object.hasOwn(proto, 'delete') && proto !== Object.prototype) {
+      wrap(proto, ['constructor']);
+      proto = Object.getPrototypeOf(proto);
+    }
+  }
+  for (const [i, k] of ['Manifold', 'CrossSection'].entries()) wasm[k] = new Proxy(kinds[i], { construct: (K, a) => note(Reflect.construct(K, a)) });
+  return wasm;
+}
+
+/** Roda `fn` e libera todos os sólidos criados nela. Só geometrias e regiões podem sair daqui (veja `persist`). */
+export async function scoped(fn) {
+  depth++;
+  try { return await fn(); } finally {
+    // com outra geração em andamento, espera ela também terminar
+    if (!--depth) { for (const m of born) if (!m.isDeleted()) m.delete(); born.clear(); }
+  }
+}
+
+/** Sólido guardado entre uma geração e outra: quem guarda libera. */
+export const persist = (m) => { born.delete(m); return m; };
 
 /* ---------- 2D → 3D ---------- */
 /** Região → polígonos [[x,y],...] (externos anti-horários, furos horários). */

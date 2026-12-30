@@ -341,6 +341,64 @@ function imageControl(f, value, set) {
   return h('div', { class: 'img-pick' }, thumb, h('div', { class: 'img-actions' }, pick, clear), file);
 }
 
+/* ---------- catálogo com prévia ---------- */
+/**
+ * Mostra a opção atual e abre uma janela com a miniatura de todas (`f.tile(id, params)`) e, ao lado, a escolhida aplicada na
+ * peça (`f.scene(id, params)`). Só muda o campo ao confirmar.
+ */
+function catalogControl(f, set, params) {
+  const thumb = h('span', { class: 'cat-thumb' }), name = h('b');
+  const btn = h('button', { type: 'button', class: 'cat-btn' }, thumb, h('span', { class: 'cat-now' }, name, h('small', { class: 'muted' }, t('Ver catálogo…'))), icon('chevron-right', { size: 16 }));
+  btn.addEventListener('click', () => catalogDialog(f, params, set));
+  let key;
+  btn._refresh = () => {
+    const now = JSON.stringify(Object.entries(params).filter(([k]) => k.startsWith('pat')));
+    if (now === key) return;
+    key = now;
+    name.textContent = t(f.options.find((o) => o.value === params[f.key])?.label || '');
+    thumb.innerHTML = draw(() => f.tile(params[f.key], params));
+  };
+  btn._refresh();
+  return btn;
+}
+/** SVG da prévia; vazio se o desenho não couber nas medidas atuais. */
+const draw = (fn) => { try { return fn(); } catch { return ''; } };
+
+function catalogDialog(f, params, set) {
+  let picked = params[f.key], timer = 0;
+  const stage = h('div', { class: 'cat-stage' }), title = h('b', {}), grid = h('div', { class: 'cat-grid', role: 'listbox', 'aria-label': t(f.label) });
+  const show = (id) => {
+    title.textContent = t(f.options.find((o) => o.value === id).label);
+    stage.innerHTML = draw(() => f.scene(id, params));
+  };
+  const cards = f.options.map((o) => {
+    const pic = h('span', { class: 'cat-pic' });
+    const b = h('button', { type: 'button', role: 'option', class: 'cat-card' }, pic, h('span', {}, t(o.label)));
+    b.addEventListener('click', () => { clearTimeout(timer); picked = o.value; mark(); show(picked); });
+    b.addEventListener('dblclick', () => { m.close(); set(o.value); });
+    // passar o mouse já mostra a prévia grande; ao sair, volta a escolhida
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(timer); timer = setTimeout(show, 90, o.value); } });
+    return { o, b, pic };
+  });
+  const mark = () => { for (const { o, b } of cards) { const on = o.value === picked; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); } };
+  grid.addEventListener('pointerleave', () => { clearTimeout(timer); timer = setTimeout(show, 90, picked); });
+  grid.append(...cards.map((c) => c.b));
+  const m = modal(t(f.label), h('div', { class: 'cat' }, h('div', { class: 'cat-side' }, stage, title), grid),
+    [{ label: t('Cancelar') }, { label: t('Usar este padrão'), primary: true, action: () => { set(picked); } }]);
+  m.el.classList.add('cat-modal');
+  mark();
+  show(picked);
+  // uma miniatura por vez, para a janela abrir na hora
+  let i = 0;
+  const next = () => {
+    if (!m.el.open || i >= cards.length) return;
+    const { o, pic } = cards[i++];
+    pic.innerHTML = draw(() => f.tile(o.value, params));
+    setTimeout(next);
+  };
+  setTimeout(next);
+}
+
 /* ---------- textura de um arquivo e desenho na peça ---------- */
 function shapesControl(f, value, set) {
   const file = h('input', { type: 'file', accept: '.svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp', hidden: true });
@@ -639,6 +697,7 @@ function control(f, value, set, params, api) {
     case 'image': return imageControl(f, value, set);
     case 'shapes': return shapesControl(f, value, set);
     case 'drawing': return drawingControl(f, value, set, api);
+    case 'catalog': return catalogControl(f, set, params);
     case 'filaments': return filamentsControl(f, value, set, params, api);
     case 'text': {
       const i = h('input', { type: 'text', value: value ?? '', maxlength: f.maxLength });
@@ -736,8 +795,9 @@ export function renderPanel(root, model, params, { baseline, onChange, openState
       h('h2', { class: 'group-title' }, t(g.title)));
     for (const f of g.fields) {
       if (f.type === 'note') {
-        // texto explicativo, sem valor
-        const row = h('p', { class: 'field field-note muted' }, t(f.text));
+        // texto explicativo, sem valor; pode depender dos campos: text(params) já traduzido
+        const row = h('p', { class: 'field field-note muted' }, typeof f.text === 'string' ? t(f.text) : '');
+        if (typeof f.text === 'function') row._refresh = () => { row.textContent = f.text(params); };
         rows.push({ f, row, ctl: () => row, replace() {} });
         body.append(row);
         continue;

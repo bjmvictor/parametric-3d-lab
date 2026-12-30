@@ -79,6 +79,9 @@ export function offset(region, d, join = JoinType.jtRound, miterLimit = 2) {
   return out;
 }
 
+/** Tira pontos que quase não mudam o contorno (desvio de até `tol` mm) e lascas: recuos em sequência multiplicam os dois. */
+export const tidy = (region, tol = 0.01) => Clipper.CleanPolygons(region, tol * SCALE).filter((p) => p.length > 2 && Math.abs(Clipper.Area(p)) > 0.01 * SCALE * SCALE);
+
 /**
  * Engrossa a região `d` mm para todos os lados. round: 0 mantém as quinas vivas, 1 arredonda com raio `d`.
  * Pontas muito agudas são cortadas (limite 3×) para não virarem espinhos.

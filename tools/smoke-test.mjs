@@ -12,7 +12,10 @@ const { MODELS, defaults } = await import('../src/models/index.js');
 const { indexed } = await import('../src/core/mesh.js');
 const { toSTL, to3MF, toSTLZip } = await import('../src/export/exporters.js');
 const { lookOf } = await import('../src/models/clickerCustom.js');
-const { getManifold } = await import('../src/core/mesh.js');
+const { getManifold, scoped } = await import('../src/core/mesh.js');
+const { buildCase } = await import('../src/core/phoneCase.js');
+const { PHONES } = await import('../src/core/phones.js');
+const { PATTERN_OPTIONS, patternDefaults } = await import('../src/core/patterns.js');
 const { separateParts } = await import('../src/export/separate.js');
 
 function check(g) {
@@ -95,6 +98,16 @@ variants['clicker-keys'] = [...MODES, { text: '' }, { text: 'W\nASD', caseShape:
 variants['clicker-custom'] = [...['cookie', 'bonbon', 'ball', 'stop', 'piano', 'icon', 'svg'].flatMap((kind) => MODES.map((m) => ({ ...lookOf(kind), ...m }))),
   ...['cookie', 'bonbon', 'ball', 'stop', 'icon'].flatMap((kind) => [{ ...lookOf(kind), size: 24, text: 'João Ç' }, { ...lookOf(kind), size: 100, bevel: 0 }]),
   { ...lookOf('piano'), keys: 8 }, { ...lookOf('piano'), keys: 2, capT: 1.2, bevel: 2.4, taper: 4 }, { ...lookOf('svg'), shape1: mark }, { ...lookOf('svg'), shape1: mark, shape2: '900x900;0 0 200 0 200 200 0 200', border: 1, text: 'Oi'}];
+// capinhas: todos os aparelhos, padrões, bordas e protetores
+const sizes = (id) => { const d = patternDefaults(id); return d.size ? { patSize: d.size, patGap: d.gap } : {}; };
+variants['phone-case'] = [
+  ...PHONES.map((x, i) => ({ brand: x.brand, phone: x.id, make: ['one', 'swap', 'one', 'test'][i % 4], camGuard: ['ring', 'plate', 'frame'][i % 3], guardH: [0, 1.5][i % 2] })),
+  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), patMode: ['cut', 'color', 'engraved', 'raised'][i % 4], patRot: i * 7, patFade: ['none', 'up', 'center', 'edge', 'down'][i % 5], patRound: (i % 3) * 50, make: i % 2 ? 'swap' : 'one', patFile: mark, patRepeat: true })),
+  ...PATTERN_OPTIONS.map((o, i) => ({ pattern: o.value, ...sizes(o.value), text: 'João Ç', textMode: ['color', 'engraved', 'raised'][i % 3], patFile: mark, patSeed: i + 1, patMargin: 1, camClear: 0 })),
+  ...['round', 'chamfer', 'flat'].flatMap((edgeType, i) => [{ edgeType, edgeR: 6, bumper: 3, buttons: 'open', bottom: 'open', backColor: true }, { edgeType, wallT: 1, backT: 1.6, lip: 0, guardH: 2 }, { edgeType, wallT: 4, backT: 4, lip: 2, lipH: 3, wall: ['ribs', 'bubbles', 'bricks'][i], bumper: 1.5 }]),
+  ...['samsung', 'apple'].flatMap((brand) => [{ camStyle: 'window', camGuard: 'plate', brand }, { make: 'swap', swapPart: 'back', brand }, { make: 'swap', swapPart: 'frame', brand, showPhone: true }, { make: 'swap', guardH: 6, guardW: 8, brand }]),
+  { brand: 'custom' }, { brand: 'custom', cH: 200, cW: 100, cT: 16, cR: 20, cVolL: 0, cSide: '1', make: 'swap' }, { brand: 'custom', cH: 100, cW: 50, cT: 5, cR: 0.5, cCamW: 40, cCamH: 20, bumper: 3 },
+  { gap: 1, dH: 5, dW: -5, dT: 4, camX: 5, camY: -5 }, { gap: 0, patMode: 'color', patInvert: true, backColor: true }];
 const [part, total] = (process.argv[2] || '1/1').split('/').map(Number);
 let fail = 0, turn = 0;
 for (const m of MODELS) {
@@ -122,7 +135,7 @@ for (const m of MODELS) {
         const all = M.Manifold.union(solids), overlap = solids.reduce((s, m2) => s + m2.volume(), 0) - all.volume();
         const high = solids.filter((m2) => Math.abs(m2.boundingBox().min[2]) > 0.001).length, open = parts.reduce((s, x) => s + check(x.geometry).open, 0);
         console.log(`    peças: ${n}`);
-        if (!k) { // montado: a tampa não encosta na base, solta nem apertada (4 mm)
+        if (!k && res.assembled) { // montado: a tampa não encosta na base, solta nem apertada (4 mm)
           const solid = (x) => { const g = indexed(x.geometry), mesh = new M.Mesh({ numProp: 3, vertProperties: new Float32Array(g.attributes.position.array), triVerts: new Uint32Array(g.index.array) }); mesh.merge(); return new M.Manifold(mesh); };
           const shown = await res.assembled();
           const cap = M.Manifold.union(shown.filter((x) => !['Base', 'Switch'].includes(x.name)).map(solid)), [body, sw] = ['Base', 'Switch'].map((k) => solid(shown.find((x) => x.name === k)));
@@ -132,6 +145,13 @@ for (const m of MODELS) {
         if (n !== pieces || (k && pieces <= res.pieces) || overlap > 0.01 || high || open) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: ${k ? 'cores soltas, ' : ''}${n} peças em vez de ${pieces}, sobreposição ${overlap.toFixed(2)}, ${high} fora da mesa, ${open} arestas abertas`); }
       }
       console.log(`OK  ${m.id} ${JSON.stringify(v)} ${ms}ms\n    ${info.join('\n    ')}`);
+      if (m.id === 'phone-case' && p.make !== 'test') { // o celular entra sem encostar, e as peças não ocupam o mesmo lugar
+        const [hit, over] = await scoped(async () => {
+          const k = await buildCase(p, { bare: true }), all = [k.frame, k.back, ...k.marks.map((x) => x.m)].filter(Boolean);
+          return [all.reduce((s, x) => s + x.intersect(k.ghost).volume(), 0), all.reduce((s, a, i) => s + all.slice(i + 1).reduce((q, b) => q + a.intersect(b).volume(), 0), 0)];
+        });
+        if ((p.gap > 0 && hit > 0.5) || over > 0.05) { fail++; console.log(`ERR ${m.id} ${JSON.stringify(v)}: capa × celular ${hit.toFixed(2)} mm³, peças sobrepostas ${over.toFixed(2)} mm³`); }
+      }
       if (m.separable !== false && parts.filter((x) => x.geometry).length > 1) {
         const sep = await separateParts(parts, { clearance: 0.15, depth: 1 });
         to3MF(sep, 'x', { separate: true }); await toSTLZip(sep, 'x');

@@ -52,9 +52,12 @@
 | Text clicker | Text that really clicks: a base for an MX keyboard switch (bought separately) and a cap with the text. 6 shapes, icon, optional keychain ring, 1 to 4 switches |
 | Letter keyboard | Mini keyboard with one key and one switch per letter, in one or more rows, with printable keycaps |
 | Custom clicker | Cookie, bonbon, capture ball, stop button, piano, icon or your own SVG in up to 2 colors |
+| Phone case | Made-to-measure cases for 38 phones (Galaxy S24 to S26 and A series, iPhone 13 to 17, Xiaomi, Redmi, Poco, Motorola and Pixel) or any other from your own measurements. 23 back patterns in a catalog with previews, or your own SVG: cut through, in another color, engraved or raised. Edge types, corner reinforcement, side textures, camera guard, text, and a swappable back |
 | Filament painting | HueForge / Chroma Canvas style. Each pixel gets the height whose predicted color (translucent filaments stacked, using TD) is closest to the original. The filament order and swap layers are optimized automatically. Up to 3 color regions with their own stacks (AMS), filament library, color suggestions, crop/zoom, rounded corners and a hole. Shows a 2D comparison of the original and the predicted result, the fidelity (ΔE) and swap instructions as TXT |
 
 Two types: **recessed** (the default: the cap sinks into the base, which hides the switch) and **protruding**. Caps have a keycap-like taper and rounded edges, artwork can be raised, flush or engraved, the base wall can have a texture (waves, diamonds, bubbles, bricks), and letter keyboards can have a curved division between keys. Each piece is its own object in the 3MF (or one STL per piece). Raised artwork needs supports inside the cap; inset pieces or flush artwork print without them. Print the *Fit test* preset first to set the clearances for your printer.
+
+**Phone cases:** the case prints in TPU with the back on the plate, without supports. It can also be split into a **frame and a swappable back**: the back goes in from the inside and the phone holds it in place, so a new look only takes a new back. Print the thin *Fit test* preset first. Where the measurements come from (`src/core/phones.js`): Apple's Accessory Design Guidelines for the iPhones and the 3D models Samsung publishes for the Galaxy S line. The other phones were **estimated from catalog photos**, scaled by their official size, and can be off by up to 1 mm; the app says so when you pick one, and the *Fine tuning* tab corrects them.
 
 ## Features
 
@@ -136,7 +139,9 @@ Anyone can publish a preset without coding: build your piece and click **Submit 
 
 A new **clicker shape** is even shorter: add a function to `STYLES` in `src/models/clickerCustom.js` that returns the 2D outline of the cap and its details, plus its colors in `LOOKS`. `src/core/clicker.js` takes care of the switch socket, the stem, the ring and the print layout.
 
-The available field types are `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `icon`, `font`, `color` and `note` (explanatory text, no value). To hide a field depending on another value, use `show: (p) => ...`. Set `separable: false` on the model when its parts cannot be split for press-fit.
+A new **phone** is one entry in `src/core/phones.js`, and a new **back pattern** is one entry in `PATTERNS` (`src/core/patterns.js`): return separate shapes (`cells`) or lines (`lines`), and it shows up in the catalog with its preview.
+
+The available field types are `text`, `textarea`, `range`, `toggle`, `segmented`, `chips`, `catalog` (options with previews), `icon`, `font`, `color` and `note` (explanatory text, no value). To hide a field depending on another value, use `show: (p) => ...`. Set `separable: false` on the model when its parts cannot be split for press-fit.
 
 For shapes that are not extrusions (like the spinner's pins), use `getManifold()` and the manifold-3d primitives (`cylinder`, `sphere`, `revolve`, booleans).
 

@@ -10,7 +10,7 @@ export const SCHEMA = 1;
 export const LANG_IDS = ['pt', 'en', 'es', 'fr', 'de', 'zh', 'ja', 'ko'];
 export const CATEGORIES = [
   { value: 'nomes', label: 'Nomes' }, { value: 'animais', label: 'Animais' }, { value: 'esportes', label: 'Esportes' },
-  { value: 'datas', label: 'Datas especiais' }, { value: 'escola', label: 'Escola' }, { value: 'clickers', label: 'Clickers' }, { value: 'casa', label: 'Casa' },
+  { value: 'datas', label: 'Datas especiais' }, { value: 'escola', label: 'Escola' }, { value: 'clickers', label: 'Clickers' }, { value: 'capinhas', label: 'Capinhas' }, { value: 'casa', label: 'Casa' },
   { value: 'outros', label: 'Outros' },
 ];
 export const LICENSES = [
@@ -51,7 +51,7 @@ function fieldProblem(f, v) {
       const list = typeof v === 'string' ? v.split(',') : null;
       return v === '' || (list && new Set(list).size === list.length && list.every((x) => f.options.some((o) => o.value === x))) ? null : 'opção desconhecida';
     }
-    case 'segmented': case 'chips': case 'icon': return f.options.some((o) => o.value === v) ? null : 'opção desconhecida';
+    case 'segmented': case 'chips': case 'icon': case 'catalog': return f.options.some((o) => o.value === v) ? null : 'opção desconhecida';
     case 'shapes': return isShapes(v) ? null : 'tem contornos inválidos ou grandes demais';
     case 'drawing': return isDrawing(v) ? null : 'tem traços inválidos ou grandes demais';
     default: return 'tipo de campo não aceito';
