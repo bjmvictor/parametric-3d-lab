@@ -730,7 +730,7 @@ export const texts = {
   'Botões': 'Tasten',
   'Cobertos': 'Abgedeckt',
   'Abertos': 'Offen',
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': 'Abgedeckte Tasten brauchen flexibles Material (TPU). Stummschalter und Kamerasteuerung bleiben immer offen.',
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': 'Abgedeckte Tasten brauchen flexibles Material (TPU). Stummschalter, Kamerasteuerung und Tasten mit Fingerabdrucksensor bleiben immer offen.',
   'Parte de baixo': 'Unterseite',
   'Uma abertura para cada': 'Je eine Öffnung',
   'Abertura única': 'Eine Öffnung',

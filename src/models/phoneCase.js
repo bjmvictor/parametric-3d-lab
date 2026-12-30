@@ -148,7 +148,7 @@ export default {
       icon: 'toggle-right',
       fields: [
         { key: 'buttons', label: 'Botões', type: 'segmented', options: [{ value: 'cover', label: 'Cobertos' }, { value: 'open', label: 'Abertos' }], default: 'cover' },
-        { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
+        { key: 'buttonNote', type: 'note', text: 'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.', show: (p) => p.buttons === 'cover' },
         { key: 'bottom', label: 'Parte de baixo', type: 'segmented', options: [{ value: 'holes', label: 'Uma abertura para cada' }, { value: 'open', label: 'Abertura única' }], default: 'holes' },
       ],
     },

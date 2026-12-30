@@ -730,7 +730,7 @@ export const texts = {
   'Botões': 'ボタン',
   'Cobertos': 'カバー付き',
   'Abertos': '開放',
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': 'カバー付きボタンには柔らかい素材（TPU）が必要です。消音スイッチとカメラコントロールは常に開放されます。',
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': 'カバー付きボタンには柔らかい素材（TPU）が必要です。消音スイッチ、カメラコントロール、指紋センサー付きボタンは常に開放されます。',
   'Parte de baixo': '下側',
   'Uma abertura para cada': 'それぞれに穴',
   'Abertura única': '1つの開口部',

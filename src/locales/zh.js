@@ -730,7 +730,7 @@ export const texts = {
   'Botões': '按键',
   'Cobertos': '覆盖',
   'Abertos': '开放',
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': '覆盖式按键需要柔性材料（TPU）。静音拨片和相机控制按键始终保持开放。',
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': '覆盖式按键需要柔性材料（TPU）。静音拨片、相机控制按键和带指纹识别的按键始终保持开放。',
   'Parte de baixo': '底部',
   'Uma abertura para cada': '各自开孔',
   'Abertura única': '单一开孔',

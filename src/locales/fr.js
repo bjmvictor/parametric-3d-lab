@@ -730,7 +730,7 @@ export const texts = {
   'Botões': 'Boutons',
   'Cobertos': 'Couverts',
   'Abertos': 'Ouverts',
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': 'Les boutons couverts demandent un matériau souple (TPU). L\'interrupteur silencieux et la commande de l\'appareil photo restent toujours ouverts.',
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': 'Les boutons couverts demandent un matériau souple (TPU). L\'interrupteur silencieux, la commande de l\'appareil photo et le bouton avec lecteur d\'empreinte restent toujours ouverts.',
   'Parte de baixo': 'Partie inférieure',
   'Uma abertura para cada': 'Une ouverture chacun',
   'Abertura única': 'Ouverture unique',

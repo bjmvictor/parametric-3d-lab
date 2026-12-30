@@ -730,7 +730,7 @@ export const texts = {
   'Botões': '버튼',
   'Cobertos': '덮기',
   'Abertos': '열기',
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': '덮인 버튼에는 유연한 재질(TPU)이 필요합니다. 무음 스위치와 카메라 컨트롤은 항상 열려 있습니다.',
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': '덮인 버튼에는 유연한 재질(TPU)이 필요합니다. 무음 스위치, 카메라 컨트롤, 지문 센서가 있는 버튼은 항상 열려 있습니다.',
   'Parte de baixo': '아래쪽',
   'Uma abertura para cada': '각각 구멍',
   'Abertura única': '하나로 열기',

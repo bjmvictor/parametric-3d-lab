@@ -801,7 +801,7 @@ const T = {
   'Botões': ['Buttons', 'Botones'],
   'Cobertos': ['Covered', 'Cubiertos'],
   'Abertos': ['Open', 'Abiertos'],
-  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso e controle da câmera ficam sempre abertos.': ['Covered buttons need a flexible material (TPU). The mute switch and the camera control are always left open.', 'Los botones cubiertos necesitan un material flexible (TPU). El interruptor de silencio y el control de cámara quedan siempre abiertos.'],
+  'Botões cobertos precisam de material flexível (TPU). Chave de silencioso, controle da câmera e botão com leitor de digital ficam sempre abertos.': ['Covered buttons need a flexible material (TPU). The mute switch, the camera control and a button with a fingerprint reader are always left open.', 'Los botones cubiertos necesitan un material flexible (TPU). El interruptor de silencio, el control de cámara y el botón con lector de huella quedan siempre abiertos.'],
   'Parte de baixo': ['Bottom side', 'Parte inferior'],
   'Uma abertura para cada': ['One opening each', 'Una abertura para cada uno'],
   'Abertura única': ['Single opening', 'Abertura única'],
