@@ -5,7 +5,7 @@ import {
   union, difference, intersection, fillHoles, offset as grow, opening as open2d, tidy, closing, circle, rect, roundRect, bbox, area, components, translate, rotate, isEmpty,
 } from './geom2d.js';
 import { getManifold, extrude, toGeometry } from './mesh.js';
-import { loft, texturedBlock, wallOutline } from './skin.js';
+import { loft, column, texturedBlock, wallOutline } from './skin.js';
 import { loadFont, textRegion } from './fonts.js';
 import { arrange } from './plate.js';
 import { phoneOf, phoneOutline, cameraRegions } from './phones.js';
@@ -198,12 +198,27 @@ function bar(M, axis, a0, a1, d0, d1, r, from, to) {
   return axis === 'x' ? m.rotate([90, 0, 90]) : m.mirror([0, 0, 1]).rotate([90, 0, 0]);
 }
 
+/** Região (y, d) levada de `from` a `to` no eixo x. */
+const across = (M, r, from, to) => extrude(M, r, Math.min(from, to), Math.max(from, to)).rotate([90, 0, 90]);
+/** Posição x da face de fora da lateral `side`, entre as alturas y0 e y1. */
+function sideAt(L, side, y0, y1) {
+  const b = bbox(intersection(L.outer, side < 0 ? rect(-L.W - 30, y0, 0, y1) : rect(0, y0, L.W + 30, y1)));
+  return side < 0 ? b.x0 : b.x1;
+}
+
 /** Recortes e teclas da lateral: {cut, add}. */
 function sides(M, L, p, H) {
   const { ph } = L, mid = p.backT + ph.t / 2, cut = [], add = [];
   for (const g of gaps(L, p)) {
     const x = g.axis === 'x', at = (x ? L.W : L.H) + p.gap, box = bbox(L.outer), far = (x ? box.w : box.h) / 2;
-    cut.push(bar(M, g.axis, g.a, g.b, p.backT + SILL, H + 6, 2, g.side * (at - p.lip - p.gap - 1), g.side * (far + 5)));
+    const from = g.side * (at - p.lip - p.gap - 1), to = g.side * (far + 5), d0 = p.backT + SILL;
+    if (!g.slot) { cut.push(bar(M, g.axis, g.a, g.b, d0, H + 6, 2, from, to)); continue; }
+    // vão dos botões: a lateral desce e sobe em curva, e a quina de fora fica arredondada
+    const R = Math.max(0.05, p.slotR), low = Math.min(R, (H - d0) / 2, (g.b - g.a) / 2), hi = Math.min(R, H - d0 - low, g.tooth / 2 - 0.4), w = hi + 6;
+    const wall = open2d(difference(rect(g.a - w - 10, d0 - 20, g.b + w + 10, H), roundRect(g.a, d0, g.b, H + 20, low)), hi);
+    const dip = tidy(difference(rect(g.a - w, d0 - 1, g.b + w, H + 6), wall)), face = Math.abs(sideAt(L, g.side, g.a, g.b)), r = Math.min(0.6, p.wallT * 0.35);
+    cut.push(across(M, dip, from, to));
+    for (let i = 0; i < 4; i++) cut.push(across(M, tidy(grow(dip, r * (1 - Math.sqrt(1 - ((4 - i) / 4) ** 2)))), g.side * (face - (r * i) / 4 - r / 4), to));
   }
   if (p.buttons !== 'slot') for (const b of ph.buttons) {
     const s = b.side, y0 = L.H - b.b, y1 = L.H - b.a, x = L.W + p.gap, out = bbox(L.outer).w / 2;
@@ -244,7 +259,7 @@ async function looseButtons(M, L, p) {
   const mid = p.backT + L.ph.t / 2, out = [];
   for (const b of L.ph.buttons.filter((x) => x.kind !== 'open')) {
     const k = keyShape(L, p, b), y0 = L.H - b.b, y1 = L.H - b.a, from = k.ledge - KEY.flange;
-    const wall = bbox(intersection(L.outer, b.side < 0 ? rect(-L.W - 30, y0, 0, y1) : rect(0, y0, L.W + 30, y1))), top = (b.side < 0 ? -wall.x0 : wall.x1) + KEY.out - from;
+    const top = Math.abs(sideAt(L, b.side, y0, y1)) + KEY.out - from;
     const flange = roundRect(k.a, mid - k.half, k.b, mid + k.half, 0.9), head = roundRect(y0, mid - 1.5, y1, mid + 1.5, 1.4);
     // a borda de baixo é recuada: a primeira camada costuma alargar
     const print = (await loft(M, [{ z: 0, region: offset(flange, -0.2) }, { z: 0.2, region: flange }, { z: KEY.flange, region: flange }]))
@@ -263,10 +278,12 @@ function gaps(L, p) {
     let last = null;
     for (const b of ph.buttons.filter((x) => x.side === side).sort((x, y) => x.a - y.a)) {
       if (last && b.a - last.end < 9) last.end = Math.max(last.end, b.b);
-      else out.push(last = { axis: 'x', side, start: b.a, end: b.b });
+      else out.push(last = { axis: 'x', slot: true, side, start: b.a, end: b.b });
     }
   }
   for (const g of out) { g.a = L.H - g.end - 1.5; g.b = L.H - g.start + 1.5; }
+  // largura da parede que sobra entre dois vãos: as curvas não podem comê-la
+  for (const g of out) g.tooth = Math.min(99, ...out.filter((o) => o !== g && o.side === g.side).map((o) => Math.max(g.a - o.b, o.a - g.b)));
   if (p.relief) for (const side of [-1, 1]) {
     const top = p.reliefAt === 'top';
     let b = (top ? L.W : L.H) - ext - p.reliefPos, a = b - p.reliefW;
@@ -281,6 +298,23 @@ function gaps(L, p) {
     if (a > ext - L.H) out.push({ axis: 'x', side, a, b });
   }
   return out;
+}
+
+/**
+ * Abertura da tela com a trava mais forte nas quinas: a borda cresce aos poucos, do meio dos lados até o canto,
+ * sobe em 45° (imprime sem suportes) e termina com o topo arredondado.
+ */
+function cornerHold(M, L, p, floor, H) {
+  const { corner } = L.ph, r = typeof corner === 'number' ? corner : corner[0][1], c = Math.max(10, r), { x1: W, y1: T } = bbox(L.cavity);
+  const slope = p.lip + p.gap, rim = Math.min(p.midLip, p.lip) + p.gap, nose = Math.min(0.6, H - floor - slope);
+  // canto fechado demais para seguir a normal: os pontos vão em direção ao centro
+  const dir = r > slope + 1 ? (x, y, n) => [-n[0], -n[1]] : (x, y) => [-x / W, -y / T];
+  return column(M, L.cavity, dir, (x, y) => {
+    const k = Math.min(1, Math.max(0, (c + 8 - Math.max(T - Math.abs(y), W - Math.abs(x))) / 14));
+    const s = Math.max(0.02, rim + (slope - rim) * k * k * (3 - 2 * k)), q = Math.min(nose, s);
+    const top = Array.from({ length: 7 }, (_, i) => { const a = (i / 6) * (Math.PI / 2); return [H - q + q * Math.sin(a), s - q + q * Math.cos(a)]; });
+    return [[floor - 0.5, 0], [floor, 0], [floor + s, s], ...top, [H + 1, s - q]];
+  });
 }
 
 /** Celular simples, só para a visualização. */
@@ -307,17 +341,13 @@ export async function buildCase(p, { bare = false } = {}) {
   if (area(L.room) < 1 && !test) throw new Error(t('Medidas pequenas demais para esta capa.'));
 
   // a borda de dentro segue o arredondamento do aparelho e, na tela, entra em 45° para imprimir sem suportes
-  // trava só nas quinas: no resto da volta a parede sobe reta
-  const c = Math.max(10, typeof ph.corner === 'number' ? ph.corner : ph.corner[0][1]), far = L.H + L.W;
-  const smooth = p.hold === 'corners' ? intersection(cavity, union(rect(-far, c - L.H, far, L.H - c), rect(c - L.W, -far, L.W - c, far))) : [];
   const er = Math.min(ph.edge, B, 1.5) * 0.8, base = offset(cavity, -er);
   const inside = await loft(M, [
     ...[0, 0.12, 0.35, 0.65].map((k) => ({ z: B + er * k, region: offset(cavity, -er * (1 - Math.sqrt(1 - (1 - k) ** 2))) })),
-    { z: B + er, region: cavity }, { z: floor, region: cavity }, { z: floor + slope, region: offset(cavity, -slope) }, { z: H + 1, region: offset(cavity, -slope) },
+    { z: B + er, region: cavity }, { z: floor, region: cavity },
+    ...(p.hold === 'corners' && !test ? [] : [{ z: floor + slope, region: offset(cavity, -slope) }, { z: H + 1, region: offset(cavity, -slope) }]),
   ]);
-
-  const space = isEmpty(smooth) ? inside : inside.add(extrude(M, smooth, floor - 0.5, H + 1));
-
+  const space = p.hold === 'corners' && !test ? inside.add(cornerHold(M, L, p, floor, H)) : inside;
   if (test) return testPiece(M, L, p);
 
   const raised = isEmpty(L.guard) ? 0 : p.guardH;
@@ -440,7 +470,7 @@ function finish(p, pieces, ghost, loose = 0) {
   const lay = (print) => {
     const shown = pieces.filter((x) => print || !x.plateOnly), laid = shown.map(({ solids: own, up, mounted = [] }) => {
       const solids = print ? own : [...own, ...mounted];
-      const list = !print && ghost && solids[0].colorKey === 'colorFrame' ? [...solids, { name: 'Celular', color: '#aab3c2', m: ghost.body }, ...(ghost.lenses ? [{ name: 'Celular', color: '#20242c', m: ghost.lenses }] : [])] : solids;
+      const list = !print && ghost && solids[0].colorKey === 'colorFrame' ? [...solids, { name: 'Celular', ghost: true, color: '#aab3c2', m: ghost.body }, ...(ghost.lenses ? [{ name: 'Celular', ghost: true, color: '#20242c', m: ghost.lenses }] : [])] : solids;
       // x espelhado: fundo na mesa; d espelhado: fundo para cima
       const ms = list.map((s) => ((!print && s.shown) || s.m).mirror(print && !up ? [1, 0, 0] : [0, 0, 1])), bs = ms.map((m) => m.boundingBox());
       const lo = [0, 1, 2].map((k) => Math.min(...bs.map((b) => b.min[k]))), hi = [0, 1].map((k) => Math.max(...bs.map((b) => b.max[k])));
@@ -448,7 +478,7 @@ function finish(p, pieces, ghost, loose = 0) {
     });
     const spots = arrange(laid.map((l) => l.box), { gap: 6, maxW: 240 });
     return shown.flatMap(({ object, objectName }, i) => laid[i].list.map((s, k) => ({
-      name: s.name, colorKey: s.colorKey, color: s.color || p[s.colorKey], smooth: 0.86, ...(pieces.length > 1 && { object, objectName }),
+      name: s.name, colorKey: s.colorKey, color: s.color || p[s.colorKey], smooth: 0.86, ...(s.ghost && { ghost: true }), ...(pieces.length > 1 && { object, objectName }),
       geometry: toGeometry(laid[i].ms[k].translate([...spots[i], laid[i].z])),
     })));
   };

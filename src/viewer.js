@@ -247,15 +247,17 @@ export class Viewer {
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.part = p.name;
       mesh.userData.object = p.object;
+      mesh.userData.ghost = !!p.ghost; // só para mostrar (o celular na capa): não conta nas medidas e some com as cores separadas
+      mesh.visible = !(p.ghost && this.exploded);
       g.computeBoundingBox();
-      box.union(g.boundingBox);
+      if (!p.ghost) box.union(g.boundingBox);
       group.add(mesh);
     }
     // de baixo para cima: cada cor sobe até ficar toda acima da anterior, com um vão entre elas.
     // Peças soltas (`object`) ficam na mesa, e as cores se separam dentro de cada uma
     const size = box.isEmpty() ? new THREE.Vector3() : box.getSize(new THREE.Vector3());
     const gap = Math.min(12, 80 / Math.max(1, group.children.length), Math.max(6, Math.max(size.x, size.y) * 0.2));
-    const order = group.children.map((m, i) => ({ m, i, z0: m.geometry.boundingBox.min.z, z1: m.geometry.boundingBox.max.z }))
+    const order = group.children.filter((m) => !m.userData.ghost).map((m, i) => ({ m, i, z0: m.geometry.boundingBox.min.z, z1: m.geometry.boundingBox.max.z }))
       .sort((p, q) => (Math.abs(p.z0 - q.z0) > 0.01 ? p.z0 - q.z0 : p.i - q.i));
     const tops = new Map();
     let max = 0;
@@ -321,6 +323,7 @@ export class Viewer {
     let k = null;
     for (const g of this.model.children) {
       for (const m of g.children) {
+        if (m.userData.ghost) { m.visible = !this.exploded; continue; }
         const d = (this.exploded ? m.userData.lift : 0) - m.position.z;
         if (!d) continue;
         k ??= calm() ? 1 : 0.18;
@@ -335,7 +338,7 @@ export class Viewer {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, 1 - ((clientY - r.top) / r.height) * 2), this.activeCamera);
-    const hit = ray.intersectObjects(this.model.children.flatMap((g) => g.children), false)[0];
+    const hit = ray.intersectObjects(this.model.children.flatMap((g) => g.children).filter((m) => m.visible), false)[0];
     return hit ? hit.object.parent.userData.id : null;
   }
 

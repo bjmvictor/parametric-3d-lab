@@ -88,6 +88,26 @@ export async function loft(M, sections) {
   return mesh.build() || layeredManifold(list.slice(1).map((s, k) => ({ region: area(s.region) < area(list[k].region) ? s.region : list[k].region, z0: list[k].z, z1: s.z })));
 }
 
+/**
+ * Coluna com o mesmo número de pontos em toda altura: cada ponto do contorno sobe pelo próprio perfil.
+ * @param dir (x, y, normal para fora) → direção para onde o ponto se move
+ * @param profile (x, y) → [[z, avanço], …], de baixo para cima e sempre com a mesma quantidade
+ */
+export function column(M, region, dir, profile) {
+  const mesh = new Rings(M);
+  for (const path of region) {
+    const { pts, normal, n } = sampled(path, 6), ways = pts.map(([x, y], i) => dir(x, y, normal[i])), levels = pts.map(([x, y]) => profile(x, y));
+    const rings = levels[0].map((_, k) => mesh.add(pts.map(([x, y], i) => { const [z, s] = levels[i][k]; return [x + ways[i][0] * s, y + ways[i][1] * s, z]; })));
+    mesh.fill([rings[0]], true);
+    for (let k = 1; k < rings.length; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, a = rings[k - 1].id, b = rings[k].id;
+      mesh.t.push(a + i, a + j, b + i, a + j, b + j, b + i);
+    }
+    mesh.fill([rings.at(-1)]);
+  }
+  return mesh.build();
+}
+
 /* ---------- textura na parede ---------- */
 export const WALL_OPTIONS = [
   { value: 'none', label: 'Lisa' }, { value: 'ribs', label: 'Ondas verticais' }, { value: 'waves', label: 'Ondas horizontais' },
