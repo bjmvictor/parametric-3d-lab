@@ -4,7 +4,7 @@
 import {
   union, difference, intersection, offset, opening, closing, circle, rect, roundRect, translate, components, area, strokes, isEmpty, fillHoles, SCALE,
 } from './geom2d.js';
-import { getManifold, layeredManifold, extrude, toGeometry } from './mesh.js';
+import { getManifold, layeredManifold, extrude, toGeometry, scoped } from './mesh.js';
 import { loft, texturedBlock, texturedRing, wallOutline, WALL_OPTIONS } from './skin.js';
 import { addLoop, holeFields, holeCutters, loopFromParams } from './features.js';
 import { arrange } from './plate.js';
@@ -190,7 +190,9 @@ function switchGhost(M, [x, y]) {
  *   assembled: devolve só as malhas na posição montada, com os switches (para conferir os encaixes nos testes),
  * }
  */
-export async function buildClicker(p, { base, caps }, { loose = [], flip: down = false, assembled = false } = {}) {
+export const buildClicker = (...args) => scoped(() => assemble(...args));
+
+async function assemble(p, { base, caps }, { loose = [], flip: down = false, assembled = false } = {}) {
   const M = await getManifold();
   const switches = caps.flatMap((c) => c.switches.map(([x, y]) => [x + (c.at?.[0] || 0), y + (c.at?.[1] || 0)]));
   let region = connect(fillHoles(union(base, ...switches.map((s) => square(s, MX.hole + p.plateGap + 2 * p.lock + 2.4, 1)), recessed(p) ? offset(wells(caps, p), 1.2) : [])));

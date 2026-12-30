@@ -1,7 +1,7 @@
 // Peças separadas para encaixe: cada cor escolhida vira uma peça própria. A de baixo ganha um rebaixo com
 // folga e a de cima ganha um encaixe com o mesmo contorno, que entra no rebaixo. Cores que ficam juntas
 // formam uma peça só (multicor). Depois é só imprimir cada peça e encaixar (com uma gota de cola, se precisar).
-import { getManifold, toGeometry, indexed } from '../core/mesh.js';
+import { getManifold, toGeometry, indexed, scoped } from '../core/mesh.js';
 
 function toManifold(M, geometry) {
   const g = indexed(geometry);
@@ -56,7 +56,9 @@ function assignPieces(list, keep) {
  *           keep: nomes das partes que ficam juntas numa peça só (padrão: nenhuma, uma peça por cor)}
  * @returns {Promise<[{name, color, colorKey, geometry, piece}]>} itens com o mesmo `piece` são uma peça só
  */
-export async function separateParts(parts, { clearance = 0.15, depth = 1, floor = 0.6, flip = true, layout = true, keep = [] } = {}) {
+export const separateParts = (parts, options) => scoped(() => separate(parts, options));
+
+async function separate(parts, { clearance = 0.15, depth = 1, floor = 0.6, flip = true, layout = true, keep = [] } = {}) {
   const M = await getManifold();
   // uma parte com trechos em alturas diferentes (`split`) vira uma peça por trecho
   const list = parts.flatMap((p) => (p.split ? p.split.map((s) => ({ p: { ...p, ...s }, of: p.name })) : [{ p, of: p.name }]))
