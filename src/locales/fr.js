@@ -720,7 +720,7 @@ export const texts = {
   'Raio da curva do vão': 'Rayon de courbe de l\'ouverture',
   'Quanto a borda cobre a tela fora das quinas': 'Débord sur l\'écran hors des coins',
   'Cortes para facilitar o encaixe': 'Fentes pour faciliter l\'insertion',
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': 'Deux fentes en haut laissent la coque s\'ouvrir pour insérer le téléphone. Idéal pour un matériau rigide comme le PLA ou le PETG. À côté d\'une ouverture complète pour les boutons, la fente est omise : l\'ouverture joue déjà ce rôle.',
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': 'Deux fentes en haut laissent la coque s\'ouvrir pour insérer le téléphone. Idéal pour un matériau rigide comme le PLA ou le PETG. Si une fente tombe sur un bouton, elle remonte jusqu\'à 3 mm de celui-ci.',
   'Onde cortar': 'Où couper',
   'Nas laterais': 'Sur les côtés',
   'No topo': 'En haut',

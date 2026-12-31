@@ -720,7 +720,7 @@ export const texts = {
   'Raio da curva do vão': '개방부 곡선 반지름',
   'Quanto a borda cobre a tela fora das quinas': '모서리 외 부분에서 테두리가 화면을 덮는 폭',
   'Cortes para facilitar o encaixe': '끼우기 쉽게 하는 절개',
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': '위쪽의 절개 두 곳 덕분에 케이스가 벌어져 휴대폰이 들어갑니다. PLA나 PETG 같은 단단한 재질에 적합합니다. 버튼이 전체 개방된 쪽 가까이에는 절개를 넣지 않습니다. 개방된 부분이 같은 역할을 합니다.',
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': '위쪽의 절개 두 곳 덕분에 케이스가 벌어져 휴대폰이 들어갑니다. PLA나 PETG 같은 단단한 재질에 적합합니다. 절개가 버튼과 겹치면 버튼에서 3 mm 떨어질 때까지 위로 옮겨집니다.',
   'Onde cortar': '절개 위치',
   'Nas laterais': '옆면',
   'No topo': '윗면',

@@ -720,7 +720,7 @@ export const texts = {
   'Raio da curva do vão': '開口部の曲線の半径',
   'Quanto a borda cobre a tela fora das quinas': '角以外で縁が画面にかかる幅',
   'Cortes para facilitar o encaixe': 'はめやすくする切り込み',
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': '上部の2本の切り込みでケースが開き、スマホを入れやすくなります。PLAやPETGなどの硬い素材に最適です。ボタン部分が全面開放の側では、開口部が同じ役割を果たすため切り込みは入りません。',
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': '上部の2本の切り込みでケースが開き、スマホを入れやすくなります。PLAやPETGなどの硬い素材に最適です。切り込みがボタンと重なる場合は、3 mm離れる位置まで上にずれます。',
   'Onde cortar': '切る位置',
   'Nas laterais': '側面',
   'No topo': '上辺',

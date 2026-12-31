@@ -132,7 +132,7 @@ export default {
         { key: 'hold', label: 'Trava que segura o celular', type: 'segmented', options: [{ value: 'around', label: 'Em toda a volta' }, { value: 'corners', label: 'Mais forte nas quinas' }], default: 'around' },
         mm('midLip', 'Quanto a borda cobre a tela fora das quinas', 0, 1, 0.05, 0.2, (p) => p.hold === 'corners' && !isBare(p) && !test(p)),
         { key: 'relief', label: 'Cortes para facilitar o encaixe', type: 'toggle', default: false },
-        { key: 'reliefNote', type: 'note', text: 'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.', show: (p) => p.relief },
+        { key: 'reliefNote', type: 'note', text: 'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.', show: (p) => p.relief },
         { key: 'reliefAt', label: 'Onde cortar', type: 'segmented', options: [{ value: 'sides', label: 'Nas laterais' }, { value: 'top', label: 'No topo' }], default: 'sides', show: (p) => p.relief },
         mm('reliefW', 'Largura do corte', 0.6, 8, 0.1, 1.5, (p) => p.relief), mm('reliefPos', 'Distância do corte até a quina', 0, 20, 0.5, 1, (p) => p.relief),
         { key: 'wall', label: 'Textura da lateral', type: 'chips', options: WALL_OPTIONS, default: 'none' },

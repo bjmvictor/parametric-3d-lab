@@ -791,7 +791,7 @@ const T = {
   'Raio da curva do vão': ['Gap curve radius', 'Radio de la curva del hueco'],
   'Quanto a borda cobre a tela fora das quinas': ['How far the lip covers the screen away from the corners', 'Cuánto cubre el borde la pantalla fuera de las esquinas'],
   'Cortes para facilitar o encaixe': ['Cuts for easier fitting', 'Cortes para facilitar el encaje'],
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': ['Two cuts near the top let the case open so the phone goes in. Ideal for rigid materials such as PLA or PETG. Next to a full button gap the cut is left out: the gap already does that job.', 'Dos cortes en la parte de arriba dejan que la funda se abra para que entre el móvil. Ideal para materiales rígidos, como PLA o PETG. Junto a un hueco entero de botones no se hace el corte: el hueco ya cumple esa función.'],
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': ['Two cuts near the top let the case open so the phone goes in. Ideal for rigid materials such as PLA or PETG. If a cut lands on a button, it moves up until it is 3 mm away.', 'Dos cortes en la parte de arriba dejan que la funda se abra para que entre el móvil. Ideal para materiales rígidos, como PLA o PETG. Si un corte cae sobre un botón, sube hasta quedar a 3 mm de él.'],
   'Onde cortar': ['Where to cut', 'Dónde cortar'],
   'Nas laterais': ['On the sides', 'En los laterales'],
   'No topo': ['At the top', 'Arriba'],

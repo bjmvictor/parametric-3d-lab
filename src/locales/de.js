@@ -720,7 +720,7 @@ export const texts = {
   'Raio da curva do vão': 'Kurvenradius des Tastenspalts',
   'Quanto a borda cobre a tela fora das quinas': 'Wie weit der Rand außerhalb der Ecken das Display überdeckt',
   'Cortes para facilitar o encaixe': 'Schnitte zum leichteren Einsetzen',
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': 'Zwei Schnitte im oberen Bereich lassen die Hülle aufgehen, damit das Handy hineinpasst. Ideal für harte Materialien wie PLA oder PETG. Neben einem ganzen Tastenspalt entfällt der Schnitt: Der Spalt erfüllt diesen Zweck bereits.',
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': 'Zwei Schnitte im oberen Bereich lassen die Hülle aufgehen, damit das Handy hineinpasst. Ideal für harte Materialien wie PLA oder PETG. Trifft ein Schnitt auf eine Taste, rückt er nach oben, bis er 3 mm entfernt ist.',
   'Onde cortar': 'Wo schneiden',
   'Nas laterais': 'An den Seiten',
   'No topo': 'Oben',

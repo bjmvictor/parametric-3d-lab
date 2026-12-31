@@ -720,7 +720,7 @@ export const texts = {
   'Raio da curva do vão': '开口曲线半径',
   'Quanto a borda cobre a tela fora das quinas': '四角以外边缘覆盖屏幕的宽度',
   'Cortes para facilitar o encaixe': '便于装入的切口',
-  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Ao lado de um vão inteiro de botões o corte não é feito: o vão já cumpre esse papel.': '上部的两个切口让手机壳可以张开，便于装入手机。适合PLA或PETG等硬质材料。如果旁边是整段开口的按键，则不再做切口：开口已起到同样的作用。',
+  'Dois cortes na parte de cima deixam a capa abrir para o celular entrar. Ideal para material duro, como PLA ou PETG. Se um corte cair em cima de um botão, ele sobe até ficar a 3 mm dele.': '上部的两个切口让手机壳可以张开，便于装入手机。适合PLA或PETG等硬质材料。如果切口落在按键上，会向上移动到距按键3 mm处。',
   'Onde cortar': '切口位置',
   'Nas laterais': '两侧',
   'No topo': '顶部',

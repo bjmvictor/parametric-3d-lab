@@ -214,8 +214,10 @@ function sides(M, L, p, H) {
     const from = g.side * (at - p.lip - p.gap - 1), to = g.side * (far + 5), d0 = p.backT + SILL;
     if (!g.slot) { cut.push(bar(M, g.axis, g.a, g.b, d0, H + 6, 2, from, to)); continue; }
     // vão dos botões: a lateral desce e sobe em curva, e a quina de fora fica arredondada
-    const R = Math.max(0.05, p.slotR), low = Math.min(R, (H - d0) / 2, (g.b - g.a) / 2), hi = Math.min(R, H - d0 - low, g.tooth / 2 - 0.4), w = hi + 6;
-    const wall = open2d(difference(rect(g.a - w - 10, d0 - 20, g.b + w + 10, H), roundRect(g.a, d0, g.b, H + 20, low)), hi);
+    const R = Math.max(0.05, p.slotR), low = Math.min(R, (H - d0) / 2, (g.b - g.a) / 2), w = R + 6, mid = (g.a + g.b) / 2;
+    const block = difference(rect(g.a - w - 10, d0 - 20, g.b + w + 10, H), roundRect(g.a, d0, g.b, H + 20, low));
+    // cada lado tem a sua curva: uma parede estreita até o corte ou o vão vizinho pede uma menor
+    const wall = union(...g.wall.map((free, i) => intersection(open2d(block, Math.max(0.05, Math.min(R, H - d0 - low, free / 2 - 0.4))), i ? rect(mid, -50, g.b + 50, H + 50) : rect(g.a - 50, -50, mid, H + 50))));
     const dip = tidy(difference(rect(g.a - w, d0 - 1, g.b + w, H + 6), wall)), face = Math.abs(sideAt(L, g.side, g.a, g.b)), r = Math.min(0.6, p.wallT * 0.35);
     cut.push(across(M, dip, from, to));
     for (let i = 0; i < 4; i++) cut.push(across(M, tidy(grow(dip, r * (1 - Math.sqrt(1 - ((4 - i) / 4) ** 2)))), g.side * (face - (r * i) / 4 - r / 4), to));
@@ -282,20 +284,21 @@ function gaps(L, p) {
     }
   }
   for (const g of out) { g.a = L.H - g.end - 1.5; g.b = L.H - g.start + 1.5; }
-  // largura da parede que sobra entre dois vãos: as curvas não podem comê-la
-  for (const g of out) g.tooth = Math.min(99, ...out.filter((o) => o !== g && o.side === g.side).map((o) => Math.max(g.a - o.b, o.a - g.b)));
   if (p.relief) for (const side of [-1, 1]) {
     const top = p.reliefAt === 'top';
     let b = (top ? L.W : L.H) - ext - p.reliefPos, a = b - p.reliefW;
     if (top) { out.push({ axis: 'y', side: 1, a: side < 0 ? -b : a, b: side < 0 ? -a : b }); continue; }
-    // perto de um vão inteiro o corte sobra: o vão já deixa a lateral abrir, e juntar os dois abriria um buraco enorme
-    if (p.buttons === 'slot') { if (!out.some((g) => g.axis === 'x' && g.side === side && g.b > a - 12 && g.a < b + 12)) out.push({ axis: 'x', side, a, b }); continue; }
-    // perto de um botão ele desce até deixar 6 mm de parede dos dois lados
-    for (const k of ph.buttons.filter((x) => x.side === side).sort((x, y) => x.a - y.a)) {
-      const lo = L.H - k.b - 2.5 - 6, hi = L.H - k.a + 2.5 + 6;
-      if (b > lo && a < hi) { b = lo; a = b - p.reliefW; }
+    // os dois lados são cortados na mesma altura; só se cair em cima de um botão ele sobe, até ficar a 3 mm dele
+    for (const k of ph.buttons.filter((x) => x.side === side).sort((x, y) => y.a - x.a)) {
+      const room = p.buttons === 'open' || k.kind === 'open' ? 4 : 3; // a abertura é mais larga que o botão
+      if (b > L.H - k.b - room && a < L.H - k.a + room) { a = L.H - k.a + room; b = a + p.reliefW; }
     }
-    if (a > ext - L.H) out.push({ axis: 'x', side, a, b });
+    if (b <= L.H - ext && a > ext - L.H) out.push({ axis: 'x', side, a, b });
+  }
+  // parede que sobra de cada lado do vão até o vizinho: as curvas não podem comê-la
+  for (const g of out) {
+    const near = out.filter((o) => o !== g && o.axis === g.axis && o.side === g.side);
+    g.wall = [Math.min(99, ...near.filter((o) => o.b <= g.a).map((o) => g.a - o.b)), Math.min(99, ...near.filter((o) => o.a >= g.b).map((o) => o.a - g.b))];
   }
   return out;
 }
